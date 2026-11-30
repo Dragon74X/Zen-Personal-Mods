@@ -380,6 +380,7 @@
     background: var(--zzgf-light, linear-gradient(transparent, transparent)), var(--zzgf-grad) !important;
     mask-image: var(--zzgf-railmask);
     opacity: var(--zzgroup-line-opacity, 1);
+    --zzgf-glow: inherit;   /* set on the body; registered below without inheritance */
     --zzgf-glow-at: var(--zzgf-glow, 0px);
     transition: opacity 130ms ease-out, filter 130ms ease-out;
     pointer-events: none;
@@ -1815,8 +1816,10 @@
     box-sizing: border-box !important;
     max-height: var(--zzgf-box-fit, var(--zzgf-box-cap)) !important;
     overflow: hidden !important;
-    /* The rail is positioned inside the scrolled body: hold it still. */
-    &::before { translate: 0 var(--zzgf-box-scroll, 0px); }
+    /* The rail is positioned inside the scrolled body: hold it still. The
+       offset is set on the body every glide frame; registered without
+       inheritance (below) it restyles only this rail, not every tab inside. */
+    &::before { --zzgf-box-scroll: inherit; translate: 0 var(--zzgf-box-scroll, 0px); }
   }
 }
 
@@ -1937,6 +1940,8 @@
    inner scrollbox scrolls (Sine's user-origin sheets cannot reach ::part).
    The fade grows in rather than appearing at the first pixel. */
 @property --zzgf-glow-at { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --zzgf-box-scroll { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --zzgf-glow { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --zzgf-list-fade-above { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --zzgf-list-fade-below { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @media (-moz-pref("zzgroup.scroll-fade")) {
@@ -2126,12 +2131,12 @@
 
 /* Not opened yet: a dot after the name of a tab you have not switched to
    since it opened, and after the name of every folder holding one
-   (zzgf-unseen, set by the script). Colour: the shared accent (Glassflow).
+   (zzgf-unseen and zzgf-has-unseen, set by the script). Colour: the shared accent (Glassflow).
    The name ends in an ellipsis instead of a fade so the dot stays in view. */
 @media (-moz-pref("zzgroup.unseen-dot")) {
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container[textoverflow] { mask-image: none !important; }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label,
-  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label {
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label {
     position: relative !important;
     box-sizing: border-box !important;
     max-width: 100% !important;
@@ -2140,12 +2145,12 @@
     padding-inline-end: 13px !important;
   }
   /* The header's name shrinks to its text, so the dot sits right after it. */
-  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label {
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label {
     width: fit-content !important;
     flex-grow: 0 !important;
   }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
-  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label::after {
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label::after {
     content: "";
     position: absolute;
     inset-inline-end: 2px;
@@ -2159,7 +2164,7 @@
   }
   @media (forced-colors: active) {
     #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
-    #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label::after {
+    #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label::after {
       forced-color-adjust: none;
       background-color: Highlight;
       box-shadow: none;

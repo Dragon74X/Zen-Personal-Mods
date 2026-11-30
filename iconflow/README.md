@@ -15,7 +15,9 @@ Icon sets and hover motion for [Zen Browser](https://zen-browser.app/).
 
   Iconflow reads each button's own artwork in your browser and draws its
   frames there, so it follows whichever icons you have; nothing is copied
-  into this mod. The motion builds up from rest, overshoots, falls back and
+  into this mod. It reads only local artwork (the browser's own, an add-on's
+  or a file): an icon pointing at a web address is left as it is, so nothing
+  is fetched from a site. The motion builds up from rest, overshoots, falls back and
   settles (the Linger timing), holds while hovered, plays back when the
   pointer leaves, and picks up mid-way. Fast slides leave a faint trail.
   **Animate icons** off keeps them still.

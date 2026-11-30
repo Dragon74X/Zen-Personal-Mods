@@ -60,7 +60,7 @@ async function environment(options = {}, privateWindow = false) {
       asyncOpen(listener) { pending.push([this, listener]); requests.push({ url: uri, ctx: loadingPrincipal.userContextId, body: this.body }); } }),
     readInputStreamToString: (stream, count) => stream.body.slice(0, count),
   };
-  const names = "fetchCreator,fetchSectionIcon,stampIcons,route,iconMap,creatorMap,updatePicture,pictureSubject,refreshPictures,targetPath,file,captureNexus,nexusGame,nexusURLFrom,musicPage,onTabEvent,prefObserver,inFlight,savedNexus,cancelLookups,forgetAll,refreshSubject,saveIcons,flushWrites,toIcon,observeQueues: cb => queueRoute=cb";
+  const names = "imageAllowed,fetchCreator,fetchSectionIcon,stampIcons,route,iconMap,creatorMap,updatePicture,pictureSubject,refreshPictures,targetPath,file,captureNexus,nexusGame,nexusURLFrom,musicPage,onTabEvent,prefObserver,inFlight,savedNexus,cancelLookups,forgetAll,refreshSubject,saveIcons,flushWrites,toIcon,observeQueues: cb => queueRoute=cb";
   const window = { Groupflow: { refresh: defer => refreshes.push(defer), automaticPictureAllowed: g => !g.customIcon },
     SessionStore: { getCustomTabValue: (t,k) => values.get(t)?.[k] || "",
       setCustomTabValue(t,k,v) { values.set(t, {...values.get(t),[k]:v}); },
@@ -328,11 +328,20 @@ test("channel metadata after 512 KiB reaches renamed semantic group and matching
   for (const [id,fn] of [...e.timers]) { e.timers.delete(id); fn(); }
   assert.equal(e.timers.size,0);
 });
-test("section-page metadata stops at 1 MiB and failed pictures retry after 10 minutes",async()=>{
+test("section-page metadata stops at 1 MiB and failed pictures are asked again only after six hours",async()=>{
   const e=await environment();e.h.fetchSectionIcon(CHANNEL,CHANNEL,0,"round");
-  e.answer("x".repeat(1024*1024)+'<meta property="og:image" content="https://example.com/late.png">');
+  e.answer("x".repeat(1024*1024)+'<meta property="og:image" content="https://yt3.googleusercontent.com/late=s900">');
   e.h.fetchSectionIcon(CHANNEL,CHANNEL,0,"round");assert.equal(e.requests.length,1);
-  e.advance(600000);e.h.fetchSectionIcon(CHANNEL,CHANNEL,0,"round");assert.equal(e.requests.length,2);
+  e.advance(600000);e.h.fetchSectionIcon(CHANNEL,CHANNEL,0,"round");assert.equal(e.requests.length,1,"not every ten minutes");
+  e.advance(6*60*60*1000);e.h.fetchSectionIcon(CHANNEL,CHANNEL,0,"round");assert.equal(e.requests.length,2);
+});
+
+test("a picture is fetched only from the page's own site or that site's known image servers",async()=>{
+  const e=await environment();
+  for(const [image,page,ok] of [["https://yt3.googleusercontent.com/a","https://www.youtube.com/@c",true],["https://i.ytimg.com/vi/x/mq.jpg","https://youtube.com/watch?v=x",true],
+    ["https://images.nexusmods.com/a.jpg","https://www.nexusmods.com/games/x",true],["https://tracker.example/pixel?id=1","https://www.youtube.com/@c",false],
+    ["https://cdn.blog.example/a.png","https://blog.example/post",true],["https://other.example/a.png","https://blog.example/post",false],["http://blog.example/a.png","https://blog.example/post",false]])
+    assert.equal(e.h.imageAllowed(image,page),ok,image+" from "+page);
 });
 test("same-name subjects have separate groups and pictures; ambiguous legacy folders stay unmanaged",async()=>{
   const e=await environment(),a=e.addTab(),b=e.addTab("https://www.youtube.com/watch?v=other"),root=e.addGroup("Youtube");
@@ -585,7 +594,7 @@ test("pre-update label caches refetch verified YouTube and Nexus pictures withou
       e.answer(JSON.stringify({author_name:label,author_url:key}));await e.h.route(t,'verified channel');
     }
     assert.equal(e.requests.at(-1).url,key);
-    e.answer(nexus?gameMetadata():`<meta property="og:url" content="${key}"><meta property="og:title" content="Channel - YouTube"><meta property="og:image" content="https://example.com/verified.png">`);
+    e.answer(nexus?gameMetadata():`<meta property="og:url" content="${key}"><meta property="og:title" content="Channel - YouTube"><meta property="og:image" content="https://yt3.googleusercontent.com/verified=s900">`);
     if(!nexus)await e.h.route(t,'channel metadata');
     e.answer('image bytes');await tick();
     assert.equal(g.getAttribute('data-zzrouter-icon'),ICON);
@@ -624,7 +633,7 @@ test('Targeted refresh retains a verified picture on failure and leaves unrelate
   assert.equal(e.requests.length,1);assert.equal(e.h.refreshSubject(tab),null,'in-flight target absent');
   e.answer('no image');assert.equal(e.h.iconMap().get('0:'+CHANNEL).d,ICON);assert.equal(tab.getAttribute('data-zzrouter-tab-icon'),ICON);
   assert.equal(e.h.iconMap().get('0:'+GAME).d,ICON);assert.equal(e.h.refreshSubject(tab),null,'backoff respected');
-  e.advance(11*60*1000);assert.equal(e.h.refreshSubject(tab).key,CHANNEL);
+  e.advance(11*60*1000);assert.equal(e.h.refreshSubject(tab),null,"not every ten minutes");e.advance(6*60*60*1000);assert.equal(e.h.refreshSubject(tab).key,CHANNEL);
   tab.zenStaticIcon='manual';assert.equal(e.h.refreshSubject(tab),null);delete tab.zenStaticIcon;
   e.prefs.set('zzrouter.section-icons',false);assert.equal(e.h.refreshSubject(tab),null);e.prefs.set('zzrouter.section-icons',true);
   const p=await environment({},true),own=p.addTab(CHANNEL);p.h.iconMap().set('0:'+CHANNEL,{d:ICON,s:'round'});

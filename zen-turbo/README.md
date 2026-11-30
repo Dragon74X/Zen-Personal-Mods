@@ -17,7 +17,7 @@ Shipped Turbo defaults are initialized on Firefox’s typed default preference b
 | Pack | Default | Values requested |
 |---|---|---|
 | Network | on | 10 persistent connections per server; pacing disabled; DNS entries 2000; DNS expiration 3600 seconds; TLS token cache capacity 32768 |
-| Native link hover | on | Firefox's `network.predictor.enable-hover-on-ssl=true` |
+| Link hover | on | Turbo's own resting-pointer warmup (below); with **Firefox's own** chosen instead, `network.predictor.enable-hover-on-ssl=true` |
 | Media | on | `media.memory_cache_max_size=65536` (KiB) |
 | Graphics | off | `gfx.webrender.all=true`; `gfx.canvas.accelerated=true` |
 
@@ -31,11 +31,13 @@ These values are configuration choices, not measured speed improvements. Increas
 
 Favorites, Essentials, pinned tabs, and ordinary tabs use Zen/Firefox’s native hover warming and speculative connection path, including container handling. Turbo no longer installs duplicate tab-hover or bookmark-hover handlers or its own dwell timer. Existing retired hover preferences are left untouched but no longer add custom work.
 
-Page-link hover uses Firefox's existing implementation. The native link-hover pack enables it on HTTPS pages; Turbo no longer wraps `XULBrowserWindow.setOverLink`.
+Page-link hover: when the pointer rests on a link for `250` ms, Turbo asks Firefox for a connection to that link's site (DNS, TCP and TLS only). It listens to Firefox's own `OverLink` event (the status-bar link text) and does not wrap `XULBrowserWindow.setOverLink`. **Which links** (`zzturbo.hover-scope`): links you rest on (default), links to the same site as the page only, or Firefox's own predictor (which learns from your browsing and keeps its own data in the profile; Turbo's way keeps nothing).
+
+**Privacy.** Every warmup, hover or startup, is a connection only: no page is requested, so no cookies are sent or accepted, no referrer or address path is sent, and nothing is stored. Only encrypted (`https`) sites are warmed, so the site name travels only inside the TLS handshake and the DNS lookup your browser would make anyway when you click. A warmed site can see a connection open from your IP address; a link merely brushed past (under `250` ms) is not warmed.
 
 Requests use Firefox's principal-taking API, which derives the destination network partition, including HSTS upgrades. Supplying incomplete origin attributes to the alternative API would bypass that derivation.
 
-Requests carry private-browsing origin attributes when triggered in a private window. Startup warmup does not query history in private windows. In other windows it can request the top `6` history origins after `4000` ms, spaced `250` ms apart; the configurable count is capped at `20`. The budget is claimed once per browser process/session. Additional windows and reinjection do not repeat it. A browser restart resets it. Idle scheduling defers optional startup work while the selected tab is busy.
+Requests carry private-browsing origin attributes when triggered in a private window, so their connections stay in the private partition and close with it. Startup warmup never reads private windows' tabs or history. **Sites to warm** (`zzturbo.startup-warm-source`): the sites of your open tabs, most recently used first (default; restored and unloaded tabs included, the selected tab skipped), or your most visited sites from history. Either way it warms up to `6` `https` sites after `4000` ms, spaced `250` ms apart; the configurable count is capped at `20`. The budget is claimed once per browser process/session. Additional windows and reinjection do not repeat it. A browser restart resets it. Idle scheduling defers optional startup work while the selected tab is busy.
 
 The per-origin/container request throttle is half `network.http.keep-alive.timeout`, with a fallback of `115` seconds for that preference. It does not inspect socket state. A failed API call is not recorded as a completed request.
 

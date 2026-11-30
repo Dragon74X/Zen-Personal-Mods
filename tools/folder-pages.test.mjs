@@ -187,7 +187,7 @@ test("A folder whose page is also a Favorite opens its own tab; the Favorite is 
     tabs: [favorite, loose], copies, switched, added, group,
     eligibleTab: t => !t.closing, contextOf: () => 0, tabURL: t => t.url, switchOn: () => true,
     pageKey: u => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""),
-    copyAllowed: () => copies, COPY_MS: 10000, switchTo: t => switched.push(t.id), note: () => {},
+    copyAllowed: () => copies, COPY_MS: 10000, switchTo: t => switched.push(t.id), note: () => {}, kindOf: () => "", window: {},
     Services: { scriptSecurityManager: { getSystemPrincipal: () => ({}) } },
     gBrowser: { addTab(url) { const t = { id: "new", url, group }; added.push(t); return t; } },
   });

@@ -185,7 +185,7 @@ test("A link to a folder's page goes to the folder, ahead of a Favorite showing 
   const favorite = { id: "fav", label: "Nexus", url: "https://nexusmods.com/games/e33" };
   const win = { closed: false, document: { querySelectorAll: () => [folder] },
     Groupflow: { folderPage: g => (g === folder ? "https://www.nexusmods.com/games/e33/" : null), openFolderPage: g => { opened.push(g.id); return true; } } };
-  const ctx = vm.createContext({ window: win, Services: { wm: { getEnumerator: () => [win] } },
+  const ctx = vm.createContext({ window: win, Services: { wm: { getEnumerator: () => [win] } }, sameKindWindows: function* () { yield win; },
     pageKey: u => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), contextOf: t => +(t.getAttribute("usercontextid") || 0),
     openTabFor: (c, key) => (key === "nexusmods.com/games/e33" || key === "nexusmods.com/other" ? favorite : null),
     switchTo: t => switched.push(t.id), note: () => {}, openPage: () => null });
@@ -208,7 +208,7 @@ test("A folder's container is its other tabs'; a page tab alone in another conta
   const folder = { id: "yt", label: "Youtube", tabs: [page, video], closest: () => null };
   const win = { closed: false, document: { querySelectorAll: () => [folder] },
     Groupflow: { folderPage: () => "https://youtube.com/", openFolderPage: g => { opened.push(g.id); return true; } } };
-  const ctx = vm.createContext({ window: win, Services: { wm: { getEnumerator: () => [win] } },
+  const ctx = vm.createContext({ window: win, Services: { wm: { getEnumerator: () => [win] } }, sameKindWindows: function* () { yield win; },
     pageKey: u => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), contextOf: t => +(t.getAttribute("usercontextid") || 0),
     openTabFor: () => null, liveTwin: t => t, switchTo: t => switched.push(t.id), note: () => {}, openPage: () => null });
   vm.runInContext(`${gen}\n${fn("folderFor")}\n${fn("openTargetFor")}\n${fn("goTo")}\nthis.openTargetFor = openTargetFor; this.goTo = goTo;`, ctx);
@@ -327,7 +327,7 @@ test("An unloaded copy of a synced tab stands for the copy whose page is loaded 
   const copyA = tab(A, "x", "b", { pending: true }), liveB = tab(B, "x", "b");
   const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } },
     allWindowTabs: function* () { yield* A.gBrowser.tabs; yield* B.gBrowser.tabs; },
-    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
+    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false, isPrivateWin: () => false });
   const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
   vm.runInContext(`${line("  const windowTabs =")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "b"), liveB, "the window showing the page, not A's unloaded copy");
@@ -359,7 +359,8 @@ test("Pages open in any space of any window count, and a blank copy stands for t
   const blankA = tab(A, "p", "about:blank"), otherSpaceB = tab(B, "p", "page");
   A.gZenWorkspaces.allStoredTabs.push(hub, blankA);
   B.gZenWorkspaces.allStoredTabs.push(tab(B, "h", "about:blank"), otherSpaceB);
-  const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } },
+  const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } }, privateWindow: false,
+    ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: () => false } }) },
     eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
   vm.runInContext(`${gen}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "page"), otherSpaceB, "a page in a space B is not showing is still open");
@@ -685,7 +686,7 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
     tabs.push(tab);
     return tab;
   };
-  const ctx = vm.createContext({ retired: false, privateWindow: false, noLookups: () => false, bool: (k, d) => settings[k] ?? d,
+  const ctx = vm.createContext({ retired: false, privateWindow: false, noLookups: () => false, imageAllowed: () => true, bool: (k, d) => settings[k] ?? d,
     num: (k, d) => settings[k] ?? d, modTabsUseGameBanner: () => settings["nexus-page-covers"] && settings["nexus-page-cover-source"] === 1,
     pageKey: url => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), tabURL: t => t.url, contextOf: () => 0,
     scoped: (k, c) => `${c}|${k}`, hostOf: t => new URL(t.url).hostname.replace(/^www\./, ""),
@@ -836,4 +837,42 @@ test("A cover's black bars are cut off; a picture without them, or all dark, sta
   assert.deepEqual(crop(picture(320, 180, () => true)), [0, 0, 320, 180], "no bars");
   assert.deepEqual(crop(picture(320, 180, () => false)), [0, 0, 320, 180], "an all-dark picture");
   assert.deepEqual(crop(picture(320, 180, x => x >= 1)), [0, 0, 320, 180], "a one-pixel edge is not a bar");
+});
+
+test("Private and normal windows never see each other's open pages: lookups and published keys stay apart", () => {
+  const fn = name => { const i = router.indexOf(`  function ${name}(`); return router.slice(i, router.indexOf("\n  }\n", i) + 4); };
+  const gen = router.slice(router.indexOf("  const windowTabs ="), router.indexOf("  // Zen keeps a copy of every tab"));
+  const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
+  const tab = (win, id, url) => ({ id, url, closing: false, ownerGlobal: win,
+    get linkedBrowser() { return { currentURI: { spec: this.url } }; }, hasAttribute: () => false, getAttribute: () => null });
+  const normal = { name: "normal", closed: false, gBrowser: { tabs: [] }, priv: false };
+  const priv = { name: "private", closed: false, gBrowser: { tabs: [] }, priv: true };
+  normal.gBrowser.tabs.push(tab(normal, "n", "shared-page"));
+  priv.gBrowser.tabs.push(tab(priv, "p", "secret-page"), tab(priv, "p2", "shared-page"));
+  const run = (here, isPrivate) => {
+    const ctx = vm.createContext({ window: here, Services: { wm: { getEnumerator: () => [normal, priv] } }, privateWindow: isPrivate,
+      ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: w => w.priv } }) },
+      eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
+    vm.runInContext(`${gen}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.kindOf = kindOf;`, ctx);
+    return ctx;
+  };
+  const fromNormal = run(normal, false), fromPrivate = run(priv, true);
+  assert.equal(fromNormal.openTabFor(0, "secret-page"), null, "a normal window never finds a private window's page");
+  assert.equal(fromNormal.openTabFor(0, "shared-page").id, "n");
+  assert.equal(fromPrivate.openTabFor(0, "shared-page").id, "p2", "a private window finds its own copy, never the normal one");
+  assert.equal(fromPrivate.kindOf(priv) + "|" + fromNormal.kindOf(normal), "p|", "published keys carry the window kind");
+  // The page side reads the kind from its own browsing context.
+  const child = (childSource => { const sent = [], ctx = vm.createContext({ URL, URLSearchParams,
+      Services: { cpmm: { sharedData: { get: k => new Set(k === "zzrouter:page-tabs" ? [] : ["p0|example.com/b", "p*|example.com/b"]) } }, appinfo: { OS: "WINNT" }, prefs: { getStringPref: (n, d) => d } },
+      JSWindowActorChild: class { sendAsyncMessage(name, data) { sent.push(name); } } });
+    vm.runInContext(childSource + "\nthis.Child = ZzRouterLinksChild;", ctx); return { ctx, sent }; })(childSource);
+  const click = isPrivate => { const actor = new child.ctx.Child();
+    actor.document = { documentURI: "https://example.com/a" };
+    actor.browsingContext = { originAttributes: { userContextId: 0, privateBrowsingId: isPrivate ? 1 : 0 }, browserId: 1 };
+    const e = { type: "click", button: 0, isTrusted: true, defaultPrevented: false, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false,
+      composedPath: () => [{ localName: "a", href: "https://example.com/b", target: "", hasAttribute: () => false }],
+      prevented: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() {} };
+    actor.handleEvent(e); return e.prevented; };
+  assert.equal(click(false), false, "a normal page's link does not match a page open only in a private window");
+  assert.equal(click(true), true, "a private page's link does");
 });

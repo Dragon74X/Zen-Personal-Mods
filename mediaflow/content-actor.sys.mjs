@@ -634,25 +634,29 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         url.searchParams.set("tlang", track.translationCode);
       }
       let cues = [];
-      for (const format of ["json3", "srv3", ""]) {
-        if (format) url.searchParams.set("fmt", format);
-        else url.searchParams.delete("fmt");
-        const response = await this.contentWindow.fetch(url.href, {
-          credentials: "include",
-        });
-        if (!response.ok) continue;
-        const body = await response.text();
-        if (!body) continue;
-        if (format === "json3") {
-          try {
-            cues = this._parseCaptionJSON3(JSON.parse(body));
-          } catch (_) {
-            cues = [];
+      // Without cookies first: the track address carries its own token. Only
+      // if YouTube turns that away is it asked again the way its own player
+      // asks (with the YouTube page's cookies, to YouTube only).
+      for (const credentials of ["omit", "include"]) {
+        for (const format of ["json3", "srv3", ""]) {
+          if (format) url.searchParams.set("fmt", format);
+          else url.searchParams.delete("fmt");
+          const response = await this.contentWindow.fetch(url.href, { credentials, referrerPolicy: "no-referrer" });
+          if (!response.ok) continue;
+          const body = await response.text();
+          if (!body) continue;
+          if (format === "json3") {
+            try {
+              cues = this._parseCaptionJSON3(JSON.parse(body));
+            } catch (_) {
+              cues = [];
+            }
+          } else {
+            cues = this._parseCaptionXML(body);
           }
-        } else {
-          cues = this._parseCaptionXML(body);
+          if (cues.length) break;
         }
-        if (cues.length) break;
+        if (cues.length || serial !== this._captionLoadSerial) break;
       }
       if (!cues.length) throw new Error("Caption track contained no cues");
       if (serial !== this._captionLoadSerial || video !== this._video) return;

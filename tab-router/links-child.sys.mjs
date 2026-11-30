@@ -110,12 +110,16 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     if (!link || link.hasAttribute("download")) return;
     const href = link.href, key = pageKey(href);
     if (!key || key === pageKey(this.document.documentURI)) return;   // same page, #anchor or not a web page
-    const ctx = this.browsingContext.originAttributes?.userContextId || 0;
+    const attrs = this.browsingContext.originAttributes || {};
+    // A private window's pages are listed apart ("p" keys): a link here only
+    // ever matches a page open in the same kind of window.
+    const ctx = (attrs.privateBrowsingId ? "p" : "") + (attrs.userContextId || 0);
+    const any = (attrs.privateBrowsingId ? "p" : "") + "*";
     const newTab = event.ctrlKey || event.metaKey || link.target === "_blank";
     let open = null, pageTabs = null;
     try { open = Services.cpmm.sharedData.get(OPEN_PAGES); pageTabs = Services.cpmm.sharedData.get(PAGE_TABS); } catch {}
     // Open in this container, or in any other.
-    if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`*|${key}`)) {
+    if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`${any}|${key}`)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.sendAsyncMessage("ZzRouter:SwitchTo", { href, newTab });

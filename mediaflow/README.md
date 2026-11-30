@@ -49,6 +49,10 @@ defaults.
   Sine updates instead of reusing the previous module until a browser restart.
 - Internal names (window actor, resource alias, controller) are its own, so it
   cannot collide with the original Zenslop if both are installed.
+- Captions are fetched without cookies first (`credentials: "omit"`, no
+  referrer): the track address carries its own token. Only if YouTube turns
+  that away is it asked again the way its own player asks (with the YouTube
+  page's cookies, to YouTube only).
 - Playback state follows native video events independently of captured frames.
   Switching sources stops the previous source's capture and caption clocks;
   its video remains available when the replacement stops. Picture-in-Picture

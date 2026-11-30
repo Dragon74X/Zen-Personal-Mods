@@ -28,7 +28,7 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     prefHasUserValue: name => user.has(name), clearUserPref: name => user.delete(name),
     addObserver: (prefix, observer) => observers.add({ prefix, observer }),
     removeObserver: (_, observer) => { for (const item of observers) if (item.observer === observer) observers.delete(item); },
-  }, obs: { addObserver: fn => waiting.add(fn), removeObserver: fn => waiting.delete(fn) },
+  }, obs: { addObserver: (fn, topic) => { if (topic === "browser-delayed-startup-finished") waiting.add(fn); }, removeObserver: fn => waiting.delete(fn) },
   wm: { getEnumerator: () => windows.values() } };
   // Pictures are fake blobs that carry their own object URL.
   const URL = { createObjectURL: blob => blob.url, revokeObjectURL() {} };
@@ -246,4 +246,17 @@ test("delayed startup starts the copy once; retiring or closing first drops the 
     if (end === "retire") early.window.__zzpeekInstance.retire(); else early.window.fire("unload");
     assert.equal(e.waiting.size, 0, end);
   }
+});
+
+test("Views in memory keep within their count and bytes, the oldest going first and the newest always kept", () => {
+  const start = source.indexOf("  function trimViews()"), end = source.indexOf("\n  }\n", start) + 4;
+  const views = new Map(), ctx = vm.createContext({ views, VIEW_LIMIT: 3, VIEW_BYTES: 100 });
+  vm.runInContext(source.slice(start, end) + "\nthis.trimViews = trimViews;", ctx);
+  const add = (name, size) => { views.set(name, { blob: { size } }); ctx.trimViews(); return [...views.keys()].join(" "); };
+  assert.equal(add("a", 40), "a");
+  assert.equal(add("b", 40), "a b");
+  assert.equal(add("c", 40), "b c", "over the bytes: the oldest goes");
+  assert.equal(add("d", 10), "b c d");
+  assert.equal(add("e", 10), "c d e", "over the count");
+  assert.equal(add("f", 500), "f", "one view larger than the budget still stays");
 });

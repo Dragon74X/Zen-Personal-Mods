@@ -49,8 +49,9 @@ idle tabs all take that path; an unload that skips it gets no picture.
 The picture is drawn from the page itself, like printing it, not read off the
 screen: other windows, the sidebar, menus and popups cannot appear in it, and
 it works for a tab you have not looked at. Protected video (DRM) shows black.
-The whole visible page is kept for switching (40 most recently unloaded tabs)
-and its top, small, for the hover preview. A loaded tab's hover picture is
+The whole visible page is kept for switching (the 40 most recently unloaded
+tabs, within about 48 MB per window, the oldest going first) and its top,
+small, for the hover preview. A loaded tab's hover picture is
 Firefox's own live one, shown and not kept.
 
 **Keep last views after a restart** (off) also saves the whole-page pictures in
@@ -70,6 +71,12 @@ held while loaded: closing the tab or window drops them, and a private window's
 are gone when it closes. Nothing reaches the disk unless **Keep last views after
 a restart** is on, and then only under the rule above. Tabs restored at startup
 have no picture unless that setting saved one.
+
+Saved pictures follow Firefox's clearing too: closing a tab deletes its file;
+**Clear browsing history** (or Clear Recent History) deletes them all;
+**Forget About This Site** deletes that site's; and when Firefox is set to clear
+history on shutdown, the folder is deleted at the next start. Nothing is sent
+anywhere: pictures are drawn and kept locally.
 
 ## Turning it off
 

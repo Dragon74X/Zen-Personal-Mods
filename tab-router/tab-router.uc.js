@@ -508,6 +508,10 @@
     if (failed.size > FAILED_MAX) failed.delete(failed.keys().next().value);
   };
   const RETRY_FAIL_MS = 10 * 60 * 1000;
+  // A failed lookup is asked again at most every six hours (well, once a
+  // session in practice): a site that keeps failing gets no repeat requests.
+  const RETRY_FAILED_MS = 6 * 60 * 60 * 1000;
+  const recentlyFailed = slot => failed.has(slot) && Date.now() - failed.get(slot) < RETRY_FAILED_MS;
 
   // One request, built inside the tab's container and sent anonymously (see
   // above). cb(bytes) gets the raw body as a byte string, or null.
@@ -632,7 +636,7 @@
     const pending = inFlight.get(slot);
     const spec = tab?.linkedBrowser?.currentURI?.spec;
     if (pending) { if (tab) pending.waiters?.set(tab, spec); return null; }
-    if (failed.has(slot) && Date.now() - failed.get(slot) < RETRY_FAIL_MS) return null;
+    if (recentlyFailed(slot)) return null;
     const request = { epoch: lookupEpoch, waiters: new Map(tab ? [[tab, spec]] : []) };
     inFlight.set(slot, request);
     return request;
@@ -789,8 +793,31 @@
   }
   // Live page metadata for the creator's own page, so its picture does not
   // need an anonymous fetch (which a sign-in or age check would turn away).
-  function seedPicture(ctx, key, title, image) {
-    if (!/^https:\/\/[^\s"'<>\\]+$/.test(image || "")) return;
+  // Pictures come only from the page's own site or that site's known image
+  // servers: a page cannot make the browser fetch an address it chooses
+  // elsewhere (a tracking pixel, say, outside the content blockers' reach).
+  const IMAGE_HOSTS = {
+    "youtube.com": ["ggpht.com", "googleusercontent.com", "ytimg.com"],
+    "youtu.be": ["ggpht.com", "googleusercontent.com", "ytimg.com"],
+    "github.com": ["githubusercontent.com"], "twitch.tv": ["jtvnw.net"],
+    "reddit.com": ["redditmedia.com", "redd.it", "redditstatic.com"],
+    "x.com": ["twimg.com"], "twitter.com": ["twimg.com"],
+    "instagram.com": ["cdninstagram.com", "fbcdn.net"], "facebook.com": ["fbcdn.net"],
+    "vimeo.com": ["vimeocdn.com"], "soundcloud.com": ["sndcdn.com"], "tiktok.com": ["tiktokcdn.com", "tiktokcdn-us.com"],
+    "substack.com": ["substackcdn.com"], "spotify.com": ["scdn.co"], "bsky.app": ["bsky.app"],
+  };
+  const within = (host, domain) => host === domain || host.endsWith("." + domain);
+  function imageAllowed(image, page) {
+    if (!/^https:\/\/[^\s"'<>\\]+$/.test(image || "")) return false;
+    try {
+      const from = Services.io.newURI(page).host.toLowerCase(), to = Services.io.newURI(image).host.toLowerCase();
+      if (baseDomain(from) === baseDomain(to)) return true;
+      const site = Object.keys(IMAGE_HOSTS).find(domain => within(from, domain));
+      return !!site && IMAGE_HOSTS[site].some(domain => within(to, domain));
+    } catch { return false; }
+  }
+  function seedPicture(ctx, key, title, image, page) {
+    if (!imageAllowed(image, page)) return;
     rememberMetadata(scoped(key, ctx), { title, canonical: key, image, at: Date.now() });
     failed.delete("icon:" + scoped(key, ctx));
   }
@@ -804,7 +831,7 @@
       const label = creatorName(title, site) || handleLabel(own.key);
       if (label && (!own.weak || types.some(t => PROFILE_TYPES.test(t)))) {
         changed = rememberCreator(ctx, own.key, { key: own.key, label }) || changed;
-        seedPicture(ctx, own.key, label, bounded(meta.ogImage, 2000));
+        seedPicture(ctx, own.key, label, bounded(meta.ogImage, 2000), spec);
       }
     } else {
       const page = pageKey(spec);
@@ -819,7 +846,7 @@
         if (!name) continue;
         changed = rememberCreator(ctx, "page:" + page, { key: profile.key, label: name }) || changed;
         if (!creatorMap().has(scoped(profile.key, ctx))) rememberCreator(ctx, profile.key, { key: profile.key, label: name });
-        seedPicture(ctx, profile.key, name, bounded(author.image, 2000));
+        seedPicture(ctx, profile.key, name, bounded(author.image, 2000), spec);
         break;
       }
       // Sites that publish oEmbed (Vimeo, SoundCloud, Flickr, Reddit, TikTok
@@ -828,7 +855,7 @@
       // page's next title does not ask again.
       const oembed = bounded(meta.oembed, 2000), slot = "oembed:" + scoped(page, ctx);
       if (!creatorMap().has(scoped("page:" + page, ctx)) && oembed && !noLookups() &&
-          Date.now() - (failed.get(slot) || 0) >= RETRY_FAIL_MS) {
+          !recentlyFailed(slot)) {
         try {
           const href = new URL(oembed, spec).href;
           if (sameSite(href, spec)) fetchAnon(href, ctx, body => {
@@ -882,8 +909,9 @@
       let value;
       try {
         const html = utf8(body);
+        const image = metaValue(html, "og:image");
         value = { title: metaValue(html, "og:title"), canonical: metaValue(html, "og:url"),
-          image: metaValue(html, "og:image"), at: Date.now() };
+          image: imageAllowed(image, url) ? image : "", at: Date.now() };
       } catch { cb(null); return; }
       rememberMetadata(key, value);
       // Only a verified channel/game canonical can merge aliases.
@@ -1208,7 +1236,7 @@
     if (retired || noLookups() || !bool("section-icons", true) || !(bannerMode() || modTabsUseGameBanner()) || !/^[1-9]\d*$/.test(gameId || "")) return;
     if (nexusURLFrom(label)?.game !== label) return;
     const key = scoped(label, ctx), slot = "banner:" + key;
-    if ((!refresh && iconMap().get(key)?.b) || inFlight.has(slot) || Date.now() - (failed.get(slot) || 0) < RETRY_FAIL_MS) return;
+    if ((!refresh && iconMap().get(key)?.b) || inFlight.has(slot) || recentlyFailed(slot)) return;
     if (!(bannerMode() & 2) && !modTabsUseGameBanner() && !groups().some(g => g.getAttribute("data-zzrouter-picture") === label &&
         Number(g.getAttribute("data-zzrouter-context")) === ctx && window.Groupflow?.automaticPictureAllowed?.(g))) return;
     inFlight.set(slot, true);
@@ -1395,7 +1423,7 @@
       if (retired || !tab.isConnected || tab.linkedBrowser?.currentURI?.spec !== spec || !meta || typeof meta !== "object") return;
       const kind = coverKind(tab, meta), image = bounded(meta.ogImage);
       if (kind === "nexus" && modTabsUseGameBanner()) return;
-      if (kind && bool(COVER_SETTINGS[kind], false) && /^https:\/\/[^\s"'<>\\]+$/.test(image)) fetchCover(slot, kind, image, ctx);
+      if (kind && bool(COVER_SETTINGS[kind], false) && imageAllowed(image, spec)) fetchCover(slot, kind, image, ctx);
     }, () => {});
   }
 
@@ -1415,7 +1443,7 @@
     }
     if (inFlight.has(slot)) return;
     const lastFail = failed.get(slot);
-    if (lastFail && Date.now() - lastFail < RETRY_FAIL_MS) return;
+    if (lastFail && recentlyFailed(slot)) return;
     inFlight.set(slot, true);
     const epoch = lookupEpoch;
     const refreshes = lookupOwner().refreshes ??= new Map();
@@ -2421,9 +2449,22 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.45.14", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.45.15", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
+  // Remembered by address: publishing rereads every open tab's address on
+  // each change, and most are the same as last time. Memory only; emptied
+  // when the last private window closes.
+  const pageKeys = new Map();
   function pageKey(url) {
+    if (typeof url !== "string") return pageKeyOf(url);
+    let key = pageKeys.get(url);
+    if (key === undefined) {
+      if (pageKeys.size >= 4000) pageKeys.clear();
+      pageKeys.set(url, key = pageKeyOf(url));
+    }
+    return key;
+  }
+  function pageKeyOf(url) {
     try {
       const u = new URL(url);
       if (u.protocol !== "https:" && u.protocol !== "http:") return null;
@@ -2461,10 +2502,30 @@
   const windowTabs = w => w.gZenWorkspaces?.allStoredTabs ?? w.gBrowser.tabs;
   // Zen's Little Zen window (1.25b): an ordinary browser window, marked.
   function littleWindow(w) { try { return !!w?.document?.documentElement?.hasAttribute("zen-little-window"); } catch { return false; } }
-  function* allWindowTabs() {
-    yield* windowTabs(window);                          // this window first
-    for (const w of Services.wm.getEnumerator("navigator:browser")) if (w !== window && !w.closed && w.gBrowser && !littleWindow(w)) yield* windowTabs(w);
+  // Private and normal windows never see each other's tabs: a link in one
+  // never switches to, or reveals, a page open in the other.
+  const privateWindows = new WeakMap();
+  function isPrivateWin(w) {
+    if (!w || typeof w !== "object") return privateWindow;
+    if (!privateWindows.has(w)) {
+      let value = false;
+      try { value = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils.isWindowPrivate(w); } catch {}
+      privateWindows.set(w, value);
+    }
+    return privateWindows.get(w);
   }
+  // The windows a lookup may see: this window's kind (private or not) only,
+  // unless asked for both (publishing, which keeps the two apart by key).
+  function* sameKindWindows(both = false) {
+    yield window;                                       // this window first
+    for (const w of Services.wm.getEnumerator("navigator:browser"))
+      if (w !== window && !w.closed && w.gBrowser && !littleWindow(w) && (both || isPrivateWin(w) === privateWindow)) yield w;
+  }
+  function* allWindowTabs(both = false) {
+    for (const w of sameKindWindows(both)) yield* windowTabs(w);
+  }
+  // The page side's keys carry the window kind: "p" for a private window.
+  const kindOf = w => isPrivateWin(w) ? "p" : "";
   // Zen keeps a copy of every tab in each synced window, with its page in
   // one of them; the others hold about:blank, or, not loaded yet (every copy
   // after a restart, and a window's copies of tabs opened before it), the
@@ -2476,7 +2537,7 @@
     if (!tab?.id || !unloaded(tab)) return tab;
     const home = tab.ownerDocument?.defaultView;
     for (const w of Services.wm.getEnumerator("navigator:browser")) {
-      if (w === home || w.closed || !w.gBrowser || littleWindow(w)) continue;
+      if (w === home || w.closed || !w.gBrowser || littleWindow(w) || isPrivateWin(w) !== isPrivateWin(home)) continue;
       for (const t of windowTabs(w)) if (t.id === tab.id && !t.closing && !unloaded(t)) return t;
     }
     return tab;
@@ -2498,9 +2559,8 @@
   // tab), so going to it lands in the folder.
   const FOLDERS = "tab-group:not([split-view-group]), zen-folder";
   const folderTabs = group => group.tabs?.filter?.(t => !t.closing && !t.hasAttribute("zen-empty-tab")) || [];
-  function* folderPages() {
-    const wins = new Set([window, ...Services.wm.getEnumerator("navigator:browser")]);
-    for (const w of wins) {
+  function* folderPages(both = false) {
+    for (const w of sameKindWindows(both)) {
       if (w.closed || !w.Groupflow?.folderPage) continue;
       for (const group of w.document.querySelectorAll(FOLDERS)) {
         if (group.closest("zen-library, [zen-library-copy]")) continue;
@@ -2815,17 +2875,20 @@
     publishTimer = null;
     if (retired) return;
     const open = new Set(), pageTabs = new Set();
-    for (const tab of allWindowTabs()) {
+    for (const tab of allWindowTabs(true)) {
       if (!eligibleTab(tab)) continue;
       // Groupflow's folder pages: links clicked there open in their own tab.
       if (tab.hasAttribute("zzgf-page-tab") && tab.linkedBrowser?.browserId) pageTabs.add(tab.linkedBrowser.browserId);
       if (!switchOn()) continue;
-      const key = pageKey(tabURL(tab));
-      // By container, and in any container ("*"): a link switches to the
-      // page whichever container it is open in.
-      if (key) open.add(`${contextOf(tab)}|${key}`).add(`*|${key}`);
+      const key = pageKey(tabURL(tab)), kind = kindOf(tab.ownerGlobal);
+      // By container, and in any container ("*") of the same kind of window:
+      // a link switches to the page whichever container it is open in.
+      if (key) open.add(`${kind}${contextOf(tab)}|${key}`).add(`${kind}*|${key}`);
     }
-    if (switchOn()) for (const f of folderPages()) open.add(`${f.ctx}|${f.key}`).add(`*|${f.key}`);
+    if (switchOn()) for (const f of folderPages(true)) {
+      const kind = kindOf(f.win);
+      open.add(`${kind}${f.ctx}|${f.key}`).add(`${kind}*|${f.key}`);
+    }
     // Sending reaches every content process: only when the sets changed.
     // Every window sends the same all-window sets, so the last one sent is
     // shared between windows.
@@ -2847,11 +2910,11 @@
   function allowCopy(ctx, key) {
     const copies = copyAllowed(), now = Date.now();
     for (const [k, at] of copies) if (now - at >= COPY_MS) copies.delete(k);
-    copies.set(`${ctx}|${key}`, now);
+    copies.set(`${kindOf(window)}${ctx}|${key}`, now);
   }
   function takeCopy(ctx, key) {
-    const at = copyAllowed().get(`${ctx}|${key}`);
-    copyAllowed().delete(`${ctx}|${key}`);
+    const k = `${kindOf(window)}${ctx}|${key}`, at = copyAllowed().get(k);
+    copyAllowed().delete(k);
     return at && Date.now() - at < COPY_MS;
   }
   // Messages come from a page process, which is untrusted: the container is
@@ -3347,7 +3410,18 @@
 
   // "Clear history" in Firefox's own dialog also clears what this mod
   // learned from browsing: creator names, section pictures, learned names.
-  const purgeObserver = () => { try { forgetAll(); } catch {} };
+  const purgeObserver = () => { try { pageKeys.clear(); forgetAll(); } catch {} };
+  // The last private window closed: what this window still holds of its
+  // pages (remembered keys, allowed copies) goes, and the open pages are sent
+  // to the content processes again without them.
+  const privateEnded = () => {
+    try {
+      pageKeys.clear();
+      const copies = lookupOwner().copies;
+      if (copies) for (const k of [...copies.keys()]) if (k.startsWith("p")) copies.delete(k);
+      publishSoon();
+    } catch {}
+  };
   function forgetAll() {
     cancelLookups();
     lookupOwner().metadata.clear(); privateMetadata.clear();
@@ -3375,7 +3449,7 @@
     const ctx = group ? Number(scope.getAttribute("data-zzrouter-context")) : contextOf(scope);
     if (!Number.isInteger(ctx) || ctx < 0) return null;
     const slot = "icon:" + scoped(key, ctx);
-    if (inFlight.has(slot) || lookupOwner().refreshes?.has(scoped(key, ctx)) || Date.now() - (failed.get(slot) || 0) < RETRY_FAIL_MS) return null;
+    if (inFlight.has(slot) || lookupOwner().refreshes?.has(scoped(key, ctx)) || recentlyFailed(slot)) return null;
     try { if (!lookupURIAllowed(Services.io.newURI(key))) return null; } catch { return null; }
     return { key, ctx };
   }
@@ -3535,6 +3609,7 @@
     for (const event of tabEvents) window.addEventListener(event, onTabEvent, true);
     try { Services.prefs.addObserver(P, prefObserver); } catch {}
     try { Services.obs.addObserver(purgeObserver, "browser:purge-session-history"); } catch {}
+    try { Services.obs.addObserver(privateEnded, "last-pb-context-exited"); } catch {}
     try { Services.obs.addObserver(quitObserver, "quit-application-granted"); } catch {}
     try { Services.obs.addObserver(quitObserver, "browser-lastwindow-close-granted"); } catch {}
     Services.obs.addObserver(initialRequest, "http-on-modify-request");
@@ -3842,6 +3917,7 @@
       try { gBrowser.tabContainer.removeEventListener("TabAttrModified", onAttrModified); } catch {}
       try { Services.prefs.removeObserver(P, prefObserver); } catch {}
       try { Services.obs.removeObserver(purgeObserver, "browser:purge-session-history"); } catch {}
+      try { Services.obs.removeObserver(privateEnded, "last-pb-context-exited"); } catch {}
       try { Services.obs.removeObserver(quitObserver, "quit-application-granted"); } catch {}
       try { Services.obs.removeObserver(quitObserver, "browser-lastwindow-close-granted"); } catch {}
       window.removeEventListener("unload", closing, { capture: true });

@@ -1598,9 +1598,30 @@
     const markable = tab => tab?.isConnected && !tab.closing && !isCopy(tab) && !tab.pinned && !tab.hasAttribute("zen-essential") &&
       !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-glance-tab") && !tab.hasAttribute("zzgf-page-tab");
     function mark(tab, on) {
-      if (tab.hasAttribute("zzgf-unseen") !== on) tab.toggleAttribute("zzgf-unseen", on);
+      if (tab.hasAttribute("zzgf-unseen") !== on) {
+        tab.toggleAttribute("zzgf-unseen", on);
+        // A twin in another window: that window keeps its own folder dots.
+        const w = tab.ownerGlobal;
+        if (w && w !== window) { try { w.dispatchEvent(new w.Event("ZzgfUnseenChanged")); } catch {} } else dotsSoon();
+      }
       setValue(tab, UNSEEN_VALUE, on);
     }
+    // A folder holding an unseen tab carries zzgf-has-unseen for its dot. The
+    // script keeps it, once per batch of changes, instead of a :has() rule
+    // that Firefox re-checks for every change anywhere in the tab list.
+    const FOLDERS = "tab-group:not([split-view-group]), zen-folder";
+    let dotTimer = 0;
+    function syncDots() {
+      dotTimer = 0;
+      const want = new Set();
+      for (const tab of document.querySelectorAll("#navigator-toolbox .tabbrowser-tab[zzgf-unseen]")) {
+        if (tab.closing) continue;
+        for (let g = tab.closest(FOLDERS); g; g = g.parentElement?.closest(FOLDERS)) want.add(g);
+      }
+      for (const g of document.querySelectorAll("[zzgf-has-unseen]")) if (!want.has(g)) g.removeAttribute("zzgf-has-unseen");
+      for (const g of want) if (!g.hasAttribute("zzgf-has-unseen")) g.setAttribute("zzgf-has-unseen", "");
+    }
+    const dotsSoon = () => { dotTimer ||= later(syncDots, 0); };
     function seen(tab) {
       if (!tab) return;
       for (const t of [tab, ...twins(tab)]) if (t.hasAttribute("zzgf-unseen") || value(t, UNSEEN_VALUE)) mark(t, false);
@@ -1620,9 +1641,12 @@
       const tab = event.target;
       restored.add(tab);
       const keep = value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab);
-      if (tab.hasAttribute("zzgf-unseen") !== keep) tab.toggleAttribute("zzgf-unseen", keep);
+      if (tab.hasAttribute("zzgf-unseen") !== keep) { tab.toggleAttribute("zzgf-unseen", keep); dotsSoon(); }
     };
     for (const tab of gBrowser.tabs) if (value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab)) tab.setAttribute("zzgf-unseen", "");
+    dotsSoon();
+    // Tabs moving between folders or closing change which folders hold one.
+    const DOT_EVENTS = ["TabClose", "TabMove", "TabGrouped", "TabUngrouped", "ZzgfUnseenChanged"];
 
     // -- folder order
     const order = () => num("folder-order", 1);
@@ -1635,7 +1659,18 @@
     const units = group => [...(group.groupContainer?.children || [])].filter(isUnit);
     const unitTabs = unit => unit.tagName === "tab-group" ? [...unit.tabs] : [unit];
     const loadedHere = t => !!t.linkedPanel && !t.hasAttribute("pending") && !t.hasAttribute("discarded");
-    const loaded = unit => unitTabs(unit).some(t => loadedHere(t) || twins(t).some(loadedHere));
+    // Tab ids loaded in another window, gathered once per pass rather than
+    // searching every window's tabs for each tab of the folder.
+    let loadedElsewhere = null;
+    const elsewhere = () => {
+      if (!loadedElsewhere) {
+        loadedElsewhere = new Set();
+        for (const w of others()) { try { for (const t of w.gBrowser.tabs) if (t.id && loadedHere(t)) loadedElsewhere.add(t.id); } catch {} }
+        Promise.resolve().then(() => { loadedElsewhere = null; });
+      }
+      return loadedElsewhere;
+    };
+    const loaded = unit => unitTabs(unit).some(t => loadedHere(t) || (!!t.id && elsewhere().has(t.id)));
     // Placed by a link: left alone for a moment.
     const placed = new WeakMap();
     const fresh = unit => Date.now() - (placed.get(unit) || 0) < 3000;
@@ -1832,6 +1867,7 @@
     window.addEventListener("TabGrouped", grouped, true);
     window.addEventListener("TabAttrModified", retitled, true);
     window.addEventListener("ZzRouterSwitchedTo", switchedTo, true);
+    for (const type of DOT_EVENTS) window.addEventListener(type, dotsSoon, true);
     gBrowser.tabContainer.addEventListener("TabSelect", selected);
     gNavToolbox.addEventListener("mousedown", press, true);
     // On the window, ahead of the sidebar's own listeners: Firefox turns a
@@ -1852,13 +1888,14 @@
       window.removeEventListener("TabGrouped", grouped, true);
       window.removeEventListener("TabAttrModified", retitled, true);
       window.removeEventListener("ZzRouterSwitchedTo", switchedTo, true);
+      for (const type of DOT_EVENTS) window.removeEventListener(type, dotsSoon, true);
       gBrowser.tabContainer.removeEventListener("TabSelect", selected);
       gNavToolbox.removeEventListener("mousedown", press, true);
       window.removeEventListener("wheel", wheel, true);
       window.removeEventListener("keyup", released, true);
       window.removeEventListener("blur", blurred);
       // The session values stay, so the marks come back with the next copy.
-      for (const tab of document.querySelectorAll("[zzgf-unseen]")) tab.removeAttribute("zzgf-unseen");
+      for (const el of document.querySelectorAll("[zzgf-unseen], [zzgf-has-unseen]")) { el.removeAttribute("zzgf-unseen"); el.removeAttribute("zzgf-has-unseen"); }
     } };
   }
 

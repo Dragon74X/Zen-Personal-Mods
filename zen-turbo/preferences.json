@@ -15,8 +15,8 @@
   {
     "type": "checkbox",
     "property": "zzturbo.pack-predictor",
-    "label": "Native HTTPS link-hover preconnection *Enables Firefox's built-in speculative connections from HTTPS page-link hover. Turbo does not wrap the page-link status handler. Requests can occur without a later navigation.*",
-    "defaultValue": true
+    "label": "Native HTTPS link-hover preconnection *Enables Firefox's built-in speculative connections from HTTPS page-link hover. Turbo does not wrap the page-link status handler. Off by default for privacy: a site you only point at sees a connection from you (no cookies or page request), which Firefox avoids by shipping this off.*",
+    "defaultValue": false
   },
   {
     "type": "checkbox",
@@ -53,8 +53,8 @@
   {
     "type": "checkbox",
     "property": "zzturbo.startup-warmup",
-    "label": "Request frequent origins once per browser session *Queries local history after restoration and selected-tab loading, at idle. Requests are 250 ms apart. Private windows never query history; additional windows and live updates do not repeat the budget.*",
-    "defaultValue": true
+    "label": "Request frequent origins once per browser session *Queries local history after restoration and selected-tab loading, at idle. Requests are 250 ms apart. Private windows never query history; additional windows and live updates do not repeat the budget. Off by default for privacy: those sites, and anyone watching your network, see a connection at every browser start even when you do not open them (no cookies or page request is sent).*",
+    "defaultValue": false
   },
   {
     "type": "string",

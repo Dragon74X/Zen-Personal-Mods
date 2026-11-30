@@ -2110,6 +2110,9 @@ test('Turbo diagnostics off retains no logs or aggregates; explicit measurement 
 
 test('Turbo startup budget claims once per session despite repeated starts',async()=>{
   const rows=[{getResultByName:k=>k==='prefix'?'https://':'example.com'}],e=await turboEnv({rows:Promise.resolve(rows)});
+  // Off by default for privacy; the budget applies once it is turned on.
+  await e.h.startupWarmup();assert.equal(e.queries,0,'off by default: no history query, no connections');
+  e.values.set('zzturbo.startup-warmup',true);
   await e.h.startupWarmup();await e.h.startupWarmup();assert.equal(e.queries,1);
   for(const [id,fn] of [...e.c.timers]){e.c.clearTimeout(id);fn();}assert.equal(e.connects.length,1);
   e.h.forgetWarmups();await e.h.startupWarmup();assert.equal(e.queries,1,'purge does not grant a second startup budget');

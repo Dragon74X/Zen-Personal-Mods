@@ -33,7 +33,7 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
   // Pictures are fake blobs that carry their own object URL.
   const URL = { createObjectURL: blob => blob.url, revokeObjectURL() {} };
   function add({ started = true } = {}) {
-    const pending = [], idle = [], unloaders = [], classes = new Set();
+    const pending = [], idle = [], unloaders = [], classes = new Set(), types = [];
     const box = { firstChild: null, classList: { add: v => classes.add(v), remove: v => classes.delete(v) },
       replaceChildren(child) { this.firstChild?.remove(); this.firstChild = child; child.isConnected = true; child.parent = this; } };
     const panel = { ...events(), querySelector: selector => selector === ".tab-preview-thumbnail-container" ? box : null,
@@ -47,14 +47,14 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     const document = { getElementById: () => panel, createElementNS: (_, tag) => ({ tag, isConnected: false,
       remove() { this.isConnected = false; if (this.parent?.firstChild === this) this.parent.firstChild = null; },
       getContext: () => ({ drawImage() {} }),
-      toBlob: fn => fn({ url: "blob:" + ++blobs }),
+      toBlob: (fn, type) => { types.push(type); fn({ url: "blob:" + ++blobs, type }); },
     }) };
     const gBrowser = { tabs: [], tabContainer: { previewPanel: { tabPanel } }, prepareDiscardBrowser: async () => "flushed" };
     const context = { window, document, gBrowser, Services, Intl, URL };
     windows.push(window);
     const inject = () => vm.runInNewContext(source, context);
     inject();
-    return { window, panel, tabPanel, box, classes, pending, idle, inject, gBrowser, unload: () => unloaders.forEach(fn => fn()) };
+    return { window, panel, tabPanel, box, classes, pending, idle, inject, gBrowser, types, unload: () => unloaders.forEach(fn => fn()) };
   }
   return { user, get, set, add, waiting };
 }
@@ -259,4 +259,44 @@ test("Views in memory keep within their count and bytes, the oldest going first 
   assert.equal(add("d", 10), "b c d");
   assert.equal(add("e", 10), "c d e", "over the count");
   assert.equal(add("f", 500), "f", "one view larger than the budget still stays");
+});
+
+test("With transparent web content a page is drawn on a clear backing and kept with its transparency; otherwise on white as JPEG", async () => {
+  for (const clear of [false, true]) {
+    const e = environment({ "browser.tabs.allow_transparent_browser": clear }), w = e.add(), t = drawable(), backings = [];
+    const global = t.linkedBrowser.browsingContext.currentWindowGlobal, draw = global.drawSnapshot;
+    global.drawSnapshot = (rect, scale, backing) => { backings.push(backing); return draw(); };
+    await w.gBrowser.prepareDiscardBrowser(t); await flush();
+    assert.deepEqual(backings, [clear ? "transparent" : "white"]);
+    assert.ok(w.types.length >= 1 && w.types.every(type => type === (clear ? "image/webp" : "image/jpeg")), JSON.stringify(w.types));
+  }
+});
+
+const slice = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+test("Links read from a page are checked: http(s) only, bounded, boxes inside the window", () => {
+  const ctx = vm.createContext({ LINK_MAX: 3 });
+  vm.runInContext(slice("  function cleanLinks(", "  const shared = ") + "\nthis.cleanLinks = cleanLinks;", ctx);
+  const out = JSON.parse(JSON.stringify(ctx.cleanLinks([
+    { href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2], [0.5, 0.5, 2, 0.6], "no"], blank: true },
+    { href: "javascript:alert(1)", rects: [[0, 0, 1, 1]] },
+    { href: "https://b.example/" + "y".repeat(3000), rects: [[0, 0, 1, 1]] },
+    { href: "http://c.example/", rects: [[0.3, 0.3, 0.2, 0.4]] },
+    { href: "http://d.example/", rects: [[0.3, 0.3, 0.4, 0.4]], blank: "yes" },
+  ])));
+  assert.deepEqual(out, [{ href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2]], blank: true }],
+    "bad schemes, overlong addresses, boxes out of the window or inverted, and entries past the bound are dropped");
+  assert.equal(ctx.cleanLinks("nope"), null);
+});
+
+test("A point on the picture maps back to the link under it, the smallest box winning", () => {
+  const links = [{ href: "https://outer.example/", rects: [[0, 0, 0.5, 0.5]] }, { href: "https://inner.example/", rects: [[0.1, 0.1, 0.2, 0.2]] }];
+  // A 1000x500 picture filling an 800x600 area from its top left corner: scale 1.2, cropped on the right.
+  const img = { naturalWidth: 1000, naturalHeight: 500, getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }) };
+  const ctx = vm.createContext({ preview: { img, view: { links } } });
+  vm.runInContext(slice("  function linkAt(", "  // Over a link, as on the page") + "\nthis.linkAt = linkAt;", ctx);
+  const at = (clientX, clientY) => ctx.linkAt({ clientX, clientY })?.href ?? null;
+  assert.equal(at(250, 120), "https://inner.example/");
+  assert.equal(at(500, 300), "https://outer.example/");
+  assert.equal(at(800, 400), null, "past the links");
+  assert.equal(at(90, 120), null, "outside the picture");
 });

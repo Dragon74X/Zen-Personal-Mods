@@ -241,21 +241,35 @@
     data = lazy.DownloadsCommon.getData(window, true, false, true);
     data.addView(view);
   }
+  // Firefox 161 (Zen 1.25) dropped DownloadsCommon.strings for Fluent ids in
+  // browser/downloads.ftl; older builds still have the string bundle.
+  const DOWNLOAD_TEXT = {
+    fileDeleted: "downloads-file-deleted", fileMovedOrMissing: "downloads-file-moved-or-missing",
+    statePaused: "downloads-state-paused", stateBlockedParentalControls: "downloads-state-blocked-parental-controls",
+    stateCanceled: "downloads-state-canceled", stateFailed: "downloads-state-failed",
+  };
+  let downloadL10n = null;
+  function downloadText(key, args) {
+    const legacy = lazy.DownloadsCommon.strings;
+    if (legacy) return key === "statusSeparator" ? legacy.statusSeparator(args.start, args.end) : legacy[key];
+    downloadL10n ??= new Localization(["browser/downloads.ftl"], true);
+    return downloadL10n.formatValueSync(key === "statusSeparator" ? "downloads-status-separator" : DOWNLOAD_TEXT[key], args) || "";
+  }
   function status(download) {
-    const strings = lazy.DownloadsCommon.strings, total = download.hasProgress ? download.totalBytes : -1;
-    const join = (...parts) => parts.filter(Boolean).reduce((a, b) => strings.statusSeparator(a, b));
+    const total = download.hasProgress ? download.totalBytes : -1;
+    const join = (...parts) => parts.filter(Boolean).reduce((start, end) => downloadText("statusSeparator", { start, end }));
     if (!download.stopped) return lazy.transferText(download, { speed: true });
-    if (download.deleted) return strings.fileDeleted;
+    if (download.deleted) return downloadText("fileDeleted");
     if (download.succeeded) {
-      if (!download.target.exists) return strings.fileMovedOrMissing;
+      if (!download.target.exists) return downloadText("fileMovedOrMissing");
       const url = URL.parse(download.source.url);
       const host = url ? lazy.BrowserUtils.formatURIForDisplay(Services.io.newURI(url.href), { onlyBaseDomain: true }) : "";
       return join(lazy.DownloadsViewUI.getSizeWithUnits(download), host, lazy.DownloadUtils.getReadableDates(new Date(download.endTime))[0]);
     }
-    if (download.canceled && download.hasPartialData) return join(strings.statePaused, lazy.DownloadUtils.getTransferTotal(download.currentBytes, total));
-    if (download.error?.becauseBlockedByParentalControls) return strings.stateBlockedParentalControls;
+    if (download.canceled && download.hasPartialData) return join(downloadText("statePaused"), lazy.DownloadUtils.getTransferTotal(download.currentBytes, total));
+    if (download.error?.becauseBlockedByParentalControls) return downloadText("stateBlockedParentalControls");
     if (download.error?.becauseBlockedByReputationCheck) return lazy.blockedText(download);
-    return download.canceled ? strings.stateCanceled : strings.stateFailed;
+    return downloadText(download.canceled ? "stateCanceled" : "stateFailed");
   }
   function makeRow() {
     const row = window.MozXULElement.parseXULToFragment(`

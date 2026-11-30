@@ -685,20 +685,33 @@ def check_collapsed_loaded(m):
         gZenViewSplitter.splitTabs(splitTabs,'grid');await pause(150);
         const split=splitTabs[0].group;
         if(!split?.hasAttribute('split-view-group'))throw new Error('Split-view fixture missing');
+        const box=r=>[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)];
+        // Rows may still be animating into place: measure once they hold still.
+        const settled=async els=>{let prev='';for(let i=0;i<40;i++){const now=JSON.stringify(els.map(e=>box(e.getBoundingClientRect())));
+          if(now===prev)return;prev=now;await pause(50);}};
         leaf.groupContainer.appendChild(split);gBrowser.selectedTab=splitTabs[0];
-        leaf.collapsed=false;await pause(150);
+        leaf.collapsed=false;await pause(150);await settled(splitTabs);
         const before=splitTabs.map(t=>t.getBoundingClientRect()),display=getComputedStyle(split.groupContainer).display;
-        gBrowser.selectedTab=outside;leaf.collapsed=true;await pause(150);
+        gBrowser.selectedTab=outside;leaf.collapsed=true;await pause(150);await settled(splitTabs);
         const after=splitTabs.map(t=>t.getBoundingClientRect());
-        checks.collapsedSplitLayout=splitTabs.every(visible) && visible(leafTabs[2]) &&
+        const splitLoaded=splitTabs.every(visible) && visible(leafTabs[2]) &&
           getComputedStyle(split.groupContainer).display===display &&
           Math.abs((before[1].x-before[0].x)-(after[1].x-after[0].x))<1 &&
           Math.abs((before[1].y-before[0].y)-(after[1].y-after[0].y))<1 &&
           before.every((r,i)=>Math.abs(r.height-after[i].height)<1 && Math.abs(r.width-after[i].width)<1);
+        if(!splitLoaded)failures.push({key:'collapsedSplitLayout',step:'loaded',display:[display,getComputedStyle(split.groupContainer).display],
+          before:before.map(box),after:after.map(box),leafLast:visible(leafTabs[2])});
         await discard(splitTabs);await pause(150);
-        checks.collapsedSplitLayout &&= splitTabs.every(visible) && splitTabs.every(t=>t.hasAttribute('pending'));
+        const splitPending=splitTabs.every(visible) && splitTabs.every(t=>t.hasAttribute('pending'));
+        if(!splitPending)failures.push({key:'collapsedSplitLayout',step:'unloaded',rows:splitTabs.map(t=>[t.hasAttribute('pending'),box(t.getBoundingClientRect())])});
+        // Rows showing when they unloaded keep showing after another tab is
+        // used; folding the folder again by hand decides afresh.
         await loaded(leafTabs[2]);gBrowser.selectedTab=outside;await pause(150);
-        checks.collapsedSplitLayout &&= splitTabs.every(hidden);
+        const splitStayed=splitTabs.every(visible);
+        leaf.collapsed=false;await pause(80);leaf.collapsed=true;await pause(150);
+        const splitHidden=splitStayed && splitTabs.every(hidden);
+        if(!splitHidden)failures.push({key:'collapsedSplitLayout',step:'refolded',splitStayed,rows:splitTabs.map(t=>[t.hasAttribute('pending'),box(t.getBoundingClientRect())])});
+        checks.collapsedSplitLayout=splitLoaded && splitPending && splitHidden;
         for(const [path] of cases)for(const g of path.toReversed())g.collapsed=true;
         Services.prefs.setBoolPref('zzgroup.collapse-keep-last-used',false);await pause(150);
         checks.collapsedLastUsedOff=cases.every(([,tabs])=>hidden(tabs[1]) && !tabs[1].visible);
@@ -795,8 +808,12 @@ def check(m, root, atg, port, first):
       const root=group('Root'), child=group('Child'), grandchild=group('Grandchild');
       const folder=[...document.querySelectorAll('zen-folder')].find(g=>g.label==='Folder');
       const selected=gBrowser.selectedTab;
+      // A top-level header folds and unfolds the subfolders directly under it;
+      // theirs keep their own state.
+      const direct=g=>tree(g).slice(1).filter(n=>n.parentElement.closest('tab-group, zen-folder')===g);
       const cycle=async g=>{
-        const children=tree(g).slice(1), first=children.some(n=>!n.collapsed);
+        const children=direct(g), deeper=tree(g).slice(1).filter(n=>!children.includes(n)), first=children.some(n=>!n.collapsed);
+        const before=deeper.map(n=>n.collapsed);
         let parentChanges=0;
         const observer=new MutationObserver(records=>parentChanges+=records.length);
         observer.observe(g,{attributes:true,attributeFilter:['collapsed']});
@@ -805,11 +822,15 @@ def check(m, root, atg, port, first):
             click(g);await pause(100);
             if(g.collapsed || g.labelElement.getAttribute('aria-expanded')!=='true' ||
               !children.every(n=>n.collapsed===folded &&
-                n.labelElement.getAttribute('aria-expanded')===String(!folded))) return false;
+                n.labelElement.getAttribute('aria-expanded')===String(!folded)) ||
+              deeper.some((n,i)=>n.collapsed!==before[i])) return false;
           }
-          // Leave every tree open for the independent nested-header checks.
           if(!first) { click(g);await pause(100); }
-          return parentChanges===0 && tree(g).every(n=>!n.collapsed);
+          const ok=parentChanges===0 && children.every(n=>!n.collapsed) && deeper.every((n,i)=>n.collapsed===before[i]);
+          // Leave every tree open for the independent nested-header checks.
+          for(const n of tree(g)) n.collapsed=false;
+          await pause(100);
+          return ok;
         } finally { observer.disconnect(); }
       };
       const recursiveGroups=await cycle(root);
@@ -826,8 +847,8 @@ def check(m, root, atg, port, first):
       for(const g of tree(root)) g.collapsed=false;
       await pause(100);
       click(root);await pause(100);
-      const activePathCollapsed=!root.collapsed && [child,grandchild,sibling].every(g=>g.collapsed &&
-        g.labelElement.getAttribute('aria-expanded')==='false') &&
+      const activePathCollapsed=!root.collapsed && [child,sibling].every(g=>g.collapsed &&
+        g.labelElement.getAttribute('aria-expanded')==='false') && !grandchild.collapsed &&
         gBrowser.selectedTab.getBoundingClientRect().height>=28 &&
         [...child.tabs,siblingTab].filter(t=>!t.hasAttribute('pending')).every(t=>t.getBoundingClientRect().height>=28);
       click(root);await pause(100);

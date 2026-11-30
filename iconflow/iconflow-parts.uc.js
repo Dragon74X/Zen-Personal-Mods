@@ -572,7 +572,7 @@
     "private": { setting: "private", icons: ["#privatebrowsing-button .toolbarbutton-icon", "#appMenu-new-private-window-button2 .toolbarbutton-icon"] },
     "firefox-view": { setting: "firefox-view", icons: ["#firefox-view-button .toolbarbutton-icon"] },
     "developer": { setting: "developer", icons: ["#developer-button .toolbarbutton-icon"] },
-    "new-window": { setting: "new-window", icons: ["#new-window-button .toolbarbutton-icon", "#appMenu-new-window-button2 .toolbarbutton-icon", "#appMenu-new-zen-unsynced-window-button .toolbarbutton-icon", "#appMenuRecentlyClosedWindows .toolbarbutton-icon"] },
+    "new-window": { setting: "new-window", icons: ["#new-window-button .toolbarbutton-icon", "#appMenu-new-window-button2 .toolbarbutton-icon", "#appMenu-new-zen-unsynced-window-button .toolbarbutton-icon", "#appMenu-new-zen-little-window-button .toolbarbutton-icon", "#appMenuRecentlyClosedWindows .toolbarbutton-icon"] },
     "fullscreen": { setting: "fullscreen", icons: ["#fullscreen-button .toolbarbutton-icon", "#appMenu-fullscreen-button2 .toolbarbutton-icon"] },
     "firefox-library": { setting: "firefox-library", icons: ["#library-button .toolbarbutton-icon"] },
     "account": { setting: "account", icons: ["#fxa-toolbar-menu-button .toolbarbutton-icon"] },

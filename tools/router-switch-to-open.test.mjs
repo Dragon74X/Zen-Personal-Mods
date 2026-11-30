@@ -8,10 +8,11 @@ const childSource = (await readFile(new URL("../tab-router/links-child.sys.mjs",
 const router = await readFile(new URL("../tab-router/tab-router.uc.js", import.meta.url), "utf8");
 const groupflow = await readFile(new URL("../groupflow/groupflow.uc.js", import.meta.url), "utf8");
 
-function child(open = ["0|example.com/b"], pageTabs = []) {
+function child(open = ["0|example.com/b"], pageTabs = [], prefs = {}) {
   const sent = [];
   const ctx = vm.createContext({ URL, URLSearchParams,
-    Services: { cpmm: { sharedData: { get: key => new Set(key === "zzrouter:page-tabs" ? pageTabs : open) } } },
+    Services: { cpmm: { sharedData: { get: key => new Set(key === "zzrouter:page-tabs" ? pageTabs : open) } },
+      appinfo: { OS: "WINNT" }, prefs: { getStringPref: (name, fallback) => prefs[name] ?? fallback } },
     JSWindowActorChild: class { sendAsyncMessage(name, data) { sent.push(JSON.parse(JSON.stringify([name, data]))); } } });
   vm.runInContext(childSource + "\nthis.Child = ZzRouterLinksChild; this.pageKey = pageKey;", ctx);
   const actor = new ctx.Child();
@@ -50,6 +51,20 @@ test("A real click on a link to an open page is cancelled and switched; everythi
     const ev = c(href, extra);
     assert.ok(!ev.prevented && !out.some(([name]) => name === "ZzRouter:SwitchTo"), why);
   }
+});
+
+test("Clicks holding a Zen link action's modifiers (Glance, split view, Little Zen) are left to Zen", () => {
+  const prefs = { "zen.glance.activation-method": "ctrl", "zen.splitView.link-activation-method": "alt",
+    "zen.little-window.link-activation-method": "ctrl+alt" };
+  let { sent, click } = child(undefined, [], prefs);
+  assert.ok(!click("https://example.com/b", { ctrlKey: true }).prevented && !sent.length, "Ctrl opens Glance when Glance uses Ctrl");
+  ({ sent, click } = child(undefined, [], { ...prefs, "zen.glance.activation-method": "accel" }));
+  assert.ok(!click("https://example.com/b", { ctrlKey: true }).prevented && !sent.length, "accel is Ctrl outside macOS");
+  ({ sent, click } = child(undefined, [], { ...prefs, "zen.glance.activation-method": "shift" }));
+  assert.ok(click("https://example.com/b", { ctrlKey: true }).prevented, "Ctrl still switches when no Zen action uses it alone");
+  assert.equal(sent.pop()[1].newTab, true);
+  ({ sent, click } = child(undefined, [], { "zen.glance.activation-method": "ctrl+shift" }));
+  assert.ok(click("https://example.com/b", { ctrlKey: true }).prevented, "a partial match is not Zen's");
 });
 
 function opener({ open = new Map(), enabled = false, plan = null, native = null } = {}) {
@@ -312,7 +327,7 @@ test("An unloaded copy of a synced tab stands for the copy whose page is loaded 
   const copyA = tab(A, "x", "b", { pending: true }), liveB = tab(B, "x", "b");
   const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } },
     allWindowTabs: function* () { yield* A.gBrowser.tabs; yield* B.gBrowser.tabs; },
-    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u });
+    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
   const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
   vm.runInContext(`${line("  const windowTabs =")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "b"), liveB, "the window showing the page, not A's unloaded copy");
@@ -345,7 +360,7 @@ test("Pages open in any space of any window count, and a blank copy stands for t
   A.gZenWorkspaces.allStoredTabs.push(hub, blankA);
   B.gZenWorkspaces.allStoredTabs.push(tab(B, "h", "about:blank"), otherSpaceB);
   const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } },
-    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u });
+    eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
   vm.runInContext(`${gen}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "page"), otherSpaceB, "a page in a space B is not showing is still open");
   assert.equal(ctx.liveTwin(blankA), otherSpaceB, "A's blank copy (a folder's page tab, say) stands for B's");
@@ -752,7 +767,7 @@ test("Pictures are kept for what is open when a window closes", () => {
   const ctx = vm.createContext({ privateWindow: false, fileCache: {}, window: own, iconCache: new Map(),
     Services: { wm: { getEnumerator: () => windows } }, ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: () => false } }) },
     liveCacheKeys: () => ({ avatars: new Set(["0|https://a/"]), covers: new Set(["0|v1"]) }),
-    readCache: k => ({ ...store[k] }), persist: (k, d) => { store[k] = d; }, flushWrites: () => flushed++ });
+    readCache: k => ({ ...store[k] }), persist: (k, d) => { store[k] = d; }, flushWrites: () => flushed++, littleWindow: () => false });
   vm.runInContext(between("  // Pictures are kept for what is open when a window closes", "  const quitObserver")
     + "\nthis.pruneCaches = pruneCaches;", ctx);
   // Closing one of two windows: only the other's pictures stay.

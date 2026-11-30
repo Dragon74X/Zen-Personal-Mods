@@ -103,14 +103,13 @@ return (async () => {
       clientX:point.left+20,clientY:Math.min(point.bottom,scrollbox.scrollClientRect.bottom)-12,
       deltaY:body.scrollHeight,deltaMode:0}));
     await wait(400);
-    check(!inside(selected,body),'Nested fixture did not hide selection',
+    // The folder scrolls, and the selected tab stays in view at its edge
+    // (Groupflow holds it there), so Zen's jump-to-tab pill has nothing to do.
+    check(body.scrollTop>40,'Nested fixture did not scroll',{scrollTop:body.scrollTop});
+    check(inside(selected,body),'Selected tab was scrolled out of its folder',
       {body:body.getBoundingClientRect().toJSON(),tab:selected.getBoundingClientRect().toJSON(),scrollTop:body.scrollTop});
-    await until(()=>!pill.hidden,'Native indicator absent for nested clipping');
-    pill.click();
-    await wait(700);
-    check(inside(selected,body),'Native jump left selected tab clipped inside folder',
-      {right,pillHidden:pill.hidden,body:body.getBoundingClientRect().toJSON(),tab:selected.getBoundingClientRect().toJSON(),scrollTop:body.scrollTop});
-    result.nested.push({right,returned:true});
+    check(getComputedStyle(selected).position==='sticky','Selected tab not held in view',{position:getComputedStyle(selected).position});
+    result.nested.push({right,held:true});
   }
   const ZenLibrary = customElements.get('zen-library') ||
     ChromeUtils.importESModule('moz-src:///zen/library/ZenLibrary.mjs',{global:'current'}).ZenLibrary;

@@ -187,7 +187,9 @@
     if (nativeToast) {
       const toast = function(id, ...args) {
         const result = nativeToast.call(this, id, ...args);
-        if (["zen-copy-current-url-confirmation", "zen-copy-current-url-as-markdown-confirmation"].includes(id)) completion("share", "#zen-copy-url-button .urlbar-icon, #zen-copy-current-url-button .toolbarbutton-icon");
+        // Zen 1.25 renamed these toasts (copying several selected tabs' addresses).
+        if (["zen-copy-current-url-confirmation", "zen-copy-current-url-as-markdown-confirmation",
+          "zen-copy-urls-confirmation", "zen-copy-urls-as-markdown-confirmation"].includes(id)) completion("share", "#zen-copy-url-button .urlbar-icon, #zen-copy-current-url-button .toolbarbutton-icon");
         return result;
       };
       manager.showToast = toast;

@@ -76,6 +76,24 @@ function readMeta(doc) {
   };
 }
 
+// Zen's own link clicks (Glance, split view and, from 1.25, Little Zen) each
+// use a modifier set chosen in its settings, e.g. "alt" or "ctrl+alt". A click
+// holding exactly one of those sets belongs to Zen, whichever actor hears it first.
+const ZEN_LINK_ACTIONS = ["zen.glance.activation-method", "zen.splitView.link-activation-method",
+  "zen.little-window.link-activation-method"];
+const MODIFIERS = ["ctrl", "alt", "shift", "meta"];
+function zenTakesClick(event) {
+  let accel = "ctrl";
+  try { if (Services.appinfo.OS === "Darwin") accel = "meta"; } catch {}
+  return ZEN_LINK_ACTIONS.some(name => {
+    let value = "";
+    try { value = Services.prefs.getStringPref(name, ""); } catch {}
+    const wanted = new Set(value.split("+").map(n => n.trim().toLowerCase()).filter(Boolean).map(n => n === "accel" ? accel : n));
+    if (!wanted.size || [...wanted].some(n => !MODIFIERS.includes(n))) return false;
+    return MODIFIERS.every(n => !!event[`${n}Key`] === wanted.has(n));
+  });
+}
+
 export class ZzRouterLinksChild extends JSWindowActorChild {
   receiveMessage(message) {
     if (message.name !== "ZzRouter:Meta") return null;
@@ -86,6 +104,7 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     // parent, where Firefox opens the new tab, before the tab exists. Alt
     // opens a deliberate copy and Shift a new window.
     if (!event.isTrusted || event.defaultPrevented || event.button !== 0 || event.altKey || event.shiftKey) return;
+    if ((event.ctrlKey || event.metaKey) && zenTakesClick(event)) return;
     const link = event.composedPath().find(node =>
       (node?.localName === "a" || node?.localName === "area") && typeof node.href === "string" && node.href);
     if (!link || link.hasAttribute("download")) return;

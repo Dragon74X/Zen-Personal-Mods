@@ -1822,9 +1822,12 @@
 
 /* The selected tab stays in view while its folder scrolls: held at the edge
    it would leave by (a tab in a subfolder, for as long as any of that
-   subfolder is in view). The backing follows the sticky state from the first frame. */
+   subfolder is in view). A split view is held as one row, both halves
+   together. The backing follows the sticky state from the first frame. */
 @media (-moz-pref("zzgroup.connector-scroll")) {
-  #navigator-toolbox tab-group:not([split-view-group]):not(tab-group tab-group) > .tab-group-container[zzgf-glow] .tabbrowser-tab:is([selected], [visuallyselected]) {
+  #navigator-toolbox tab-group:not([split-view-group]):not(tab-group tab-group) > .tab-group-container[zzgf-glow] :is(
+    .tabbrowser-tab:not([split-view]):is([selected], [visuallyselected]),
+    tab-group[split-view-group]:has(> .tab-group-container > .tabbrowser-tab:is([selected], [visuallyselected]))) {
     position: sticky !important;
     top: 0;
     bottom: 0;

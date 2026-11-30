@@ -205,9 +205,14 @@
   // slug it is learned once and persisted, so every later tab files under
   // the good name with zero manual work. User aliases always win.
   let learnedCache = null;
+  // Sites put unread counts in front of their titles ("(1) YouTube",
+  // "(12+) Inbox"); names taken from a title never keep one. Names learned
+  // before this are cleaned as they are read.
+  const UNREAD = /^\s*[([]\s*\d{1,3}\+?\s*[)\]]\s*/;
+  const withoutUnread = text => typeof text === "string" ? text.replace(UNREAD, "") : text;
   function learnedMap() {
     if (learnedCache) return learnedCache;
-    try { learnedCache = new Map(Object.entries(readCache("learned-names"))); }
+    try { learnedCache = new Map(Object.entries(readCache("learned-names")).map(([k, v]) => [k, withoutUnread(v)]).filter(([, v]) => v)); }
     catch { learnedCache = new Map(); }
     return learnedCache;
   }
@@ -218,7 +223,7 @@
   }
 
   function titleNameFor(tab, slug) {
-    let t = tab.label || "";
+    let t = withoutUnread(tab.label || "");
     if (!t || /^https?:/i.test(t) || t.includes("/")) return null;   // still loading
     // Titles are usually "Thing - Site" or "Thing | Site".
     let name = t.split(/\s+[-|\u2013\u2014\u00b7]\s+/)[0].trim();
@@ -467,7 +472,10 @@
   let creatorCache = null;
   function creatorMap() {
     if (creatorCache) return creatorCache;
-    try { creatorCache = new Map(Object.entries(readCache("creators"))); }
+    try {
+      creatorCache = new Map(Object.entries(readCache("creators"))
+        .map(([k, v]) => [k, typeof v?.label === "string" && UNREAD.test(v.label) ? { ...v, label: withoutUnread(v.label) } : v]));
+    }
     catch { creatorCache = new Map(); }
     return creatorCache;
   }
@@ -749,7 +757,7 @@
   // A page's title without the site's name, separators or "(@handle)".
   function creatorName(title, site) {
     if (typeof title !== "string") return null;
-    let name = title.replace(UNSAFE_TEXT, "").trim();
+    let name = withoutUnread(title.replace(UNSAFE_TEXT, "")).trim();
     const parts = name.split(/\s+[|\-–—·•:]\s+/).map(p => p.trim()).filter(Boolean);
     if (parts.length > 1) {
       const low = (site || "").toLowerCase();
@@ -2413,7 +2421,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.45.12", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.45.13", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   function pageKey(url) {
     try {
@@ -2451,9 +2459,11 @@
   // Zen 1.24's gBrowser.tabs holds only the space on show (and the
   // Favorites); a window's tabs in every space are its stored tabs.
   const windowTabs = w => w.gZenWorkspaces?.allStoredTabs ?? w.gBrowser.tabs;
+  // Zen's Little Zen window (1.25b): an ordinary browser window, marked.
+  function littleWindow(w) { try { return !!w?.document?.documentElement?.hasAttribute("zen-little-window"); } catch { return false; } }
   function* allWindowTabs() {
     yield* windowTabs(window);                          // this window first
-    for (const w of Services.wm.getEnumerator("navigator:browser")) if (w !== window && !w.closed && w.gBrowser) yield* windowTabs(w);
+    for (const w of Services.wm.getEnumerator("navigator:browser")) if (w !== window && !w.closed && w.gBrowser && !littleWindow(w)) yield* windowTabs(w);
   }
   // Zen keeps a copy of every tab in each synced window, with its page in
   // one of them; the others hold about:blank, or, not loaded yet (every copy
@@ -2466,7 +2476,7 @@
     if (!tab?.id || !unloaded(tab)) return tab;
     const home = tab.ownerDocument?.defaultView;
     for (const w of Services.wm.getEnumerator("navigator:browser")) {
-      if (w === home || w.closed || !w.gBrowser) continue;
+      if (w === home || w.closed || !w.gBrowser || littleWindow(w)) continue;
       for (const t of windowTabs(w)) if (t.id === tab.id && !t.closing && !unloaded(t)) return t;
     }
     return tab;
@@ -3393,7 +3403,7 @@
     if (privateWindow || !fileCache) return;
     const live = { avatars: new Set(), covers: new Set() };
     // A closing window has already left the window list by its unload.
-    const windows = new Set([...Services.wm.getEnumerator("navigator:browser")].filter(w => w !== window && !w.closed));
+    const windows = new Set([...Services.wm.getEnumerator("navigator:browser")].filter(w => w !== window && !w.closed && !littleWindow(w)));
     if (keepOwn) windows.add(window);
     for (const w of windows) {
       if (windowPrivate(w)) continue;
@@ -3420,7 +3430,7 @@
   function pruneOnClose() {
     if (retired || quitting || Services.startup.shuttingDown) return;
     // A private window keeps nothing, so it is not one that still holds pictures.
-    const others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && !windowPrivate(w));
+    const others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && !windowPrivate(w) && !littleWindow(w));
     try { pruneCaches(!others); } catch (e) { console.error("[TabRouter] Pruning pictures failed:", e); }
   }
   const menuNodes = new Set();
@@ -3930,6 +3940,9 @@
     // A newer copy of this script may have claimed the window while this one
     // was waiting; that copy owns the registrations, so this one stays quiet.
     if (started || window[INSTANCE_KEY] !== instance) return;
+    // Zen's Little Zen window is for a quick page: no folders, no routing,
+    // nothing switched away. Other windows leave its tabs out too.
+    if (littleWindow(window)) { started = true; stopWaiting(); return; }
     started = true;
     stopWaiting();
     try {

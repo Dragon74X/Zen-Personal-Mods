@@ -7,7 +7,8 @@ const router = await readFile(new URL("../tab-router/tab-router.uc.js", import.m
 const childSource = (await readFile(new URL("../tab-router/links-child.sys.mjs", import.meta.url), "utf8")).replace(/export /g, "");
 const body = router.slice(router.indexOf("  // ---- creators on any site"), router.indexOf("  // Read only bounded, inert metadata; no page execution or content polling.")) +
   router.slice(router.indexOf("  function rememberMetadata("), router.indexOf("  function fetchAnon(")) +
-  router.slice(router.indexOf("  const FAILED_MAX ="), router.indexOf("\n", router.indexOf("  const RETRY_FAIL_MS =")) + 1);
+  router.slice(router.indexOf("  const FAILED_MAX ="), router.indexOf("\n", router.indexOf("  const RETRY_FAIL_MS =")) + 1) +
+  router.slice(router.indexOf("  const UNREAD ="), router.indexOf("  function learnedMap()"));
 
 function load(extra = {}) {
   const creators = new Map(), routed = [], fetched = [], metadata = new Map(), failed = new Map();
@@ -103,4 +104,12 @@ test("The page side reads authors from structured data, microdata and author lin
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.readMeta(listed).authors)), [
     { name: "Eve", url: "https://site.example/@eve", image: "https://cdn.example/eve.jpg" },
     { name: "Finn", url: "https://site.example/@finn", image: "https://cdn.example/finn.jpg" }], "sameAs and image as one value or a list");
+});
+
+test("Names taken from titles drop a site's unread count", () => {
+  const { creatorName } = load();
+  assert.equal(creatorName("(1) Some Channel - YouTube", "YouTube"), "Some Channel");
+  assert.equal(creatorName("(12+) Inbox | Mail", "Mail"), "Inbox");
+  assert.equal(creatorName("Episode (1) - Show", "Show"), "Episode (1)", "a count elsewhere in the title stays");
+  assert.equal(creatorName("(2024) Film - Show", "Show"), "(2024) Film", "a leading year is not a count");
 });

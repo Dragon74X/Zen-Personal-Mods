@@ -128,7 +128,11 @@ forward, reloads, form submissions (and their redirects), redirects in general,
 sign-in steps and pages that navigate by script are never switched. To open a
 copy on purpose, hold **Alt** while clicking (middle-click included), or use
 **Duplicate Tab**; session restore and reopening closed tabs make copies as
-before. The same page ignores `#anchors`, tracking parameters (`utm_*`,
+before. Clicks holding the keys Zen uses for its own link actions are left to
+Zen: Glance, split view and, from Zen 1.25, Little Zen (Shift, Alt and
+Ctrl+Alt by default on new installs; whatever is set in Zen's settings). On
+Zen 1.25 a plain Alt-click therefore opens split view; Alt with a middle-click
+or **Duplicate Tab** still makes a copy. The same page ignores `#anchors`, tracking parameters (`utm_*`,
 `fbclid`, `si`, …), `www.` and a trailing slash; one open in the link's own
 container is preferred, else one in any other. The page side is a small window actor
 (`links-child.sys.mjs`) that reacts to clicks only; the list of open pages it
@@ -302,6 +306,9 @@ aliases** boxes.
 ### Learned names
 
 Automatic mode learns pretty names for path slugs from tab titles as it goes.
+A site's unread count at the start of its title, such as `(1)` or `[12+]`, is
+left out of learned folder and creator names (and dropped from ones learned
+before).
 
 ```js
 TabRouter.learned()        // slug -> name, everything learned so far
@@ -346,6 +353,13 @@ Path subgroups are off by default (**Use URL path as subgroups**). When on, **Si
 Creates groups with `gBrowser.addTabGroup` and moves tabs with each group's `addTabs`. Subgroup creation relies on `addTabGroup({ insertBefore: tab })` placing the new group at the tab's position — a tab already inside a group therefore produces a group nested inside it. If a level refuses to nest on your build, the log says so and the group is kept flat rather than lost. Group matching is by label, case-insensitive, so a rule pointing at a group you already made will use it rather than creating a duplicate.
 
 Turn off **Create groups that do not exist yet** to only ever use groups you made by hand. A rule naming a group that does not exist then leaves the tab where it is: no container reopen, no workspace move, no leaving its current group. If only a subgroup is missing, the tab still goes into the existing parent.
+
+### Little Zen
+
+Zen 1.25's Little Zen windows (a single page in a small window) are left alone:
+nothing is sorted, switched to or remembered there, and their tab does not
+count as open for switching. A link clicked in one opens as Zen would open it.
+Moving the page into a full window with **Open in** files it as usual.
 
 ## When Sine says it cannot read a mod's preferences
 

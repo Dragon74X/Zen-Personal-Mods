@@ -1797,29 +1797,40 @@
     return g.tagName === "tab-group" && !g.hasAttribute("split-view-group")
       ? g.querySelector(":scope > .tab-group-container") : null;
   }
+  // The rows of a box, once each: a split view is one row, its halves and its
+  // own hidden header included.
+  function boxRows(box, selector) {
+    const rows = new Set();
+    for (const el of box.querySelectorAll(selector)) rows.add(el.closest?.("tab-group[split-view-group]") ?? el);
+    return rows;
+  }
   // Row slots inside a box, in scroll coordinates: where each tab or subgroup
   // header begins, including its top margin. Scrolling stops only on these.
   function rowStops(box) {
     const top = box.getBoundingClientRect().top - box.scrollTop;
     const stops = new Set([0]);
-    for (const row of box.querySelectorAll(".tabbrowser-tab, .tab-group-label-container, .zzgf-idle-row")) {
+    for (const row of boxRows(box, ".tabbrowser-tab, .tab-group-label-container, .zzgf-idle-row")) {
       const r = row.getBoundingClientRect();
       if (r.height) stops.add(Math.round(restTop(row, r) - top - (parseFloat(getComputedStyle(row).marginTop) || 0)));
     }
     return [...stops].sort((a, b) => a - b);
   }
   // The selected tab is held in view at an edge of a scrolling folder
-  // (position: sticky, userChrome.css), away from its own place in the rows.
+  // (position: sticky, userChrome.css), away from its own place in the rows;
+  // a split view is held whole, so its halves rest with it.
   // Where it rests: after the row before it, or at the top of its folder.
   function restTop(row, r) {
-    if (!row.matches?.(".tabbrowser-tab:is([selected], [visuallyselected])") || getComputedStyle(row).position !== "sticky") return r.top;
+    const held = row.matches?.(".tabbrowser-tab[split-view]") ? row.closest("tab-group[split-view-group]") : row;
+    if (!held?.matches?.(".tabbrowser-tab:is([selected], [visuallyselected]), tab-group[split-view-group]") ||
+        getComputedStyle(held).position !== "sticky") return r.top;
     const px = (el, side) => parseFloat(getComputedStyle(el)[side]) || 0;
-    for (let prev = row.previousElementSibling; prev; prev = prev.previousElementSibling) {
+    const inside = held === row ? 0 : r.top - held.getBoundingClientRect().top;
+    for (let prev = held.previousElementSibling; prev; prev = prev.previousElementSibling) {
       const p = prev.getBoundingClientRect();
-      if (p.height) return p.bottom + px(prev, "marginBottom") + px(row, "marginTop");
+      if (p.height) return p.bottom + px(prev, "marginBottom") + px(held, "marginTop") + inside;
     }
-    const parent = row.parentElement;
-    return parent ? parent.getBoundingClientRect().top + px(parent, "paddingTop") + px(parent, "borderTopWidth") + px(row, "marginTop") : r.top;
+    const parent = held.parentElement;
+    return parent ? parent.getBoundingClientRect().top + px(parent, "paddingTop") + px(parent, "borderTopWidth") + px(held, "marginTop") + inside : r.top;
   }
   // Top-level folders stay on screen: their bodies share the height the rest
   // of the list leaves (shareList), each also capped by zzgroup.folder-height,
@@ -1964,10 +1975,11 @@
     if (!box.isConnected || !header || !box.hasAttribute("zzgf-glow") || box.parentElement.collapsed) { chip?.remove(); return; }
     const view = box.getBoundingClientRect();
     let above = 0, below = 0;
-    for (const row of box.querySelectorAll(".tabbrowser-tab, .tab-group-label-container")) {
+    for (const row of boxRows(box, ".tabbrowser-tab, .tab-group-label-container")) {
       const r = row.getBoundingClientRect();
       if (!r.height) continue;
-      if (row.matches(".tabbrowser-tab:is([selected], [visuallyselected])")) continue;   // held in view
+      if (row.matches(".tabbrowser-tab:is([selected], [visuallyselected])") ||
+          row.querySelector?.(":scope > .tab-group-container > .tabbrowser-tab:is([selected], [visuallyselected])")) continue;   // held in view
       if (r.bottom <= view.top + 1) above++; else if (r.top >= view.bottom - 1) below++;
     }
     if (!above && !below) { chip?.remove(); return; }
@@ -2733,6 +2745,8 @@
     if (started || window[INSTANCE_KEY] !== instance) return;
     started = true;
     stopWaiting();
+    // Zen's Little Zen window (1.25b) has no sidebar or folders to look after.
+    if (document.documentElement.hasAttribute("zen-little-window")) return;
     try { start(); } catch (e) {
       console.error("[Groupflow] failed to start:", e);
     }

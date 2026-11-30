@@ -248,6 +248,12 @@ These replace Better New Tab button; remove that mod once this is installed.
 Tab and folder roundness, which Better New Tab button also set, are
 Glassflow's **Tab roundness** and Groupflow's **Header roundness**.
 
+## Zen 1.25b
+
+The copy-address animation also answers Zen 1.25's renamed copy toasts (which
+now cover several selected tabs), and the app menu's new **Little Zen** item
+takes the new-window artwork and motion with the other window items.
+
 ## Credits
 
 Better New Tab button by themaster5209 suggested the new tab options. They

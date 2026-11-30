@@ -790,7 +790,7 @@ TOOLBAR = {
     "private": ("New private window", c_private, tb("#privatebrowsing-button", "#appMenu-new-private-window-button2")),
     "firefox-view": ("Firefox View", c_view, tb("#firefox-view-button")),
     "developer": ("Developer tools", c_developer, tb("#developer-button")),
-    "new-window": ("New window", c_new_window, tb("#new-window-button", "#appMenu-new-window-button2", "#appMenu-new-zen-unsynced-window-button", "#appMenuRecentlyClosedWindows")),
+    "new-window": ("New window", c_new_window, tb("#new-window-button", "#appMenu-new-window-button2", "#appMenu-new-zen-unsynced-window-button", "#appMenu-new-zen-little-window-button", "#appMenuRecentlyClosedWindows")),
     "fullscreen": ("Full screen", c_fullscreen, tb("#fullscreen-button", "#appMenu-fullscreen-button2")),
     "firefox-library": ("Firefox Library", lambda t: lib_circuit(t), tb("#library-button")),
     "account": ("Account", c_account, tb("#fxa-toolbar-menu-button")),

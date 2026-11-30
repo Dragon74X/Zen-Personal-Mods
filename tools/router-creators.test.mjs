@@ -7,12 +7,13 @@ const router = await readFile(new URL("../tab-router/tab-router.uc.js", import.m
 const childSource = (await readFile(new URL("../tab-router/links-child.sys.mjs", import.meta.url), "utf8")).replace(/export /g, "");
 const body = router.slice(router.indexOf("  // ---- creators on any site"), router.indexOf("  // Read only bounded, inert metadata; no page execution or content polling.")) +
   router.slice(router.indexOf("  function rememberMetadata("), router.indexOf("  function fetchAnon(")) +
-  router.slice(router.indexOf("  const FAILED_MAX ="), router.indexOf("\n", router.indexOf("  const RETRY_FAIL_MS =")) + 1) +
+  router.slice(router.indexOf("  const FAILED_MAX ="), router.indexOf("\n", router.indexOf("  const recentlyFailed =")) + 1) +
   router.slice(router.indexOf("  const UNREAD ="), router.indexOf("  function learnedMap()"));
 
 function load(extra = {}) {
   const creators = new Map(), routed = [], fetched = [], metadata = new Map(), failed = new Map();
   const ctx = vm.createContext({ URL, creators, routed, fetched, metadata,
+    Services: { io: { newURI: url => ({ host: new URL(url).hostname }) } },
     baseDomain: host => host.split(".").slice(-2).join("."), scoped: (k, c) => `${c}:${k}`, contextOf: () => 0,
     creatorMap: () => creators, saveCreators: () => {}, targetGen: 0, queueRoute: (t, why) => routed.push(why),
     lookupOwner: () => ({ metadata }), metadataCache: () => metadata, ICON_MAX: 100, failed,
@@ -67,6 +68,9 @@ test("An oEmbed answer without a usable author is not asked for again until the 
   ctx.learnCreator(tab, spec, { ...meta, title: "Retitled" });
   assert.equal(ctx.fetched.length, 1, "the next title asks nothing");
   now += 600000;
+  ctx.learnCreator(tab, spec, meta);
+  assert.equal(ctx.fetched.length, 1, "not every ten minutes either");
+  now += 6 * 60 * 60 * 1000;
   ctx.learnCreator(tab, spec, meta);
   assert.equal(ctx.fetched.length, 2, "after the retry delay it asks again");
   ctx.fetched[1][1](null);

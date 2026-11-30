@@ -207,7 +207,10 @@
     const saved = readSaved();
     let changed = reclaimOrphans(saved);
     for (const packName of Object.keys(PACKS)) {
-      const updated = !release && bool("pack-" + packName, PACK_DEFAULTS[packName] ?? true)
+      // Firefox's own hover preconnection only when that is the chosen way;
+      // otherwise Turbo's (links you rest on, or same site) does the work.
+      const wanted = bool("pack-" + packName, PACK_DEFAULTS[packName] ?? true) && (packName !== "predictor" || num("hover-scope", 0) === 2);
+      const updated = !release && wanted
         ? applyPack(packName, saved) : revertPack(packName, saved);
       changed ||= updated;
     }
@@ -259,7 +262,7 @@
   function warm(uriLike, userContextId = 0) {
     try {
       const uri = typeof uriLike === "string" ? Services.io.newURI(uriLike) : uriLike;
-      if (!uri || !/^https?$/.test(uri.scheme)) return;
+      if (!uri || uri.scheme !== "https") return;   // encrypted connections only
       const key = uri.prePath + "|" + userContextId;
       const now = Date.now();
       const last = recentWarm.get(key) || 0;
@@ -276,6 +279,34 @@
       if (bool("measure", false)) { stats.warmed++; bumpOrigin(uri.prePath, "warmed"); }
       note(`requested ${uri.prePath}${userContextId ? ` [container ${userContextId}]` : ""}`);
     } catch (e) { note(`warm failed: ${e}`); }
+  }
+
+  // ---- link hover --------------------------------------------------------
+  // Firefox announces every hovered link (OverLink). A link the pointer rests
+  // on for a moment gets a connection, in the tab's container; sweeping
+  // across links contacts nobody. Same site only, if chosen, never reaches
+  // another site. Only a connection: no request, no cookies.
+  const HOVER_REST_MS = 250;
+  let hoverTimer = null, hoverURL = "";
+  function onOverLink(event) {
+    const url = event?.detail?.url || "";
+    clearTimeout(hoverTimer); hoverTimer = null; hoverURL = url;
+    const scope = num("hover-scope", 0);
+    if (!url || retired || scope === 2 || !bool("pack-predictor", PACK_DEFAULTS.predictor ?? true)) return;
+    hoverTimer = setTimeout(() => {
+      hoverTimer = null;
+      if (retired || hoverURL !== url) return;
+      let uri = null;
+      try { uri = Services.io.newURI(url); } catch { return; }
+      if (uri.scheme !== "https") return;
+      const tab = gBrowser.selectedTab, page = tab?.linkedBrowser?.currentURI;
+      if (scope === 1) {
+        let same = false;
+        try { same = !!page && Services.eTLD.getBaseDomain(page) === Services.eTLD.getBaseDomain(uri); } catch {}
+        if (!same) return;
+      }
+      warm(uri, parseInt(tab?.getAttribute?.("usercontextid") || "0", 10) || 0);
+    }, HOVER_REST_MS);
   }
 
   let warmupTimer = null, warmIdle = null, startupDue = false;
@@ -315,8 +346,41 @@
   }
 
   // ---- startup warmup -----------------------------------------------------
-  // Read up to 20 history origins and space requests 250 ms apart.
+  // Up to 20 sites, requests 250 ms apart. A warmup is only a connection
+  // (DNS, TCP, TLS): no request, so no cookies either way. Encrypted sites
+  // only. By default the sites are those of open tabs, most recently used
+  // first, each in its tab's container: the connection is the one that tab
+  // will use, and no site you do not have open is contacted. History's most
+  // visited sites (default container) remain a choice.
   // Successful handshakes and later connection reuse are not observed.
+  function openTabSites(n) {
+    const seen = new Set(), out = [], tabs = [];
+    let PBU = null;
+    try { PBU = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils; } catch {}
+    for (const w of Services.wm.getEnumerator("navigator:browser")) {
+      try {
+        if (w.closed || PBU?.isWindowPrivate(w)) continue;
+        for (const t of w.gBrowser.tabs) if (!t.selected && !t.closing && !t.hasAttribute("zen-glance-tab") && !t.hasAttribute("zen-empty-tab")) tabs.push(t);
+      } catch {}
+    }
+    tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    for (const t of tabs) {
+      if (out.length >= n) break;
+      let url = "";
+      try { url = t.linkedBrowser?.currentURI?.spec || ""; } catch {}
+      if ((!url || url === "about:blank") && t.hasAttribute("pending")) {
+        try { const state = JSON.parse(SessionStore.getTabState(t)); url = state.entries?.[(state.index || state.entries.length) - 1]?.url || ""; } catch {}
+      }
+      let uri = null;
+      try { uri = Services.io.newURI(url); } catch {}
+      if (uri?.scheme !== "https") continue;
+      const ctx = parseInt(t.getAttribute("usercontextid") || "0", 10) || 0, key = uri.prePath + "|" + ctx;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push([uri.prePath, ctx]);
+    }
+    return out;
+  }
   async function startupWarmup() {
     if (retired || isPrivate() || !bool("startup-warmup", true)) return;
     const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
@@ -327,28 +391,31 @@
     const n = Math.max(0, Math.min(20, num("startup-warm-count", 6)));
     if (!n) return;
     try {
-      const { PlacesUtils } = ChromeUtils.importESModule(
-        "resource://gre/modules/PlacesUtils.sys.mjs");
-      const db = await PlacesUtils.promiseDBConnection();
-      const rows = await db.executeCached(
-        `SELECT prefix, host FROM moz_origins
-         WHERE prefix IN ('https://', 'http://')
-         ORDER BY frecency DESC LIMIT :n`, { n });
+      let sites;
+      if (num("startup-warm-source", 0) === 1) {
+        const { PlacesUtils } = ChromeUtils.importESModule(
+          "resource://gre/modules/PlacesUtils.sys.mjs");
+        const db = await PlacesUtils.promiseDBConnection();
+        const rows = await db.executeCached(
+          `SELECT prefix, host FROM moz_origins
+           WHERE prefix = 'https://'
+           ORDER BY frecency DESC LIMIT :n`, { n });
+        sites = rows.map(row => [row.getResultByName("prefix") + row.getResultByName("host"), 0]);
+      } else sites = openTabSites(n);
       // The query can outlive either this script generation or a live
       // settings change. In both cases its result is stale and must not
       // enqueue a fresh batch of timers.
       if (retired || epoch !== warmupEpoch || !bool("startup-warmup", true)) return;
       let delay = 0;
-      for (const row of rows) {
-        const origin = row.getResultByName("prefix") + row.getResultByName("host");
+      for (const [origin, ctx] of sites) {
         const id = setTimeout(() => {
           startupWarmTimers.delete(id);
-          if (!retired && epoch === warmupEpoch && bool("startup-warmup", true)) warm(origin);
+          if (!retired && epoch === warmupEpoch && bool("startup-warmup", true)) warm(origin, ctx);
         }, delay);
         startupWarmTimers.add(id);
         delay += 250;                    // spread, not burst
       }
-      note(`startup warmup queued for ${rows.length} origins`);
+      note(`startup warmup queued for ${sites.length} sites`);
     } catch (e) { note(`startup warmup failed: ${e}`); }
   }
 
@@ -435,7 +502,7 @@
     observe(_s, _t, data) {
       if (data === P + "measure") syncMeasurement();
       if (data === P + "debug" && !bool("debug", false)) log = [];
-      if (data.startsWith(P + "pack-")) syncPacks();
+      if (data.startsWith(P + "pack-") || data === P + "hover-scope") syncPacks();
       if (data === P + "smooth-workspace-switch") syncSmoothing();
       if (data === P + "startup-warmup" && !bool("startup-warmup", true)) cancelStartupWarmup();
     },
@@ -451,6 +518,7 @@
     if (strips) smoothingObserver.observe(strips, { attributes: true, subtree: true, attributeFilter: ["active"] });
     syncSmoothing();
     Services.prefs.addObserver(P, prefObserver);
+    window.addEventListener("OverLink", onOverLink);
     syncPacks();
     Services.obs.addObserver(forgetWarmups, "browser:purge-session-history");
 
@@ -504,6 +572,8 @@
       smoothingObserver?.disconnect(); smoothingObserver = null;
       stopSmoothing(); leaving.clear();
       try { Services.prefs.removeObserver(P, prefObserver); } catch {}
+      window.removeEventListener("OverLink", onOverLink);
+      clearTimeout(hoverTimer); hoverTimer = null;
       try { delete window.ZenTurbo; } catch {}
       try { Services.obs.removeObserver(forgetWarmups, "browser:purge-session-history"); } catch {}
       cancelStartupWarmup();

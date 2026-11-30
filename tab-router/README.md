@@ -181,7 +181,7 @@ What the request is, exactly, because it is a network request:
 - **Private windows ask nothing unless allowed.** See Private windows.
 - Creator names are cached by video ID, so `&t=` timestamps do not create extra
   entries. Missing avatars can repeat the oEmbed lookup for the channel URL.
-  Failed requests or unusable metadata have a 10-minute retry cooldown.
+  Failed requests or unusable metadata wait 6 hours before being asked again.
 
 ### Creators on any other site
 
@@ -202,7 +202,13 @@ keep up:
   bidi formatting characters, and a creator must live on the page's own site.
   A profile's live preview image is used for its picture, so the picture needs
   no anonymous fetch. A site's oEmbed answer that names no usable author is
-  not asked for again for 10 minutes.
+  not asked for again for 6 hours.
+- **Pictures come only from the page's own site or its known image host**
+  (YouTube's `ytimg.com`/`ggpht.com`/`googleusercontent.com`, GitHub's
+  `githubusercontent.com`, Twitch's `jtvnw.net`, X's `twimg.com`, Reddit,
+  Instagram/Facebook, Vimeo, SoundCloud, TikTok, Substack, Spotify, Bluesky).
+  A page that names a picture on any other host (an ad or tracking server) is
+  ignored, so a lookup never reaches a third party the page chose.
 
 **Pictures on tabs and subgroups** operates independently of movement and
 **Subgroup by creator**. It includes pinned tabs, Essentials and already-grouped
@@ -229,9 +235,11 @@ Manual subfolders below a matching root keep their placement.
 
 One pending metadata request retains all interested tabs in its container.
 Completion checks each tab's current navigation; closed or navigated-away tabs
-are not routed. Failed requests retry on activity after 10 minutes. There is no
+are not routed. Failed requests retry on activity after 6 hours. There is no
 periodic retry. Clearing history cancels requests and removes learned pictures
-without starting another lookup.
+without starting another lookup, and empties the cache file; **Forget About
+This Site** drops that site's entries from it. With history turned off
+(`places.history.enabled` false) nothing is written to the cache file.
 
 ```js
 TabRouter.creators()          // container:resource -> verified subject record
@@ -459,6 +467,12 @@ creator names from the pages you load in it. It saves nothing: no learned
 names, creators, pictures, covers or session records, and its pictures never
 enter the cache file. What it learns stays in that window's memory, including
 its own copy of page metadata, and is gone when the window closes.
+
+Private and normal windows never see each other's open pages: a link in a
+private window switches only to a page open in a private window, and a link in
+a normal window only to one open in a normal window. When the last private
+window closes, every normal window drops what it still held of private pages
+and sends the open-page list to the content processes again without them.
 
 **Look up names and pictures in private windows** (off by default) decides
 whether it may ask sites online: creator names, pictures, banners and covers.

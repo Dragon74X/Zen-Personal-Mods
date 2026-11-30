@@ -106,7 +106,38 @@
     invalidate(tab);
     if (tab.hasAttribute?.("busy")) { shots.delete(tab); views.delete(tab); }
   };
-  const onClose = event => { views.delete(event.target); if (preview?.tab === event.target) endPreview(); };
+  // A closed tab's saved picture goes with it.
+  function dropSaved(tab) {
+    const id = viewId(tab, false);
+    if (id) IOUtils.remove(PathUtils.join(viewDir(), id + ".jpg"), { ignoreAbsent: true }).catch(() => {});
+  }
+  const onClose = event => { views.delete(event.target); dropSaved(event.target); if (preview?.tab === event.target) endPreview(); };
+  // Clearing history drops every picture; forgetting a site drops its tabs'.
+  const hostOf = tab => { try { return tab.linkedBrowser.currentURI.host.toLowerCase(); } catch { return ""; } };
+  const purgeObserver = { observe(_s, topic, data) {
+    if (topic === "browser:purge-session-history") {
+      endPreview(); views.clear();
+      for (const tab of gBrowser.tabs) shots.delete(tab);
+      if (!privateWindow) IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {});
+    } else if (topic === "browser:purge-domain-data" && data) {
+      const domain = String(data).toLowerCase().replace(/^\./, "");
+      for (const tab of gBrowser.tabs) {
+        const host = hostOf(tab);
+        if (host !== domain && !host.endsWith("." + domain)) continue;
+        if (preview?.tab === tab) endPreview();
+        views.delete(tab); shots.delete(tab); dropSaved(tab);
+      }
+    }
+  } };
+  // Firefox set to clear history when it closes: saved pictures do not
+  // outlive the session either.
+  function clearedOnShutdown() {
+    try {
+      const P2 = Services.prefs;
+      if (!P2.getBoolPref("privacy.sanitize.sanitizeOnShutdown", false)) return false;
+      return P2.getBoolPref("privacy.clearOnShutdown_v2.historyFormDataAndDownloads", P2.getBoolPref("privacy.clearOnShutdown.history", false));
+    } catch { return false; }
+  }
 
   // ---- switching by last view --------------------------------------------------
   // Switching with the wheel (Groupflow's hold-to-switch) lands on an unloaded
@@ -114,12 +145,12 @@
   // the whole visible page. The first click, scroll or key on the picture
   // selects the tab, which loads behind it; the picture fades once the page is
   // drawn. Escape, or switching anywhere else, puts the current tab back.
-  // Views are JPEGs of the visible page, taken at an idle moment when a tab's
-  // first load finishes and as you leave it after looking at it, and kept for
-  // the 40 most recent tabs. With Keep last views after a restart they are
-  // also written to the profile (zz-peekflow-views; never from a private
-  // window) and read back for restored tabs.
-  const VIEW_LIMIT = 40, VIEW_KEY = "zzpeekView";
+  // Views are JPEGs of the visible page, taken right before a tab unloads,
+  // and kept in memory for the 40 most recently unloaded tabs, within about
+  // 48 MB per window (the oldest go first). With Keep last views after a
+  // restart they are also written to the profile (zz-peekflow-views; never
+  // from a private window) and read back for restored tabs.
+  const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView";
   const views = new Map();                  // tab -> { blob, at }, oldest first
   const viewsOn = () => !retired && bool("switch-preview", true);
   let privateWindow = false;
@@ -141,7 +172,7 @@
   function storeView(tab, blob, at = Date.now(), disk = false) {
     views.delete(tab);
     views.set(tab, { blob, at });
-    while (views.size > VIEW_LIMIT) views.delete(views.keys().next().value);
+    trimViews();
     if (!disk || !keepViews()) return;
     const id = viewId(tab, true);
     if (!id) return;
@@ -151,6 +182,16 @@
       await IOUtils.write(PathUtils.join(viewDir(), id + ".jpg"), new Uint8Array(buf), { tmpPath: PathUtils.join(viewDir(), id + ".tmp") });
     }).catch(() => {});
   }
+  // Oldest first, until both the count and the bytes fit; the newest stays.
+  function trimViews() {
+    let bytes = 0;
+    for (const { blob } of views.values()) bytes += blob?.size || 0;
+    while (views.size > 1 && (views.size > VIEW_LIMIT || bytes > VIEW_BYTES)) {
+      const [oldest, { blob }] = views.entries().next().value;
+      bytes -= blob?.size || 0;
+      views.delete(oldest);
+    }
+  }
   // A restored tab's view, read back from the profile.
   async function savedView(tab) {
     const id = keepViews() && viewId(tab, false);
@@ -159,7 +200,7 @@
     try {
       const [bytes, info] = await Promise.all([IOUtils.read(path), IOUtils.stat(path)]);
       const view = { blob: new Blob([bytes], { type: "image/jpeg" }), at: info.lastModified || 0 };
-      if (!views.has(tab)) views.set(tab, view);
+      if (!views.has(tab)) { views.set(tab, view); trimViews(); }
       return view;
     } catch { return null; }
   }
@@ -493,8 +534,10 @@
     window.addEventListener("TabClose", hoverEnded, true);
     window.addEventListener("TabAttrModified", onLoaded, true);
     window.addEventListener("TabClose", onClose, true);
+    for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) { try { Services.obs.addObserver(purgeObserver, topic); } catch {} }
     hookUnload();
     window.Peekflow = { previewSwitch, previewing, endPreview };
+    if (clearedOnShutdown() && !privateWindow) { try { IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {}); } catch {} }
     pruneTimer = window.setTimeout?.(() => { if (!retired) pruneViews(); }, 60000) ?? null;
   }
   let pruneTimer = null;
@@ -509,6 +552,7 @@
     window.removeEventListener("TabClose", hoverEnded, true);
     window.removeEventListener("TabAttrModified", onLoaded, true);
     window.removeEventListener("TabClose", onClose, true);
+    for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) { try { Services.obs.removeObserver(purgeObserver, topic); } catch {} }
     window.clearTimeout?.(pruneTimer);
     unhookUnload();
     endPreview();

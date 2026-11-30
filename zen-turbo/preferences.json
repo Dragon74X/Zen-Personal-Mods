@@ -15,8 +15,22 @@
   {
     "type": "checkbox",
     "property": "zzturbo.pack-predictor",
-    "label": "Native HTTPS link-hover preconnection *Enables Firefox's built-in speculative connections from HTTPS page-link hover. Turbo does not wrap the page-link status handler. Requests can occur without a later navigation.*",
+    "label": "Link-hover preconnection *Opens a connection to a link's site while you point at it, so it loads sooner when clicked. Only a connection: no page is requested and no cookies are sent or accepted. It uses the tab's container; a private window's connections are its own and go when the last private window closes. Encrypted (https) links only.*",
     "defaultValue": true
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzturbo.hover-scope",
+    "label": "Which links *Links you rest on: any site, once the pointer pauses on the link for a quarter of a second, so sweeping across a page contacts nobody. Same site only: never connects to another site. Firefox's own: Firefox's built-in hover preconnection, which connects as soon as you point at any link.*",
+    "defaultValue": 0,
+    "options": [
+      {"label": "Links you rest on (default)", "value": 0},
+      {"label": "Same site only", "value": 1},
+      {"label": "Firefox's own (any hover)", "value": 2}
+    ],
+    "placeholder": false,
+    "conditions": [{"if": {"property": "zzturbo.pack-predictor", "value": true}}]
   },
   {
     "type": "checkbox",
@@ -53,13 +67,26 @@
   {
     "type": "checkbox",
     "property": "zzturbo.startup-warmup",
-    "label": "Request frequent origins once per browser session *Queries local history after restoration and selected-tab loading, at idle. Requests are 250 ms apart. Private windows never query history; additional windows and live updates do not repeat the budget.*",
+    "label": "Warm likely sites once per browser session *After restoration and selected-tab loading, at idle, opens connections (250 ms apart) to the sites you are likely to open, so they load sooner. Only a connection: no page is requested and no cookies are sent or accepted. Encrypted (https) sites only. Private windows are never warmed from your normal tabs or history; additional windows and live updates do not repeat the budget.*",
     "defaultValue": true
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzturbo.startup-warm-source",
+    "label": "Which sites *Open tabs: the sites of your open tabs, most recently used first, each in its own container, so the connection is the one the tab will use and nothing you do not have open is contacted. Most visited: your most visited sites from history, in the default container.*",
+    "defaultValue": 0,
+    "options": [
+      {"label": "Open tabs (default)", "value": 0},
+      {"label": "Most visited sites", "value": 1}
+    ],
+    "placeholder": false,
+    "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}]
   },
   {
     "type": "string",
     "property": "zzturbo.startup-warm-count",
-    "label": "Startup origin count *Selects up to this many origins by history frecency. Default 6; maximum 20.*",
+    "label": "Startup origin count *Warms up to this many sites. Default 6; maximum 20.*",
     "defaultValue": "6",
     "placeholder": "6",
     "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}]

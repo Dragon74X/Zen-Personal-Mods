@@ -127,6 +127,29 @@ test("Tabs opened in the background are marked until selected, the mark kept as 
   assert.ok(!a.hasAttribute("zzgf-unseen"), "a tab opened in front is not marked");
 });
 
+test("A folder holding an unseen tab, and the folders around it, carry the dot attribute until the tab is seen or leaves", () => {
+  const s = setup();
+  const [a, b] = [s.tab("a"), s.tab("b")];
+  s.gBrowser.tabs = [a, b];
+  const outer = { a: new Set() };
+  Object.assign(outer, { hasAttribute: n => outer.a.has(n), setAttribute: n => outer.a.add(n), removeAttribute: n => outer.a.delete(n), parentElement: { closest: () => null } });
+  s.group.parentElement = { closest: () => outer };
+  for (const t of [a, b]) t.closest = () => s.group;
+  s.ctx.document.querySelectorAll = sel => sel === "[zzgf-has-unseen]" ? [s.group, outer].filter(g => g.a.has("zzgf-has-unseen"))
+    : sel.includes("[zzgf-unseen]") ? s.gBrowser.tabs.filter(t => t.a.has("zzgf-unseen")) : [];
+  const lit = () => [s.group.a.has("zzgf-has-unseen"), outer.a.has("zzgf-has-unseen")];
+  s.ctx.startTabOrder(); s.run();
+  assert.deepEqual(lit(), [false, false]);
+  s.fire("TabOpen", b); s.run();
+  assert.deepEqual(lit(), [true, true], "the folder and the folder around it");
+  b.closest = () => null; s.fire("TabUngrouped", b); s.run();
+  assert.deepEqual(lit(), [false, false], "moved out of the folder");
+  b.closest = () => s.group; s.fire("TabMove", b); s.run();
+  assert.deepEqual(lit(), [true, true], "moved back in");
+  s.select(b); s.run();
+  assert.deepEqual(lit(), [false, false], "seen");
+});
+
 test("By site and by title keep a folder sorted", () => {
   const s = setup({ order: 5 });
   const [c, a, b] = ["c", "a", "b"].map(n => s.tab(n));

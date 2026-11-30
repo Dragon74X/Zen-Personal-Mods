@@ -614,6 +614,8 @@
       const comma = url.indexOf(","), head = url.slice(0, comma), body = url.slice(comma + 1);
       return head.includes(";base64") ? atob(body) : decodeURIComponent(body);
     }
+    // The browser's own artwork only: never a web address.
+    if (!/^(chrome|resource|moz-extension|file):/i.test(url)) throw new Error("not local artwork");
     return (await fetch(url)).text();
   }
   const imageOf = el => {

@@ -179,7 +179,7 @@ test("question ownership remains visible after shared hook handoff", async () =>
   assert.equal(b.w.timers.size, 0);
 });
 
-async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), failConnect = false } = {}) {
+async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), failConnect = false, openTabs = [] } = {}) {
   const c = clock(), w = browser(), values = new Map(), connects = [];
   const value = k => values.get(k);
   let queries = 0, savedWrites = 0;
@@ -198,12 +198,12 @@ async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), fai
   spaces[0].setAttribute("active", "true");
   const essentials = [Object.assign(element(), { localName: "hbox" })], observed = [];
   w.XULBrowserWindow = { setOverLink: (...args) => args };
-  const h = await load("zen-turbo", "start, syncPacks, startupWarmup, forgetWarmups, syncSmoothing, syncMeasurement, note, warm, prefObserver, stats", {
+  const h = await load("zen-turbo", "start, syncPacks, startupWarmup, forgetWarmups, syncSmoothing, syncMeasurement, note, warm, prefObserver, stats, onOverLink", {
     ...c, window: w, gBrowser: { tabContainer, addTabsProgressListener() {}, removeTabsProgressListener() {} },
     document: { documentElement: root, getElementById: id => ({ "tabbrowser-arrowscrollbox": scroller, "navigator-toolbox": toolbox, "tabbrowser-tabs": tabContainer })[id] ?? null,
       querySelectorAll: selector => ({ "zen-workspace": spaces, ".zen-essentials-container": essentials })[selector] ?? [] },
     MutationObserver: class { observe(node, options) { observed.push([node, options]); } disconnect() {} },
-    Services: { prefs: pref, wm: { getMostRecentWindow: () => w },
+    Services: { prefs: pref, wm: { getMostRecentWindow: () => w, getEnumerator: () => [{ closed: false, gBrowser: { tabs: openTabs } }] },
       obs: { addObserver() {}, removeObserver() {} },
       scriptSecurityManager: { createContentPrincipal: (uri, attrs) => ({ uri, originAttributes: attrs }) },
       io: { newURI: url => ({ scheme: new URL(url).protocol.slice(0, -1), prePath: new URL(url).origin }),
@@ -269,6 +269,23 @@ test("Turbo leaves tab and page-link hover warmup to Firefox", async () => {
   e.w.__zzturboInstance.retire();
   assert.equal(e.w.XULBrowserWindow.setOverLink, original);
   assert.equal(e.c.timers.size, 0);
+});
+
+test("Turbo connects to a link you rest on (not one you sweep past), in its container, and leaves Firefox's own hover off", async () => {
+  const e = await turboEnv(); e.h.start();
+  const fire = url => { for (const fn of e.w.listeners?.("OverLink") ?? []) fn({ detail: { url } }); };
+  e.h.onOverLink({ detail: { url: "https://swept.example/" } });
+  e.h.onOverLink({ detail: { url: "" } });                       // pointer moved on
+  for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); }
+  assert.equal(e.connects.length, 0, "a link swept past is not contacted");
+  e.h.onOverLink({ detail: { url: "http://plain.example/" } });
+  for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); }
+  assert.equal(e.connects.length, 0, "encrypted links only");
+  e.h.onOverLink({ detail: { url: "https://rested.example/page" } });
+  for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); }
+  assert.deepEqual(e.connects.map(c => c.origin), ["https://rested.example"]);
+  assert.equal(e.values.get("network.predictor.enable-hover-on-ssl"), undefined, "Firefox's immediate hover preconnection stays off");
+  void fire;
 });
 
 test("failed Turbo requests are not counted or throttled as successful warmups", async () => {
@@ -967,7 +984,7 @@ test("Router restores a missing avatar for a cached creator without rerouting or
   e.prefs.set("zzrouter.creators", JSON.stringify({ "0:video": { key, label: "Channel" }, ["0:" + key]: { key, label: "Channel" } }));
   e.prefs.set("zzrouter.avatars", JSON.stringify({ ["0:" + key]: { d: null, s: "round" } }));
   e.h.refreshPictures(); assert.equal(opened, 1);
-  e.answer("<meta content='https://example.com/avatar.png?a=1&amp;b=2' property='og:image'>");
+  e.answer("<meta content='https://yt3.googleusercontent.com/avatar.png?a=1&amp;b=2' property='og:image'>");
   e.answer("image bytes"); await new Promise(resolve => setImmediate(resolve));
   assert.equal(opened, 2); assert.deepEqual(refreshes, [true]);
   assert.equal(child.getAttribute("data-zzrouter-icon"), "data:image/webp;base64,AQ==");
@@ -980,7 +997,7 @@ test("Router restores a missing avatar for a cached creator without rerouting or
   assert.deepEqual(refreshes, [true, false], "history purge must remove rendered icons immediately");
 });
 
-test("Router retries missing metadata after 10 minutes without persisting a permanent null avatar", async () => {
+test("Router retries missing metadata after six hours, not every ten minutes, without persisting a permanent null avatar", async () => {
   let now = 1000000, opened = 0;
   const e = await routerEnv({ Date: { now: () => now } });
   const open = e.NetUtil.open;
@@ -991,6 +1008,9 @@ test("Router retries missing metadata after 10 minutes without persisting a perm
   e.h.fetchSectionIcon("Channel", "https://www.youtube.com/@channel", 2, "round");
   assert.equal(opened, 1);
   now += 600000;
+  e.h.fetchSectionIcon("Channel", "https://www.youtube.com/@channel", 2, "round");
+  assert.equal(opened, 1, "a failing site gets no repeat request every ten minutes");
+  now += 6 * 60 * 60 * 1000;
   e.h.fetchSectionIcon("Channel", "https://www.youtube.com/@channel", 2, "round");
   assert.equal(opened, 2); e.h.cancelLookups();
 });
@@ -2110,9 +2130,22 @@ test('Turbo diagnostics off retains no logs or aggregates; explicit measurement 
 
 test('Turbo startup budget claims once per session despite repeated starts',async()=>{
   const rows=[{getResultByName:k=>k==='prefix'?'https://':'example.com'}],e=await turboEnv({rows:Promise.resolve(rows)});
+  e.values.set('zzturbo.startup-warm-source',1);   // most visited: the history path
   await e.h.startupWarmup();await e.h.startupWarmup();assert.equal(e.queries,1);
   for(const [id,fn] of [...e.c.timers]){e.c.clearTimeout(id);fn();}assert.equal(e.connects.length,1);
   e.h.forgetWarmups();await e.h.startupWarmup();assert.equal(e.queries,1,'purge does not grant a second startup budget');
+});
+
+test('Turbo warms the sites of open tabs by default: most recent first, in their containers, encrypted only, no history read',async()=>{
+  const tab=(url,last,{ctx=0,selected=false}={})=>({selected,closing:false,lastAccessed:last,linkedBrowser:{currentURI:{spec:url}},
+    hasAttribute:()=>false,getAttribute:k=>k==='usercontextid'?String(ctx):null});
+  const openTabs=[tab('https://old.example/a',1),tab('https://news.example/x',9),tab('http://plain.example/',8),
+    tab('https://news.example/y',7),tab('https://work.example/',6,{ctx:2}),tab('https://current.example/',10,{selected:true})];
+  const e=await turboEnv({openTabs});e.values.set('zzturbo.startup-warm-count',3);
+  await e.h.startupWarmup();
+  for(const [id,fn] of [...e.c.timers]){e.c.clearTimeout(id);fn();}
+  assert.equal(e.queries,0,'history is not read');
+  assert.deepEqual(e.connects.map(c=>[c.origin,c.attrs.userContextId]),[['https://news.example',0],['https://work.example',2],['https://old.example',0]]);
 });
 
 test('Manual folder unloading works with automation off, protects forms and respects global floor',async()=>{

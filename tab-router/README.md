@@ -123,6 +123,11 @@ once it has loaded, as before. Tab Router also opens Groupflow's folder pages.
 A link clicked inside one of Groupflow's folder pages opens in its own tab in
 that folder (or wherever routing files it), so the page tab stays on its page.
 
+When a switch comes from a link, Tab Router tells Groupflow which tab the link
+was in (a `ZzRouterSwitchedTo` event on the tab switched to, before the
+switch). With Groupflow's **Keep link tabs under the tab they came from**, a
+tab in the same folder then moves under that tab.
+
 Only real link clicks and new tabs are checked, so back and
 forward, reloads, form submissions (and their redirects), redirects in general,
 sign-in steps and pages that navigate by script are never switched. To open a

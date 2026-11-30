@@ -82,7 +82,7 @@ function opener({ open = new Map(), enabled = false, plan = null, native = null 
     pageKey: u => { try { return new URL(u).host + new URL(u).pathname; } catch { return null; } },
     contextOf: () => 0, copyAllowed: () => copies, COPY_MS: 10000, openTabFor: (c, key) => open.get(key) || null,
     openTargetFor: (c, key) => open.has(key) ? { tab: open.get(key) } : null,
-    goTo: target => { log.switched.push(target.tab.id); return target.tab.id; },
+    goTo: target => { log.switched.push(target.tab.id); return target.tab.id; }, cameFrom: () => {},
     switchTo: tab => log.switched.push(tab.id),
     hostOf: t => t.linkedBrowser.currentURI.host, targetPath: () => (plan ? ["Local"] : null),
     resolveDestination: () => ({ ws: "ws1", ctx: plan?.ctx ?? null }), findChild: name => groups[name] || null,

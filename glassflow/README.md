@@ -369,6 +369,11 @@ on `zen.view.experimental-force-window-controls-left`.
 | On hover | Keep my colour, no change | Or deepen it, or use the three hover colours below |
 | Hover intensity | `1` | Used by *Deepen my colour* |
 
+Zen 1.25's settings window (and the About window it opens) gets the same
+lights, in your size and colours, kept in step while it is open. It shows only
+Close there, as Zen does: that window cannot be resized. On Windows the light
+sits a little in from the window's top edge.
+
 ## Interface font
 
 Off by default. Sets the chrome font family, with presets covering the

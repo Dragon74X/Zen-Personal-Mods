@@ -119,6 +119,9 @@ return (async () => {
     const target=opened[right?20:21];
     check(gBrowser.discardBrowser(target,true),'Library fixture tab did not unload');
     await until(()=>target.hasAttribute('pending'),'Fixture pending state absent');
+    // Groupflow's folder order moves an unloaded tab; let it land before the
+    // Library copies the folders (a move while it is open rebuilds them).
+    await wait(400);
     const realCount=gBrowser.tabs.length;
     ZenLibrary.toggle('spaces');
     await until(()=>document.getElementById(nested.id+'-copy')?.querySelector('tab'),'Native Library nested copies absent');
@@ -129,7 +132,8 @@ return (async () => {
     copy.labelContainerElement.click(); await wait(350);
     check(copy.collapsed && !nested.collapsed,'Library copy collapse changed the real group');
     copy.labelContainerElement.click(); await wait(350);
-    check(!copy.collapsed && !nested.collapsed,'Library copy expansion changed real state');
+    check(!copy.collapsed && !nested.collapsed,'Library copy expansion changed real state',
+      {copy:copy.collapsed,nested:nested.collapsed,connected:copy.isConnected,current:document.getElementById(nested.id+'-copy')===copy});
     check(gBrowser.tabs.length===realCount,'Library copies entered the real tab list');
     const tabCopy=document.getElementById(target.id+'-copy');
     check(tabCopy?.hasAttribute('pending'),'Library lost unloaded-tab state');

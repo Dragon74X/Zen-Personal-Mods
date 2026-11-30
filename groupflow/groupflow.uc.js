@@ -1551,6 +1551,300 @@
     } };
   }
 
+  // ---- not opened yet, folder order, wheel switching ------------------------
+  // A tab opened and not yet switched to carries a dot (zzgf-unseen), and so
+  // does every folder holding one (userChrome.css). The mark survives
+  // restarts as a session value and goes once the tab has been selected.
+  //
+  // Folder order (zzgroup.folder-order), plain folders only, each folder's
+  // own tabs and split views (a split view moves as one); subfolders, its
+  // page tab and the idle row keep their places:
+  //   1 open tabs first: loaded tabs sit together at the top; a tab that
+  //     loads joins the bottom of them, one that unloads goes just under them
+  //   2 tabs you pick (click, or settle on with the wheel) go to the top
+  //   3 every tab you use goes to the top once you settle on it
+  //   4 by site, 5 by title, 0 as you arrange them.
+  // With links under their tab (zzgroup.links-under-source), a tab a link
+  // switches to (Tab Router) moves under the tab the link was in, when both
+  // are in the same folder; Firefox already opens a link's new tab there.
+  // Such a tab stays put for a moment, so the rules above do not undo it.
+  // Synced windows mirror each other's moves: only the window in use
+  // arranges, and "loaded" counts a tab loaded in any window.
+  const UNSEEN_VALUE = "zzgfUnseen";
+  function startTabOrder() {
+    let retired = false;
+    const timers = new Set();
+    const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!retired) fn(); }, ms); timers.add(t); return t; };
+    const value = (tab, key) => { try { return SessionStore.getCustomTabValue(tab, key) || ""; } catch { return ""; } };
+    const setValue = (tab, key, on) => {
+      try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch {}
+    };
+    const others = () => [...Services.wm.getEnumerator("navigator:browser")].filter(w => w !== window && !w.closed && w.gBrowser);
+    const twins = tab => !tab?.id ? [] : others().flatMap(w => { try { return w.gBrowser.tabs.filter(t => t.id === tab.id); } catch { return []; } });
+    const inUse = () => Services.wm.getMostRecentWindow("navigator:browser") === window;
+
+    // -- not opened yet
+    const markable = tab => tab?.isConnected && !tab.closing && !isCopy(tab) && !tab.pinned && !tab.hasAttribute("zen-essential") &&
+      !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-glance-tab") && !tab.hasAttribute("zzgf-page-tab");
+    function mark(tab, on) {
+      if (tab.hasAttribute("zzgf-unseen") !== on) tab.toggleAttribute("zzgf-unseen", on);
+      setValue(tab, UNSEEN_VALUE, on);
+    }
+    function seen(tab) {
+      if (!tab) return;
+      for (const t of [tab, ...twins(tab)]) if (t.hasAttribute("zzgf-unseen") || value(t, UNSEEN_VALUE)) mark(t, false);
+    }
+    // Tabs coming back (a restored session, a reopened tab) were opened
+    // before: they keep only the mark they were saved with.
+    const restored = new WeakSet();
+    const opened = event => {
+      const tab = event.target;
+      // A tab opened in front is selected straight after TabOpen.
+      later(() => {
+        if (restored.has(tab) || !markable(tab) || tab.selected || twins(tab).some(t => t.selected)) return;
+        mark(tab, true);
+      }, 0);
+    };
+    const restoring = event => {
+      const tab = event.target;
+      restored.add(tab);
+      const keep = value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab);
+      if (tab.hasAttribute("zzgf-unseen") !== keep) tab.toggleAttribute("zzgf-unseen", keep);
+    };
+    for (const tab of gBrowser.tabs) if (value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab)) tab.setAttribute("zzgf-unseen", "");
+
+    // -- folder order
+    const order = () => num("folder-order", 1);
+    const plain = g => g?.tagName === "tab-group" && !g.isZenFolder && !g.hasAttribute("split-view-group") && g.isConnected && !isCopy(g);
+    const unitOf = tab => tab?.group?.hasAttribute("split-view-group") ? tab.group : tab;
+    const folderOf = el => { const g = unitOf(el)?.group; return plain(g) ? g : null; };
+    const isUnit = el => (gBrowser.isTab(el) && !el.closing && !el.hasAttribute("zzgf-page-tab") && !el.hasAttribute("zen-empty-tab") &&
+        !el.hasAttribute("zen-glance-tab")) ||
+      (el.tagName === "tab-group" && el.hasAttribute("split-view-group"));
+    const units = group => [...(group.groupContainer?.children || [])].filter(isUnit);
+    const unitTabs = unit => unit.tagName === "tab-group" ? [...unit.tabs] : [unit];
+    const loadedHere = t => !!t.linkedPanel && !t.hasAttribute("pending") && !t.hasAttribute("discarded");
+    const loaded = unit => unitTabs(unit).some(t => loadedHere(t) || twins(t).some(loadedHere));
+    // Placed by a link: left alone for a moment.
+    const placed = new WeakMap();
+    const fresh = unit => Date.now() - (placed.get(unit) || 0) < 3000;
+    let arranging = false;
+    // Zen's Library mirrors the tabs and rebuilds its copies when one moves:
+    // nothing moves while it is open; the folder settles once it closes.
+    const libraryOpen = () => {
+      try { const L = customElements.get("zen-library"); return !!(L?.isLibraryOpen || L?.isLibrarySlightlyOpen); } catch { return false; }
+    };
+    // Puts the folder's units in this order, in the slots they hold now.
+    function arrange(group, wanted) {
+      const box = group.groupContainer, current = units(group);
+      if (!box || wanted.length !== current.length || current.every((u, i) => u === wanted[i])) return false;
+      if (libraryOpen()) { settleSoon(group); return false; }
+      arranging = true;
+      try {
+        const members = new Set(wanted);
+        let cursor = current[0];
+        for (const el of wanted) {
+          while (cursor && !members.has(cursor)) cursor = cursor.nextElementSibling;
+          if (el === cursor) { cursor = cursor.nextElementSibling; continue; }
+          try { gBrowser.zenHandleTabMove(el, () => box.insertBefore(el, cursor)); }
+          catch (error) { console.error("[Groupflow] Cannot order tabs:", error); return false; }
+        }
+      } finally { arranging = false; }
+      fitSoon();
+      return true;
+    }
+    const without = (list, unit) => list.filter(u => u !== unit);
+    function toTop(unit) {
+      const group = folderOf(unit);
+      if (group) arrange(group, [unit, ...without(units(group), unit)]);
+    }
+    function under(unit, anchor) {
+      const group = folderOf(unit);
+      if (!group || folderOf(anchor) !== group || unit === anchor) return;
+      const rest = without(units(group), unit), at = rest.indexOf(anchor);
+      if (at < 0) return;
+      rest.splice(at + 1, 0, unit);
+      arrange(group, rest);
+    }
+    // Open tabs first, each part in its current order; `moved` (a unit that
+    // just loaded or unloaded) goes to the boundary instead.
+    function openFirst(group, moved = null) {
+      // A tab a link just placed counts as open where it is.
+      const isOpen = u => loaded(u) || fresh(u);
+      const all = units(group), open = all.filter(u => u !== moved && isOpen(u)), shut = all.filter(u => u !== moved && !isOpen(u));
+      if (moved && all.includes(moved)) (loaded(moved) ? open.push(moved) : shut.unshift(moved));
+      arrange(group, [...open, ...shut]);
+    }
+    const siteOf = unit => {
+      const spec = unitTabs(unit)[0]?.linkedBrowser?.currentURI?.spec || "";
+      try { const host = new URL(spec).hostname.replace(/^www\./, ""); try { return Services.eTLD.getBaseDomainFromHost(host) + " " + host; } catch { return host; } }
+      catch { return "￿"; }
+    };
+    const titleOf = unit => (unitTabs(unit)[0]?.label || "").toLowerCase();
+    function sorted(group) {
+      const all = units(group), key = order() === 4 ? siteOf : titleOf;
+      const keys = new Map(all.map(u => [u, key(u)]));
+      arrange(group, all.slice().sort((a, b) => keys.get(a).localeCompare(keys.get(b)) || titleOf(a).localeCompare(titleOf(b))));
+    }
+    // Brings a folder back into order (a tab joined, a setting changed).
+    function settle(group) {
+      if (!plain(group) || !inUse()) return;
+      const mode = order();
+      if (mode === 1) openFirst(group);
+      else if (mode === 4 || mode === 5) sorted(group);
+    }
+    const dirty = new Set();
+    let settleTimer = null;
+    const settleSoon = group => {
+      if (!plain(group)) return;
+      dirty.add(group);
+      if (settleTimer) return;
+      settleTimer = later(() => {
+        settleTimer = null;
+        if (wheelBusy() || libraryOpen()) { settleSoon(group); return; }
+        const groups = [...dirty]; dirty.clear();
+        for (const g of groups) settle(g);
+      }, libraryOpen() ? 1000 : 250);
+    };
+    const settleAll = () => { for (const g of plainGroups()) settleSoon(g); };
+
+    // Loading and unloading, for open tabs first.
+    const changes = new MutationObserver(records => {
+      if (arranging || order() !== 1 || !inUse()) return;
+      for (const r of records) {
+        const tab = r.target;
+        if (!gBrowser.isTab(tab)) continue;
+        const unit = unitOf(tab), group = folderOf(unit);
+        if (!group || fresh(unit)) continue;
+        if (wheelBusy()) { settleSoon(group); continue; }
+        later(() => { if (unit.isConnected && folderOf(unit) === group) openFirst(group, unit); }, 0);
+      }
+    });
+    changes.observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["pending", "discarded"] });
+
+    // Which selections were picked: a press on the tab itself, or wheel switching.
+    let pressed = null, pressedAt = 0;
+    const press = event => {
+      if (event.button !== 0) return;
+      const tab = event.target?.closest?.(".tabbrowser-tab");
+      if (tab && !isCopy(tab)) { pressed = tab; pressedAt = Date.now(); }
+    };
+    let useTimer = null;
+    const selected = event => {
+      const tab = event.target;
+      seen(tab);
+      const mode = order(), unit = unitOf(tab);
+      if (!inUse() || !folderOf(unit) || !(mode === 2 || mode === 3)) return;
+      const picked = tab === pressed && Date.now() - pressedAt < 1500;
+      pressed = null;
+      if (mode === 2 && !picked && !wheelBusy()) return;
+      if (fresh(unit) && !picked) return;
+      clearTimeout(useTimer);
+      // Move once settled, so switching through tabs is not reshuffled under you.
+      useTimer = later(function moveIfSettled() {
+        if (wheelBusy()) { useTimer = later(moveIfSettled, 300); return; }
+        if (tab.selected && unit.isConnected) toTop(unit);
+      }, picked ? 150 : 700);
+    };
+    // A link switched to an open tab (Tab Router): under the tab it came from.
+    const switchedTo = event => {
+      const tab = event.target, from = event.detail?.from;
+      if (!bool("links-under-source", true) || !gBrowser.isTab(tab) || !gBrowser.isTab(from)) return;
+      const unit = unitOf(tab), anchor = unitOf(from);
+      if (!folderOf(unit) || folderOf(unit) !== folderOf(anchor)) return;
+      placed.set(unit, Date.now());
+      under(unit, anchor);
+    };
+    // A tab a link opened next to its opener stays there for a moment.
+    const opening = event => {
+      const tab = event.target;
+      if (tab.owner || tab.openerTab) placed.set(unitOf(tab), Date.now());
+      later(() => settleSoon(folderOf(tab)), 600);
+    };
+    const grouped = event => { if (!arranging) settleSoon(folderOf(event.target)); };
+    let titleTimer = null;
+    const retitled = event => {
+      if (order() !== 4 && order() !== 5) return;
+      if (!event.detail?.changed?.some(c => c === "label" || c === "image")) return;
+      clearTimeout(titleTimer);
+      titleTimer = later(() => settleSoon(folderOf(event.target)), 800);
+    };
+
+    // -- wheel switching: hold the key and the wheel steps through tabs.
+    const wheelKey = () => ({ 1: "shiftKey", 2: "altKey" })[num("wheel-switch-key", 1)] || null;
+    let wheelUntil = 0, wheelCarry = 0, keyHeld = false;
+    const wheelBusy = () => keyHeld || Date.now() < wheelUntil;
+    function wheel(event) {
+      const key = wheelKey();
+      if (!key || !event[key] || event.ctrlKey || event.metaKey || (key === "shiftKey" ? event.altKey : event.shiftKey)) return;
+      const hit = event.originalTarget?.nodeType === 1 ? event.originalTarget : event.originalTarget?.parentElement;
+      if (!gNavToolbox.contains(hit) || !hit.closest?.("#tabbrowser-tabs, zen-workspace, #zen-essentials") || isCopy(hit)) return;
+      // Shift turns the wheel sideways: either axis counts.
+      const delta = event.deltaY || event.deltaX;
+      if (!delta) return;
+      event.preventDefault(); event.stopPropagation();
+      keyHeld = true; wheelUntil = Date.now() + 700;
+      let steps = 0;
+      if (event.deltaMode === event.DOM_DELTA_PIXEL) {
+        wheelCarry += delta;
+        steps = Math.trunc(wheelCarry / 48);
+        wheelCarry -= steps * 48;
+      } else steps = Math.sign(delta);
+      if (!steps) return;
+      const items = gBrowser.tabContainer.ariaFocusableItems?.filter(el => gBrowser.isTab(el)) ?? gBrowser.visibleTabs;
+      const at = items.indexOf(gBrowser.selectedTab);
+      const next = items[Math.max(0, Math.min(items.length - 1, (at < 0 ? 0 : at) + steps))];
+      if (next && next !== gBrowser.selectedTab) gBrowser.selectedTab = next;
+    }
+    const released = event => {
+      const key = wheelKey();
+      if (!keyHeld || (key === "shiftKey" ? event.key !== "Shift" : event.key !== "Alt")) return;
+      keyHeld = false; wheelCarry = 0;
+      if (key === "altKey") event.preventDefault();   // no menu bar after switching
+    };
+    const blurred = () => { keyHeld = false; wheelCarry = 0; };
+
+    const prefs = { observe: (_s, _t, data) => {
+      if (data === PREFIX + "folder-order") settleAll();
+      if (data === PREFIX + "unseen-dot" && !bool("unseen-dot", true)) { /* marks stay, only hidden (userChrome.css) */ }
+    } };
+    for (const k of ["folder-order", "unseen-dot"]) Services.prefs.addObserver(PREFIX + k, prefs);
+    window.addEventListener("TabOpen", opened, true);
+    window.addEventListener("TabOpen", opening, true);
+    window.addEventListener("SSTabRestoring", restoring, true);
+    window.addEventListener("TabGrouped", grouped, true);
+    window.addEventListener("TabAttrModified", retitled, true);
+    window.addEventListener("ZzRouterSwitchedTo", switchedTo, true);
+    gBrowser.tabContainer.addEventListener("TabSelect", selected);
+    gNavToolbox.addEventListener("mousedown", press, true);
+    // On the window, ahead of the sidebar's own listeners: Firefox turns a
+    // Shift+wheel sideways, and Zen switches spaces on a sideways wheel there.
+    window.addEventListener("wheel", wheel, { capture: true, passive: false });
+    window.addEventListener("keyup", released, true);
+    window.addEventListener("blur", blurred);
+    seen(gBrowser.selectedTab);
+    settleAll();
+    return { cleanup() {
+      retired = true;
+      for (const t of timers) clearTimeout(t); timers.clear();
+      changes.disconnect();
+      for (const k of ["folder-order", "unseen-dot"]) { try { Services.prefs.removeObserver(PREFIX + k, prefs); } catch {} }
+      window.removeEventListener("TabOpen", opened, true);
+      window.removeEventListener("TabOpen", opening, true);
+      window.removeEventListener("SSTabRestoring", restoring, true);
+      window.removeEventListener("TabGrouped", grouped, true);
+      window.removeEventListener("TabAttrModified", retitled, true);
+      window.removeEventListener("ZzRouterSwitchedTo", switchedTo, true);
+      gBrowser.tabContainer.removeEventListener("TabSelect", selected);
+      gNavToolbox.removeEventListener("mousedown", press, true);
+      window.removeEventListener("wheel", wheel, true);
+      window.removeEventListener("keyup", released, true);
+      window.removeEventListener("blur", blurred);
+      // The session values stay, so the marks come back with the next copy.
+      for (const tab of document.querySelectorAll("[zzgf-unseen]")) tab.removeAttribute("zzgf-unseen");
+    } };
+  }
+
   function startCollapsedVisibility() {
     const groupsSelector = "tab-group:not([split-view-group]), zen-folder";
     const collapsedSelector = "tab-group[collapsed]:not([split-view-group]), zen-folder[collapsed]";
@@ -2571,6 +2865,7 @@
     let cleanupVisibility = null;
     let cleanupPages = null;
     let idleTabs = null;
+    let tabOrder = null;
     let groupDetails = null;
 
     // This script is injected per window and lives as long as the window
@@ -2618,6 +2913,7 @@
       cleanupVisibility?.();
       cleanupPages?.();
       idleTabs?.cleanup();
+      tabOrder?.cleanup();
       groupDetails?.retire();
       // What refreshGroup (setSavedBackground included), countTabs and dressCopy wrote on groups and headers.
       for (const group of document.querySelectorAll("tab-group, zen-folder")) {
@@ -2654,6 +2950,7 @@
         cleanupVisibility = startCollapsedVisibility();
         try { cleanupPages = startFolderPages(); } catch (error) { console.error("[Groupflow] folder pages failed to start:", error); }
         try { idleTabs = startIdleTabs(); } catch (error) { console.error("[Groupflow] idle tabs failed to start:", error); }
+        try { tabOrder = startTabOrder(); } catch (error) { console.error("[Groupflow] tab order failed to start:", error); }
         foldStartupGroups();
         groupDetails.save();
         refreshAll();

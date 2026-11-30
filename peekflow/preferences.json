@@ -84,5 +84,19 @@
     "defaultValue": true,
     "conditions": [{"if": {"property": "zzpeek.show", "value": true}}, {"if": {"property": "zzpeek.pictures", "value": true}}],
     "operator": "AND"
+  },
+  {
+    "type": "checkbox",
+    "property": "zzpeek.switch-preview",
+    "label": "Switch to unloaded tabs by their last view *Switching tabs with the wheel (Groupflow's hold-to-switch) does not load an unloaded tab: the page area shows it as you last left it, or its name and site when there is no picture yet. Click, scroll or type on it to load it behind the picture, which fades once the page is drawn; Escape goes back. Pictures of the whole visible page are taken when you leave a tab and kept in memory for the 40 most recent tabs.*",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "property": "zzpeek.keep-views",
+    "label": "Keep last views after a restart *Also saves those pictures in your profile (folder zz-peekflow-views) so tabs restored at startup show how you left them. Never from a private window; pictures of closed tabs are removed. Turning this off deletes them.*",
+    "defaultValue": false,
+    "conditions": [{"if": {"property": "zzpeek.switch-preview", "value": true}}],
+    "operator": "AND"
   }
 ]

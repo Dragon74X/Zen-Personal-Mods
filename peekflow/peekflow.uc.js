@@ -116,8 +116,12 @@
   const onSelect = event => {
     const prev = event.detail?.previousTab, looked = Date.now() - selectedAt >= LOOKED_MS;
     selectedAt = Date.now();
+    if (preview) {
+      // The previewed tab selected another way (its row clicked) loads the same.
+      if (event.target === preview.tab) load(); else endPreview();
+    }
     invalidate(prev); invalidate(event.target);
-    if (prev && looked) idle(() => photograph(prev));
+    if (prev && looked) { idle(() => photograph(prev)); viewIdle(prev); }
   };
   // A tab's first finished load is photographed too, so one opened in the
   // background and unloaded before you looked at it still has a picture.
@@ -127,7 +131,212 @@
     invalidate(tab);
     if (tab.hasAttribute?.("busy")) { shots.delete(tab); return; }
     if (!shots.has(tab)) idle(() => { if (!shots.has(tab)) photograph(tab); });
+    if (!views.has(tab)) viewIdle(tab);
   };
+  const onClose = event => { views.delete(event.target); if (preview?.tab === event.target) endPreview(); };
+
+  // ---- switching by last view --------------------------------------------------
+  // Switching with the wheel (Groupflow's hold-to-switch) lands on an unloaded
+  // tab without loading it: the page area shows that tab as you last left it,
+  // the whole visible page. The first click, scroll or key on the picture
+  // selects the tab, which loads behind it; the picture fades once the page is
+  // drawn. Escape, or switching anywhere else, puts the current tab back.
+  // Views are JPEGs of the visible page, taken at an idle moment when a tab's
+  // first load finishes and as you leave it after looking at it, and kept for
+  // the 40 most recent tabs. With Keep last views after a restart they are
+  // also written to the profile (zz-peekflow-views; never from a private
+  // window) and read back for restored tabs.
+  const VIEW_LIMIT = 40, VIEW_KEY = "zzpeekView";
+  const views = new Map();                  // tab -> { blob, at }, oldest first
+  const viewsOn = () => !retired && bool("switch-preview", true);
+  let privateWindow = false;
+  try { privateWindow = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils.isWindowPrivate(window); } catch {}
+  const keepViews = () => viewsOn() && bool("keep-views", false) && !privateWindow;
+  const viewDir = () => PathUtils.join(PathUtils.profileDir, "zz-peekflow-views");
+  const canView = tab => !retired && !!tab?.linkedBrowser && tab.isConnected && !tab.closing &&
+    !tab.hasAttribute("pending") && !tab.hasAttribute("discarded") && !tab.hasAttribute("zen-empty-tab");
+  function viewId(tab, create) {
+    let id = "";
+    try { id = SessionStore.getCustomTabValue(tab, VIEW_KEY) || ""; } catch {}
+    if (!/^[0-9a-f-]{36}$/.test(id)) id = "";
+    if (!id && create) {
+      id = Services.uuid.generateUUID().toString().slice(1, -1);
+      try { SessionStore.setCustomTabValue(tab, VIEW_KEY, id); } catch { return ""; }
+    }
+    return id;
+  }
+  function storeView(tab, blob, at = Date.now()) {
+    views.delete(tab);
+    views.set(tab, { blob, at });
+    while (views.size > VIEW_LIMIT) views.delete(views.keys().next().value);
+    if (!keepViews()) return;
+    const id = viewId(tab, true);
+    if (!id) return;
+    blob.arrayBuffer().then(async buf => {
+      if (!keepViews()) return;
+      await IOUtils.makeDirectory(viewDir(), { ignoreExisting: true });
+      await IOUtils.write(PathUtils.join(viewDir(), id + ".jpg"), new Uint8Array(buf), { tmpPath: PathUtils.join(viewDir(), id + ".tmp") });
+    }).catch(() => {});
+  }
+  // A restored tab's view, read back from the profile.
+  async function savedView(tab) {
+    const id = keepViews() && viewId(tab, false);
+    if (!id) return null;
+    const path = PathUtils.join(viewDir(), id + ".jpg");
+    try {
+      const [bytes, info] = await Promise.all([IOUtils.read(path), IOUtils.stat(path)]);
+      const view = { blob: new Blob([bytes], { type: "image/jpeg" }), at: info.lastModified || 0 };
+      if (!views.has(tab)) views.set(tab, view);
+      return view;
+    } catch { return null; }
+  }
+  async function photographView(tab) {
+    if (!viewsOn() || !canView(tab)) return;
+    const global = tab.linkedBrowser.browsingContext?.currentWindowGlobal;
+    if (!global) return;
+    const state = stateOf(tab);
+    let bitmap = null;
+    try { bitmap = await global.drawSnapshot(null, Math.min(window.devicePixelRatio || 1, 2), "white"); } catch { return; }
+    try {
+      if (!viewsOn() || !canView(tab) || !sameState(tab, state)) return;
+      const canvas = document.createElementNS(HTML, "canvas");
+      canvas.width = bitmap.width; canvas.height = bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      canvas.toBlob(blob => { if (blob && viewsOn() && sameState(tab, state)) storeView(tab, blob); }, "image/jpeg", 0.85);
+    } finally { bitmap.close?.(); }
+  }
+  function viewIdle(tab) {
+    if (!viewsOn()) return;
+    const id = window.requestIdleCallback(() => { idleWork.delete(id); if (!retired) photographView(tab); });
+    idleWork.add(id);
+  }
+  // Files no open tab points at go, a while after startup.
+  async function pruneViews() {
+    if (!keepViews()) return;
+    const ids = new Set();
+    for (const w of Services.wm.getEnumerator("navigator:browser")) {
+      try { for (const t of w.gBrowser.tabs) { const id = SessionStore.getCustomTabValue(t, VIEW_KEY); if (id) ids.add(id); } } catch {}
+    }
+    let names = [];
+    try { names = await IOUtils.getChildren(viewDir()); } catch { return; }
+    for (const path of names) {
+      const id = PathUtils.filename(path).replace(/\.(jpg|tmp)$/, "");
+      if (!ids.has(id)) try { await IOUtils.remove(path); } catch {}
+    }
+  }
+
+  let preview = null;                       // { tab, el, img, url, loading, timer }
+  const previewing = () => preview && !preview.loading ? preview.tab : null;
+  function placePreview() {
+    if (!preview) return;
+    const r = gBrowser.tabpanels.getBoundingClientRect();
+    Object.assign(preview.el.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  }
+  function previewSwitch(tab) {
+    if (!viewsOn() || !tab?.isConnected || tab.closing || tab.selected || !(tab.hasAttribute("pending") || tab.hasAttribute("discarded"))) return false;
+    if (!gBrowser.tabpanels?.getBoundingClientRect().width) return false;
+    endPreview();
+    const el = document.createElementNS(HTML, "div");
+    el.className = "zzpeek-switch";
+    const radius = getComputedStyle(gBrowser.selectedBrowser.closest(".browserSidebarContainer") || gBrowser.selectedBrowser).borderTopLeftRadius;
+    el.style.borderRadius = radius;
+    const label = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-label" });
+    el.append(label);
+    preview = { tab, el, img: null, url: null, loading: false, timer: null, label };
+    const show = view => {
+      if (!preview || preview.tab !== tab) return;
+      if (view) {
+        preview.url = URL.createObjectURL(view.blob);
+        preview.img = Object.assign(document.createElementNS(HTML, "img"), { className: "zzpeek-switch-view", alt: "", src: preview.url });
+        el.prepend(preview.img);
+        el.querySelector(".zzpeek-switch-card")?.remove();
+      }
+      const used = view?.at ?? tab.lastAccessed;
+      label.textContent = (view ? "Last view" : "Not loaded") + (Number.isFinite(used) && used > 0 ? " · " + since(used) : "") + " · click to load";
+    };
+    // No picture yet: the tab's name, site and icon.
+    const card = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-card" });
+    const icon = Object.assign(document.createElementNS(HTML, "img"), { alt: "", src: tab.getAttribute("image") || "" });
+    if (!icon.src) icon.hidden = true;
+    const title = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-title", textContent: tab.label || "" });
+    let site = "";
+    try { site = tab.linkedBrowser.currentURI.displaySpec; } catch {}
+    card.append(icon, title, Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-site", textContent: site }));
+    el.append(card);
+    const known = views.get(tab);
+    show(known);
+    if (!known) savedView(tab).then(view => { if (view) show(view); });
+    document.documentElement.append(el);
+    placePreview();
+    tab.setAttribute("zzpeek-previewing", "");
+    window.addEventListener("mousedown", interacted, true);
+    window.addEventListener("wheel", interacted, { capture: true, passive: false });
+    window.addEventListener("keydown", keyed, true);
+    window.addEventListener("resize", placePreview);
+    return true;
+  }
+  function endPreview() {
+    if (!preview) return;
+    const { tab, el, url, timer } = preview;
+    preview = null;
+    clearTimeout(timer);
+    el.remove();
+    if (url) URL.revokeObjectURL(url);
+    tab.removeAttribute("zzpeek-previewing");
+    window.removeEventListener("mousedown", interacted, true);
+    window.removeEventListener("wheel", interacted, true);
+    window.removeEventListener("keydown", keyed, true);
+    window.removeEventListener("resize", placePreview);
+    window.removeEventListener("TabAttrModified", drawn, true);
+    window.removeEventListener("SSTabRestored", drawn, true);
+  }
+  // Selected now: the picture stays over the page until it is drawn.
+  function load() {
+    if (!preview || preview.loading) return;
+    preview.loading = true;
+    preview.el.classList.add("zzpeek-loading");
+    preview.label.textContent = "Loading…";
+    window.removeEventListener("mousedown", interacted, true);
+    window.removeEventListener("wheel", interacted, true);
+    window.removeEventListener("keydown", keyed, true);
+    window.addEventListener("TabAttrModified", drawn, true);
+    window.addEventListener("SSTabRestored", drawn, true);
+    preview.timer = setTimeout(fade, 10000);
+    if (!preview.tab.selected) gBrowser.selectedTab = preview.tab;
+  }
+  function drawn(event) {
+    const tab = preview?.tab;
+    if (!tab || event.target !== tab || tab.hasAttribute("busy") || tab.hasAttribute("pending")) return;
+    if (event.type === "TabAttrModified" && !event.detail?.changed?.includes("busy")) return;
+    // Two frames: the page's first paint is on screen.
+    requestAnimationFrame(() => requestAnimationFrame(fade));
+  }
+  function fade() {
+    const current = preview;
+    if (!current) return;
+    window.removeEventListener("TabAttrModified", drawn, true);
+    window.removeEventListener("SSTabRestored", drawn, true);
+    current.el.classList.add("zzpeek-gone");
+    const quick = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => { if (preview === current) endPreview(); }, quick ? 0 : 200);
+  }
+  // Clicking, scrolling or typing on the picture loads the tab; the press
+  // itself goes nowhere (the page under it is the old one).
+  function interacted(event) {
+    if (!preview || !preview.el.contains(event.originalTarget?.nodeType === 1 ? event.originalTarget : event.originalTarget?.parentElement)) return;
+    event.preventDefault(); event.stopPropagation();
+    load();
+  }
+  function keyed(event) {
+    if (!preview) return;
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); endPreview(); return; }
+    if (["Shift", "Alt", "Control", "Meta", "OS", "AltGraph", "CapsLock"].includes(event.key)) return;
+    // Typing meant for the page (not the address bar or the sidebar) loads it.
+    const focused = document.activeElement;
+    if (focused !== gBrowser.selectedBrowser && focused !== document.documentElement && focused !== document.body && focused?.localName !== "browser") return;
+    event.preventDefault(); event.stopPropagation();
+    load();
+  }
 
   // ---- the preview panel ------------------------------------------------------
   let tabPanel = null, panel = null, current = null, retired = false;
@@ -246,6 +455,14 @@
 
   const observer = { observe(_, __, name) {
     if (name.startsWith(P + "saved.")) return;
+    if (name === P + "switch-preview" && !viewsOn()) { endPreview(); views.clear(); }
+    // Keeping views turned off: the saved ones go.
+    if ((name === P + "keep-views" || name === P + "switch-preview") && !keepViews() && !privateWindow) {
+      try {
+        if (Services.wm.getMostRecentWindow("navigator:browser") === window)
+          IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {});
+      } catch {}
+    }
     syncFirefox(false);
     if (!picturesEnabled()) {
       for (const id of idleWork) window.cancelIdleCallback?.(id);
@@ -272,7 +489,11 @@
     window.addEventListener("TabHoverEnd", hoverEnded, true);
     window.addEventListener("TabClose", hoverEnded, true);
     window.addEventListener("TabAttrModified", onLoaded, true);
+    window.addEventListener("TabClose", onClose, true);
+    window.Peekflow = { previewSwitch, previewing, endPreview };
+    pruneTimer = window.setTimeout?.(() => { if (!retired) pruneViews(); }, 60000) ?? null;
   }
+  let pruneTimer = null;
   function cleanup() {
     if (retired) return;
     retired = true;
@@ -285,6 +506,11 @@
     for (const id of idleWork) window.cancelIdleCallback?.(id);
     idleWork.clear();
     window.removeEventListener("TabAttrModified", onLoaded, true);
+    window.removeEventListener("TabClose", onClose, true);
+    window.clearTimeout?.(pruneTimer);
+    endPreview();
+    views.clear();
+    try { if (window.Peekflow?.previewSwitch === previewSwitch) delete window.Peekflow; } catch {}
     release();
   }
   instance.retire = cleanup;

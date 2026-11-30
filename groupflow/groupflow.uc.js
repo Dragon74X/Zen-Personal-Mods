@@ -1792,9 +1792,15 @@
       } else steps = Math.sign(delta);
       if (!steps) return;
       const items = gBrowser.tabContainer.ariaFocusableItems?.filter(el => gBrowser.isTab(el)) ?? gBrowser.visibleTabs;
-      const at = items.indexOf(gBrowser.selectedTab);
+      // Peekflow can show an unloaded tab by its last view instead of loading
+      // it; the next step starts from the tab shown.
+      const peek = window.Peekflow, from = peek?.previewing?.() ?? gBrowser.selectedTab;
+      const at = items.indexOf(from);
       const next = items[Math.max(0, Math.min(items.length - 1, (at < 0 ? 0 : at) + steps))];
-      if (next && next !== gBrowser.selectedTab) gBrowser.selectedTab = next;
+      if (!next || next === from) return;
+      if (next === gBrowser.selectedTab) { peek?.endPreview?.(); return; }
+      if (peek?.previewSwitch?.(next)) return;
+      gBrowser.selectedTab = next;
     }
     const released = event => {
       const key = wheelKey();

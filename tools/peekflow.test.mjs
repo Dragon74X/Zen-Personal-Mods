@@ -172,12 +172,16 @@ test("same document shares one capture; navigation rejects the old result", asyn
 test("idle last-view capture does no work after pictures disabled or window retired", () => {
   for (const retire of [false, true]) {
     const e = environment(), w = e.add();
-    w.window.fire("TabAttrModified", { target: tab(false), detail: { changed: ["busy"] } });
-    assert.equal(w.idle.length, 1);
+    let snapshots = 0;
+    const loaded = { ...tab(false), isConnected: true, linkedBrowser: { browsingContext: { currentWindowGlobal: { drawSnapshot: () => { snapshots++; return new Promise(() => {}); } } } } };
+    w.window.fire("TabAttrModified", { target: loaded, detail: { changed: ["busy"] } });
+    // The small hover picture and the whole-page view used when switching.
+    assert.equal(w.idle.length, 2);
     if (retire) w.window.fire("unload");
-    else e.set("zzpeek.pictures", false);
-    w.idle.shift()();
+    else { e.set("zzpeek.pictures", false); e.set("zzpeek.switch-preview", false); }
+    while (w.idle.length) w.idle.shift()();
     assert.equal(w.pending.length, 0);
+    assert.equal(snapshots, 0);
   }
 });
 

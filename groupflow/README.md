@@ -152,7 +152,9 @@ restart for tabs still not opened.
 under **Layout and scrolling → Scrolling**): hold the key and the wheel over the
 sidebar's tabs steps to the next or previous tab, one tab a notch, folded tabs
 skipped. Let go and the wheel scrolls as usual. Folders hold their order until
-you let go. Turn off Firefox's always-on switching
+you let go. With Peekflow, an unloaded tab is shown by its last view instead of
+loading (Peekflow's **Switch to unloaded tabs by their last view**); it loads
+once you click, scroll or type on it. Turn off Firefox's always-on switching
 (`toolkit.tabbox.switchByScrolling`) to use only this. Ctrl is Zen's space
 switching, so it is not offered.
 

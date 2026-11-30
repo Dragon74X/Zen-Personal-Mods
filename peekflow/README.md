@@ -1,7 +1,7 @@
 # Peekflow
 
 Zen's tab hover preview, placed where you choose, with a picture of unloaded
-tabs as you last left them.
+tabs as they were right before they unloaded.
 
 ## Settings
 
@@ -11,10 +11,12 @@ tabs as you last left them.
 | Where it opens | Beside the tab | Zen's default, or right, left, above, below, or any of the four diagonals of the tab you point at. If there is no room on that side, the preview moves to fit on screen. |
 | Gap from the tab | 6 | Pixels between the tab and the preview, for every place but Zen's default. |
 | Picture of the page | On | Loaded tabs show a live picture (`browser.tabs.hoverPreview.showThumbnails`). Off removes current pictures and stops new captures, including last views. |
-| Last view of unloaded tabs | On | An unloaded tab shows the page as you last left it and how long ago that was. |
+| Last view of unloaded tabs | On | An unloaded tab shows the page as it was right before it unloaded and how long ago that was. |
+| Switch to unloaded tabs by their last view | On | With Groupflow's hold-to-switch wheel, an unloaded tab is shown by that picture instead of loading (below). |
+| Keep last views after a restart | Off | Saves those pictures in the profile, only where Firefox would store its own thumbnails (below). |
 
 Unloaded tabs also get a line under the site: "Unloaded · seen 5 minutes ago",
-or "last used" when there is no picture of them yet.
+or "last used" when there is no picture of them.
 
 The current tab previews too. Firefox shows it without a picture, as you are
 already looking at it; Peekflow takes one as you point at it (shown, not kept)
@@ -24,35 +26,50 @@ and the line reads "Current tab".
 
 With **Switch to unloaded tabs by their last view** (on) and Groupflow's
 **Switch tabs with the wheel while holding** (Shift by default), stepping onto
-an unloaded tab does not load it. The page area shows it as you last left it,
-the whole visible page, with "Last view · 5 minutes ago · click to load" in the
-corner, and the tab is outlined in the list. With no picture yet you see its
-name and site instead. Keep stepping and the next tab shows the same way; a
-loaded tab is simply switched to.
+an unloaded tab does not load it. The page area shows it as it was right
+before it unloaded, the whole visible page, with "Last view · 5 minutes ago ·
+click to load" in the corner, and the tab is outlined in the list. With no
+picture you see its name and site instead. Keep stepping and the next tab shows
+the same way; a loaded tab is simply switched to.
 
 Click, scroll or type on the picture and the tab loads behind it; the picture
 fades once the page is drawn, so there is no blank flash. The first click or
 scroll only starts the load, as the page under it is not there yet. Escape, or
 switching to any other tab, puts the current tab back.
 
-These pictures are JPEGs of the whole visible page, taken at an idle moment
-when you leave a tab you looked at for a second or more, and when a tab's first
-load finishes. The 40 most recent tabs keep theirs, in memory.
+## When pictures are taken
 
-**Keep last views after a restart** (off) also saves them in your profile, in
-`zz-peekflow-views`, so tabs restored at startup show how you left them. A
-private window never saves any. A minute after startup, pictures of tabs that
-are no longer open are removed; turning the setting off deletes the folder.
+Once, right before a tab unloads, and at no other time: switching tabs, loading
+pages and pointing at tabs take none. Firefox unloads a tab in two steps (save
+its state, then unload); the picture is taken in the first, while the page is
+still there, and an unload waits for it at most 0.8 s. Firefox's Unload Tab,
+its low-memory unloader, Zen's space unloading, Tab Unloader and Groupflow's
+idle tabs all take that path; an unload that skips it gets no picture.
+
+The picture is drawn from the page itself, like printing it, not read off the
+screen: other windows, the sidebar, menus and popups cannot appear in it, and
+it works for a tab you have not looked at. Protected video (DRM) shows black.
+The whole visible page is kept for switching (40 most recently unloaded tabs)
+and its top, small, for the hover preview. A loaded tab's hover picture is
+Firefox's own live one, shown and not kept.
+
+**Keep last views after a restart** (off) also saves the whole-page pictures in
+your profile, in `zz-peekflow-views`, so tabs restored at startup show how they
+were. It saves only where Firefox would store its own page thumbnails (the
+same check, `PageThumbs.shouldStoreThumbnail`): never from a private window, an
+about: or error page, a non-2xx response, or a page sent with
+`Cache-Control: no-store`, which banks and webmail use so nothing of theirs is
+kept on disk. Those still get an in-memory picture. A minute after startup,
+pictures of tabs no longer open are removed; turning the setting off deletes
+the folder.
 
 ## Privacy
 
-A tab is photographed once when its first load finishes, and again when you
-switch away from it after looking at it for a second or more, always while it
-is still loaded and at an idle moment: scrolling through tabs takes no pictures. Pictures are JPEGs held in memory against the tab. They are not
-written to disk unless you turn on **Keep last views after a restart** (whole-page
-views only, never from a private window); closing the tab or window drops them,
-and a private window's pictures are gone when it closes. Tabs restored at startup have no picture until
-you have visited them in this session.
+Pictures live in memory against their tab, the same content the page itself
+held while loaded: closing the tab or window drops them, and a private window's
+are gone when it closes. Nothing reaches the disk unless **Keep last views after
+a restart** is on, and then only under the rule above. Tabs restored at startup
+have no picture unless that setting saved one.
 
 ## Turning it off
 

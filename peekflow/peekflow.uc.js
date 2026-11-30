@@ -59,13 +59,12 @@
   };
 
   // ---- last views of unloaded tabs -------------------------------------------
-  // A tab is photographed once its first load finishes, and again as you
-  // leave it after looking at it, while it is still loaded. Pictures
-  // are small JPEG blobs held in memory against the tab: closing the tab or
-  // the window drops them, and nothing is written to disk.
+  // A tab is photographed once, right before it unloads (see beforeUnload):
+  // switching tabs takes no pictures. The small hover picture is a JPEG blob
+  // held in memory against the tab: closing the tab or the window drops it,
+  // and it is never written to disk.
   const shots = new WeakMap();
   const captures = new WeakMap(), revisions = new WeakMap();
-  const idleWork = new Set();
   const picturesEnabled = () => !retired && bool("show", true) && bool("pictures", true);
   const canCapture = tab => picturesEnabled() && !!tab?.linkedBrowser &&
     !tab.closing && !tab.hasAttribute("pending") && !tab.hasAttribute("discarded");
@@ -78,11 +77,6 @@
     if (!tab) return;
     revisions.set(tab, revision(tab) + 1); captures.delete(tab);
     if (live?.tab === tab) { live.canvas.remove(); live = null; }
-  }
-  function idle(fn) {
-    if (!picturesEnabled()) return;
-    const id = window.requestIdleCallback(() => { idleWork.delete(id); if (!retired) fn(); });
-    idleWork.add(id);
   }
   // One capture per document/revision and hover. Closing the hover or visiting
   // the page invalidates it so scroll/video/DOM changes get a fresh next view.
@@ -97,41 +91,20 @@
     captures.set(tab, { state, promise });
     return promise;
   }
-  function remember(tab, canvas, state = stateOf(tab)) {
-    if (!canCapture(tab) || !bool("last-view", true)) return;
-    canvas?.toBlob(blob => {
-      if (blob && canCapture(tab) && sameState(tab, state) && bool("last-view", true))
-        shots.set(tab, { blob, at: Date.now() });
-    }, "image/jpeg", 0.82);
-  }
-  async function photograph(tab) {
-    if (!canCapture(tab) || !bool("last-view", true)) return;
-    const state = stateOf(tab);
-    remember(tab, await capture(tab), state);
-  }
-  // Only a tab you actually looked at (selected for a second or more) is
-  // photographed, at an idle moment: scrolling through tabs takes none.
-  const LOOKED_MS = 1000;
-  let selectedAt = Date.now();
   const onSelect = event => {
-    const prev = event.detail?.previousTab, looked = Date.now() - selectedAt >= LOOKED_MS;
-    selectedAt = Date.now();
+    const prev = event.detail?.previousTab;
     if (preview) {
       // The previewed tab selected another way (its row clicked) loads the same.
       if (event.target === preview.tab) load(); else endPreview();
     }
     invalidate(prev); invalidate(event.target);
-    if (prev && looked) { idle(() => photograph(prev)); viewIdle(prev); }
   };
-  // A tab's first finished load is photographed too, so one opened in the
-  // background and unloaded before you looked at it still has a picture.
+  // A new page in the tab: its old pictures no longer show it.
   const onLoaded = event => {
     const tab = event.target;
     if (!event.detail?.changed?.includes("busy")) return;
     invalidate(tab);
-    if (tab.hasAttribute?.("busy")) { shots.delete(tab); return; }
-    if (!shots.has(tab)) idle(() => { if (!shots.has(tab)) photograph(tab); });
-    if (!views.has(tab)) viewIdle(tab);
+    if (tab.hasAttribute?.("busy")) { shots.delete(tab); views.delete(tab); }
   };
   const onClose = event => { views.delete(event.target); if (preview?.tab === event.target) endPreview(); };
 
@@ -165,11 +138,11 @@
     }
     return id;
   }
-  function storeView(tab, blob, at = Date.now()) {
+  function storeView(tab, blob, at = Date.now(), disk = false) {
     views.delete(tab);
     views.set(tab, { blob, at });
     while (views.size > VIEW_LIMIT) views.delete(views.keys().next().value);
-    if (!keepViews()) return;
+    if (!disk || !keepViews()) return;
     const id = viewId(tab, true);
     if (!id) return;
     blob.arrayBuffer().then(async buf => {
@@ -190,25 +163,63 @@
       return view;
     } catch { return null; }
   }
-  async function photographView(tab) {
-    if (!viewsOn() || !canView(tab)) return;
+  // Right before a tab unloads: one picture of the visible page, drawn from
+  // the page itself (drawSnapshot paints the page's own content, like
+  // printing it: other windows, the sidebar or popups cannot appear in it).
+  // Both pictures come from it: the whole page for switching and its top for
+  // the hover preview. Whether it may go to disk is Firefox's own rule for
+  // its stored thumbnails (PageThumbs.shouldStoreThumbnail: not private, not
+  // an about: or error page, a 2xx response, not Cache-Control: no-store).
+  const blobOf = (canvas, quality) => new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+  async function beforeUnload(tab) {
+    const wantView = viewsOn(), wantShot = picturesEnabled() && bool("last-view", true);
+    if ((!wantView && !wantShot) || !canView(tab)) return;
     const global = tab.linkedBrowser.browsingContext?.currentWindowGlobal;
     if (!global) return;
     const state = stateOf(tab);
-    let bitmap = null;
-    try { bitmap = await global.drawSnapshot(null, Math.min(window.devicePixelRatio || 1, 2), "white"); } catch { return; }
+    const storable = keepViews() && window.PageThumbs?.shouldStoreThumbnail
+      ? window.PageThumbs.shouldStoreThumbnail(tab.linkedBrowser).catch(() => false) : Promise.resolve(false);
+    let bitmap = null, disk = false;
+    try { [bitmap, disk] = await Promise.all([global.drawSnapshot(null, Math.min(window.devicePixelRatio || 1, 2), "white"), storable]); }
+    catch { return; }
     try {
-      if (!viewsOn() || !canView(tab) || !sameState(tab, state)) return;
-      const canvas = document.createElementNS(HTML, "canvas");
-      canvas.width = bitmap.width; canvas.height = bitmap.height;
-      canvas.getContext("2d").drawImage(bitmap, 0, 0);
-      canvas.toBlob(blob => { if (blob && viewsOn() && sameState(tab, state)) storeView(tab, blob); }, "image/jpeg", 0.85);
+      if (!bitmap || !canView(tab) || !sameState(tab, state)) return;
+      const full = document.createElementNS(HTML, "canvas");
+      full.width = bitmap.width; full.height = bitmap.height;
+      full.getContext("2d").drawImage(bitmap, 0, 0);
+      const at = Date.now();
+      // Encoding runs on after the tab is gone; only the drawing needed the page.
+      if (wantView) blobOf(full, 0.85).then(blob => { if (blob && viewsOn()) storeView(tab, blob, at, disk); });
+      if (wantShot) {
+        const dpr = window.devicePixelRatio || 1, small = document.createElementNS(HTML, "canvas");
+        small.width = Math.round(280 * dpr); small.height = Math.round(140 * dpr);
+        const cropHeight = Math.min(full.height, full.width / 2), cropWidth = cropHeight * 2;
+        small.getContext("2d").drawImage(full, 0, 0, cropWidth, cropHeight, 0, 0, small.width, small.height);
+        blobOf(small, 0.82).then(blob => { if (blob && picturesEnabled() && bool("last-view", true)) shots.set(tab, { blob, at }); });
+      }
     } finally { bitmap.close?.(); }
   }
-  function viewIdle(tab) {
-    if (!viewsOn()) return;
-    const id = window.requestIdleCallback(() => { idleWork.delete(id); if (!retired) photographView(tab); });
-    idleWork.add(id);
+  // Firefox's two-step unload (Unload Tab, its low-memory unloader, Zen's
+  // space unloading, Tab Unloader and Groupflow's idle tabs all use it):
+  // the picture is taken in the first step, bounded so an unload never waits
+  // long. Unloads that skip the first step get no picture.
+  let nativePrepare = null;
+  function hookUnload() {
+    if (nativePrepare || typeof gBrowser.prepareDiscardBrowser !== "function") return;
+    nativePrepare = gBrowser.prepareDiscardBrowser;
+    const wrapped = async function (tab, ...rest) {
+      const picture = retired ? null : Promise.race([beforeUnload(tab).catch(() => {}), new Promise(r => window.setTimeout?.(r, 800) ?? r())]);
+      const result = await nativePrepare.call(this, tab, ...rest);
+      await picture;
+      return result;
+    };
+    wrapped.zzPeekflow = true;
+    gBrowser.prepareDiscardBrowser = wrapped;
+  }
+  function unhookUnload() {
+    if (!nativePrepare) return;
+    if (gBrowser.prepareDiscardBrowser?.zzPeekflow) gBrowser.prepareDiscardBrowser = nativePrepare;
+    nativePrepare = null;
   }
   // Files no open tab points at go, a while after startup.
   async function pruneViews() {
@@ -399,10 +410,6 @@
     }
   }
   const hoverEnded = event => invalidate(event.target);
-  const nativeThumbnail = event => {
-    const canvas = event.detail?.thumbnail;
-    if (current && canvas?.toBlob && !current.hasAttribute("pending")) remember(current, canvas);
-  };
   function adopt() {
     if (tabPanel || !bool("show", true)) return;
     const strip = gBrowser.tabContainer;
@@ -436,7 +443,6 @@
       return activate.call(this, tab);
     };
     panel.addEventListener("TabPreviewUpdated", dress);
-    panel.addEventListener("TabPreviewThumbnailUpdated", nativeThumbnail);
   }
   function release() {
     captureId++;
@@ -445,7 +451,6 @@
       delete tabPanel.activate;
     }
     panel?.removeEventListener("TabPreviewUpdated", dress);
-    panel?.removeEventListener("TabPreviewThumbnailUpdated", nativeThumbnail);
     panel?.querySelectorAll(".zzpeek-seen").forEach(n => n.remove());
     shotImg?.remove();
     live?.canvas.remove();
@@ -465,8 +470,6 @@
     }
     syncFirefox(false);
     if (!picturesEnabled()) {
-      for (const id of idleWork) window.cancelIdleCallback?.(id);
-      idleWork.clear();
       for (const tab of gBrowser.tabs) invalidate(tab);
     }
     if (!bool("show", true)) release(); else { adopt(); dress(); }
@@ -490,6 +493,7 @@
     window.addEventListener("TabClose", hoverEnded, true);
     window.addEventListener("TabAttrModified", onLoaded, true);
     window.addEventListener("TabClose", onClose, true);
+    hookUnload();
     window.Peekflow = { previewSwitch, previewing, endPreview };
     pruneTimer = window.setTimeout?.(() => { if (!retired) pruneViews(); }, 60000) ?? null;
   }
@@ -503,11 +507,10 @@
     window.removeEventListener("TabSelect", onSelect, true);
     window.removeEventListener("TabHoverEnd", hoverEnded, true);
     window.removeEventListener("TabClose", hoverEnded, true);
-    for (const id of idleWork) window.cancelIdleCallback?.(id);
-    idleWork.clear();
     window.removeEventListener("TabAttrModified", onLoaded, true);
     window.removeEventListener("TabClose", onClose, true);
     window.clearTimeout?.(pruneTimer);
+    unhookUnload();
     endPreview();
     views.clear();
     try { if (window.Peekflow?.previewSwitch === previewSwitch) delete window.Peekflow; } catch {}

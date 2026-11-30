@@ -20,13 +20,38 @@ The current tab previews too. Firefox shows it without a picture, as you are
 already looking at it; Peekflow takes one as you point at it (shown, not kept)
 and the line reads "Current tab".
 
+## Switching to unloaded tabs by their last view
+
+With **Switch to unloaded tabs by their last view** (on) and Groupflow's
+**Switch tabs with the wheel while holding** (Shift by default), stepping onto
+an unloaded tab does not load it. The page area shows it as you last left it,
+the whole visible page, with "Last view · 5 minutes ago · click to load" in the
+corner, and the tab is outlined in the list. With no picture yet you see its
+name and site instead. Keep stepping and the next tab shows the same way; a
+loaded tab is simply switched to.
+
+Click, scroll or type on the picture and the tab loads behind it; the picture
+fades once the page is drawn, so there is no blank flash. The first click or
+scroll only starts the load, as the page under it is not there yet. Escape, or
+switching to any other tab, puts the current tab back.
+
+These pictures are JPEGs of the whole visible page, taken at an idle moment
+when you leave a tab you looked at for a second or more, and when a tab's first
+load finishes. The 40 most recent tabs keep theirs, in memory.
+
+**Keep last views after a restart** (off) also saves them in your profile, in
+`zz-peekflow-views`, so tabs restored at startup show how you left them. A
+private window never saves any. A minute after startup, pictures of tabs that
+are no longer open are removed; turning the setting off deletes the folder.
+
 ## Privacy
 
 A tab is photographed once when its first load finishes, and again when you
 switch away from it after looking at it for a second or more, always while it
-is still loaded and at an idle moment: scrolling through tabs takes no pictures. Pictures are small JPEGs held in memory against the tab. They are never
-written to disk, closing the tab or window drops them, and a private window's
-pictures are gone when it closes. Tabs restored at startup have no picture until
+is still loaded and at an idle moment: scrolling through tabs takes no pictures. Pictures are JPEGs held in memory against the tab. They are not
+written to disk unless you turn on **Keep last views after a restart** (whole-page
+views only, never from a private window); closing the tab or window drops them,
+and a private window's pictures are gone when it closes. Tabs restored at startup have no picture until
 you have visited them in this session.
 
 ## Turning it off

@@ -43,6 +43,7 @@ function setup({ order = 1 } = {}) {
   };
   let observer = null;
   const win = { addEventListener: (type, fn) => (listeners[type] ??= []).push(fn), removeEventListener() {} };
+  gBrowser.tabContainer.ariaFocusableItems = null;
   const ctx = vm.createContext({
     window: win, gBrowser, document: { querySelectorAll: () => [] }, gNavToolbox: { addEventListener() {}, removeEventListener() {}, contains: () => true },
     Services: { wm: { getEnumerator: () => [win], getMostRecentWindow: () => win },
@@ -62,7 +63,8 @@ function setup({ order = 1 } = {}) {
   const select = t => { for (const x of gBrowser.tabs) x.selected = x === t; gBrowser.selectedTab = t; for (const fn of selectHandlers) fn({ target: t }); };
   const unload = t => { t.a.add("pending"); t.linkedPanel = null; observer([{ target: t }]); };
   const load = t => { t.a.delete("pending"); t.linkedPanel = "panel"; observer([{ target: t }]); };
-  return { ctx, tab, gBrowser, group, run, names, fire, select, unload, load, values, prefs, library };
+  const handlersOf = type => listeners[type] ?? [];
+  return { ctx, tab, gBrowser, group, run, names, fire, select, unload, load, values, prefs, library, handlersOf };
 }
 
 test("Open tabs first: loaded tabs stay together at the top; loading joins their bottom, unloading goes just under them", () => {
@@ -159,4 +161,34 @@ test("Nothing moves while Zen's Library is open (it mirrors the tabs); the folde
   s.library.isLibraryOpen = false;
   s.run();
   assert.equal(s.names(), "b c a");
+});
+
+test("Holding Shift, the wheel over the tabs steps through them; Peekflow shows an unloaded one by its last view instead of loading it", () => {
+  const s = setup({ order: 0 });
+  const [a, b, c] = [s.tab("a"), s.tab("b", { loaded: false }), s.tab("c")];
+  s.gBrowser.tabs = [a, b, c];
+  s.gBrowser.tabContainer.ariaFocusableItems = [a, b, c];
+  s.select(a);
+  s.ctx.startTabOrder(); s.run();
+  let previewed = null, ended = 0;
+  s.ctx.window.Peekflow = { previewSwitch: t => (t.hasAttribute("pending") ? (previewed = t, true) : false),
+    previewing: () => previewed, endPreview: () => { previewed = null; ended++; } };
+  const inList = { nodeType: 1, closest: sel => (sel.includes("#tabbrowser-tabs") ? {} : null) };
+  const wheel = (dy, extra = {}) => {
+    const e = { shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, deltaY: dy, deltaX: 0, deltaMode: 1, DOM_DELTA_PIXEL: 0,
+      originalTarget: inList, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra };
+    for (const fn of s.handlersOf("wheel")) fn(e);
+    return e;
+  };
+  assert.ok(wheel(3).prevented);
+  assert.equal(previewed, b, "the unloaded tab is shown, not selected");
+  assert.equal(s.gBrowser.selectedTab, a);
+  wheel(3);
+  assert.equal(s.gBrowser.selectedTab, c, "a loaded tab is simply selected; the step started from the tab shown");
+  previewed = null; s.select(c);
+  wheel(-3);
+  assert.equal(previewed, b);
+  wheel(3);
+  assert.equal(ended, 1, "stepping back onto the current tab ends the preview");
+  assert.equal(wheel(3, { shiftKey: false }).prevented, false, "without the key the wheel scrolls");
 });

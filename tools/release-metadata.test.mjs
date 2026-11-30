@@ -27,3 +27,10 @@ test("Mediaflow actor module cache keys match its release", async () => {
     assert.ok(source.includes(`${actor}-actor.sys.mjs?v=\${ACTOR_VERSION}`), actor);
   }
 });
+
+test("Peekflow link reader module cache keys match its release", async () => {
+  const theme = JSON.parse(await readFile(new URL("../peekflow/theme.json", import.meta.url), "utf8"));
+  const source = await readFile(new URL("../peekflow/peekflow.uc.js", import.meta.url), "utf8");
+  assert.equal(source.match(/ACTOR_VERSION = "([^"]+)"/)?.[1], theme.version);
+  for (const side of ["parent", "child"]) assert.ok(source.includes(`links-${side}.sys.mjs?v=\${ACTOR_VERSION}`), side);
+});

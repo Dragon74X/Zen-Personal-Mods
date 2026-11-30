@@ -37,6 +37,29 @@ fades once the page is drawn, so there is no blank flash. The first click or
 scroll only starts the load, as the page under it is not there yet. Escape, or
 switching to any other tab, puts the current tab back.
 
+The picture works like the page for its links. Right before a tab unloads,
+Peekflow also notes where its visible links are (from the page itself: only
+http(s) links on screen and not covered by something else). Over a link on the
+picture the pointer becomes a hand and the link's address shows in the status
+panel, as on the page. Clicking it loads the tab and then follows the link in
+it; the middle button, Ctrl or Cmd, or a link that opens its own tab, opens it
+in a new tab next to it. Elsewhere a click only loads the tab.
+
+Shortcuts act on the previewed tab, as on a page: Ctrl+W, Ctrl+L, Ctrl+D, F5,
+Ctrl+Tab and the rest first make it the current tab, then run as usual.
+
+The picture covers only the page area and sits below everything Zen floats
+over the page: the sidebar (also when compact mode floats it over the page),
+the top toolbar and the Library stay above it and keep working, so you can go
+on stepping through tabs.
+
+With transparent web content on (`browser.tabs.allow_transparent_browser`, used
+by Mica and similar window looks), a page without a background of its own lets
+the window show through it. Its picture keeps those parts clear (stored as WebP
+instead of JPEG) and is shown over the same backdrop, so dark sites do not come
+out washed out. Styles an extension adds to a page (a dark mode, a blocker) are
+part of the page and appear in its picture as on screen.
+
 ## When pictures are taken
 
 Once, right before a tab unloads, and at no other time: switching tabs, loading
@@ -71,6 +94,9 @@ held while loaded: closing the tab or window drops them, and a private window's
 are gone when it closes. Nothing reaches the disk unless **Keep last views after
 a restart** is on, and then only under the rule above. Tabs restored at startup
 have no picture unless that setting saved one.
+
+A picture's links are kept with it, in memory, and beside it on disk
+(`<id>.json`) only when the picture itself is saved under the rule above.
 
 Saved pictures follow Firefox's clearing too: closing a tab deletes its file;
 **Clear browsing history** (or Clear Recent History) deletes them all;

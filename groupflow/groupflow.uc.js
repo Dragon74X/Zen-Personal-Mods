@@ -1480,7 +1480,18 @@
           if (next) gBrowser.selectedTab = next;
         }
         if (gBrowser.selectedTabs?.length > 1) gBrowser.clearMultiSelectedTabs?.();
-        for (const tab of tabs) if (!tab.selected && !tab.hasAttribute("pending")) { try { gBrowser.discardBrowser(tab); } catch {} }
+        // Through Firefox's own two steps, as its Unload Tab does: Peekflow
+        // takes its last view in the first, right before the tab unloads.
+        for (const tab of tabs) {
+          if (tab.selected || tab.hasAttribute("pending")) continue;
+          const discard = () => {
+            if (retired || !tab.isConnected || tab.closing || tab.selected || tab.hasAttribute("pending")) return;
+            try { gBrowser.discardBrowser(tab); } catch {}
+            soon();
+          };
+          if (typeof gBrowser.prepareDiscardBrowser !== "function") { discard(); continue; }
+          Promise.resolve(gBrowser.prepareDiscardBrowser(tab)).catch(() => {}).then(discard);
+        }
         soon();
       },
       keepVisible(tabs, on) {

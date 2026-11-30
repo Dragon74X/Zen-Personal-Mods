@@ -43,16 +43,18 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     const window = { ...events(), gBrowserInit: { delayedStartupFinished: started }, __zzSineUnloadReasons: new Map([["zz-peekflow", "release"]]),
       addUnloadListener: fn => unloaders.push(fn), requestIdleCallback: fn => idle.push(fn),
       PageThumbs: { captureTabPreviewThumbnail: (_, canvas) => new Promise(resolve => pending.push({ resolve, canvas })) } };
+    let blobs = 0;
     const document = { getElementById: () => panel, createElementNS: (_, tag) => ({ tag, isConnected: false,
       remove() { this.isConnected = false; if (this.parent?.firstChild === this) this.parent.firstChild = null; },
-      toBlob: fn => fn({}),
+      getContext: () => ({ drawImage() {} }),
+      toBlob: fn => fn({ url: "blob:" + ++blobs }),
     }) };
-    const gBrowser = { tabs: [], tabContainer: { previewPanel: { tabPanel } } };
+    const gBrowser = { tabs: [], tabContainer: { previewPanel: { tabPanel } }, prepareDiscardBrowser: async () => "flushed" };
     const context = { window, document, gBrowser, Services, Intl, URL };
     windows.push(window);
     const inject = () => vm.runInNewContext(source, context);
     inject();
-    return { window, panel, tabPanel, box, classes, pending, idle, inject, unload: () => unloaders.forEach(fn => fn()) };
+    return { window, panel, tabPanel, box, classes, pending, idle, inject, gBrowser, unload: () => unloaders.forEach(fn => fn()) };
   }
   return { user, get, set, add, waiting };
 }
@@ -169,30 +171,36 @@ test("same document shares one capture; navigation rejects the old result", asyn
   w.unload(); assert.equal(w.box.firstChild, null);
 });
 
-test("idle last-view capture does no work after pictures disabled or window retired", () => {
-  for (const retire of [false, true]) {
-    const e = environment(), w = e.add();
-    let snapshots = 0;
-    const loaded = { ...tab(false), isConnected: true, linkedBrowser: { browsingContext: { currentWindowGlobal: { drawSnapshot: () => { snapshots++; return new Promise(() => {}); } } } } };
-    w.window.fire("TabAttrModified", { target: loaded, detail: { changed: ["busy"] } });
-    // The small hover picture and the whole-page view used when switching.
-    assert.equal(w.idle.length, 2);
-    if (retire) w.window.fire("unload");
-    else { e.set("zzpeek.pictures", false); e.set("zzpeek.switch-preview", false); }
-    while (w.idle.length) w.idle.shift()();
-    assert.equal(w.pending.length, 0);
-    assert.equal(snapshots, 0);
-  }
+// A loaded tab whose page can be drawn; counts the drawings.
+function drawable() {
+  const t = { ...tab(false), isConnected: true, closing: false, snapshots: 0 };
+  t.linkedBrowser = { currentURI: { spec: "https://example.com/" },
+    browsingContext: { currentWindowGlobal: { innerWindowId: 1, drawSnapshot: async () => { t.snapshots++; return { width: 800, height: 600, close() {} }; } } } };
+  return t;
+}
+
+test("Pictures are taken only right before a tab unloads: never on switching or loading", async () => {
+  const e = environment(), w = e.add(), t = drawable();
+  w.window.fire("TabSelect", { target: tab(), detail: { previousTab: t } });
+  w.window.fire("TabAttrModified", { target: t, detail: { changed: ["busy"] } });
+  assert.equal(t.snapshots, 0, "switching away or a finished load draws nothing");
+  assert.equal(w.idle.length, 0, "and queues nothing");
+  assert.equal(await w.gBrowser.prepareDiscardBrowser(t), "flushed", "Firefox's own step still runs and answers");
+  assert.equal(t.snapshots, 1, "one drawing, in the unload's first step");
+  e.set("zzpeek.pictures", false); e.set("zzpeek.switch-preview", false);
+  await w.gBrowser.prepareDiscardBrowser(t);
+  assert.equal(t.snapshots, 1, "both pictures off: no drawing at all");
+  w.window.fire("unload");
+  await w.gBrowser.prepareDiscardBrowser(t);
+  assert.equal(t.snapshots, 1, "a retired window leaves the unload alone");
 });
 
-test("show off cancels queued/idle captures even when pictures remains on", async () => {
+test("show off cancels a queued hover capture even when pictures remains on", async () => {
   for (const enableAgain of [false, true]) {
     const e = environment(), w = e.add();
     w.tabPanel.activate(tab());
     const capture = w.pending.shift();
-    w.window.fire("TabAttrModified", { target: tab(false), detail: { changed: ["busy"] } });
     e.set("zzpeek.show", false);
-    w.idle.shift()();
     assert.equal(w.pending.length, 0);
     if (enableAgain) e.set("zzpeek.show", true);
     capture.resolve(true); await flush();
@@ -209,18 +217,20 @@ test("pending and discarded tabs never start thumbnail capture", () => {
   }
 });
 
-test("an unloaded tab's preview shows its newest last view", () => {
-  const e = environment(), w = e.add(), t = tab(false);
+test("an unloaded tab's preview shows the picture taken right before its newest unload", async () => {
+  const e = environment(), w = e.add(), t = drawable();
   let unloaded = false;
   t.hasAttribute = name => name === "pending" && unloaded;
-  w.tabPanel.activate(t);
-  for (const url of ["blob:first", "blob:second"]) {
+  const shown = [];
+  for (let i = 0; i < 2; i++) {
     unloaded = false;
-    w.panel.fire("TabPreviewThumbnailUpdated", { detail: { thumbnail: { toBlob: fn => fn({ url }) } } });
+    await w.gBrowser.prepareDiscardBrowser(t); await flush();
     unloaded = true;
+    w.tabPanel.activate(t);
     w.panel.fire("TabPreviewUpdated");
-    assert.equal(w.box.firstChild.src, url);
+    shown.push(w.box.firstChild?.src);
   }
+  assert.ok(shown[0] && shown[1] && shown[0] !== shown[1], JSON.stringify(shown));
 });
 
 test("delayed startup starts the copy once; retiring or closing first drops the wait", () => {

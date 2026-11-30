@@ -2123,3 +2123,46 @@
 :root[zzgf-standalone] :is(#navigator-toolbox, .zen-library-space-tabs) tab-group[zzgf-has-page] > .tab-group-label-container > .zzgf-icon {
   pointer-events: auto;
 }
+
+/* Not opened yet: a dot after the name of a tab you have not switched to
+   since it opened, and after the name of every folder holding one
+   (zzgf-unseen, set by the script). Colour: the shared accent (Glassflow).
+   The name ends in an ellipsis instead of a fade so the dot stays in view. */
+@media (-moz-pref("zzgroup.unseen-dot")) {
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container[textoverflow] { mask-image: none !important; }
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label,
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label {
+    position: relative !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    padding-inline-end: 13px !important;
+  }
+  /* The header's name shrinks to its text, so the dot sits right after it. */
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label {
+    width: fit-content !important;
+    flex-grow: 0 !important;
+  }
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
+  #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 2px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--zzg-accent, var(--zen-primary-color, #7c8cf8));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--zzg-accent, var(--zen-primary-color, #7c8cf8)) 35%, transparent);
+  }
+  @media (forced-colors: active) {
+    #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
+    #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder):has(.tabbrowser-tab[zzgf-unseen]) > .tab-group-label-container .tab-group-label::after {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      box-shadow: none;
+    }
+  }
+}

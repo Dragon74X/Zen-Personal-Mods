@@ -111,6 +111,51 @@ A folder's own menu has **New subfolder**, which opens a new tab in a new
 subfolder of it. Tab Router leaves tabs and subfolders you move or make this
 way where you put them.
 
+## Tab order inside folders
+
+Under **Layout and scrolling → Tab order**, **Order inside folders** decides
+how each plain folder's own tabs arrange themselves. Subfolders, a folder's
+page and the Idle footer keep their place; a split view moves as one row.
+
+- **Open tabs first** (default): loaded tabs stay together at the top of the
+  folder. A tab that loads (you switch to it) joins the bottom of them; a tab
+  that unloads goes just under them, so the most recently unloaded come first.
+- **Tabs you pick go to the top**: a tab you click, or settle on with the
+  wheel, moves to the top.
+- **Recently used first**: every tab you settle on (about a second) moves to
+  the top.
+- **By site** or **By title** keep the folder sorted.
+- **As you arrange them**: nothing moves by itself.
+
+**Keep link tabs under the tab they came from** (on): a link that switches to
+a tab already open in the same folder (Tab Router's switching) moves that tab
+under the tab the link was in. Firefox already opens a link's new tab there.
+A tab placed this way stays put for a few seconds, so the order above does not
+pull it away; a tab open in another folder stays in its folder.
+
+Only the window you are using arranges (synced windows mirror the moves), and
+a tab loaded in any window counts as loaded. Zen's own folders are left alone.
+
+## Tabs not opened yet
+
+**Mark tabs not opened yet** (on, under **States and profiles**) puts a dot,
+in the shared accent colour (Glassflow), after the name of each tab you have
+not switched to since it opened, such as tabs opened in the background. Every
+folder holding one, up to the top, shows a dot after its name too, folded or
+not. A name that would hide the dot ends in an ellipsis instead of fading. The
+dot goes once you switch to the tab, in any window, and comes back after a
+restart for tabs still not opened.
+
+## Switching tabs with the wheel
+
+**Switch tabs with the wheel while holding** (Shift by default, or Alt, or Off;
+under **Layout and scrolling → Scrolling**): hold the key and the wheel over the
+sidebar's tabs steps to the next or previous tab, one tab a notch, folded tabs
+skipped. Let go and the wheel scrolls as usual. Folders hold their order until
+you let go. Turn off Firefox's always-on switching
+(`toolkit.tabbox.switchByScrolling`) to use only this. Ctrl is Zen's space
+switching, so it is not offered.
+
 ## Folders as pages
 
 A folder can be a page itself: Tab Router's YouTube folder is youtube.com, a

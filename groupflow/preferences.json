@@ -505,6 +505,14 @@
   },
   {
     "type": "checkbox",
+    "property": "zzgroup.unseen-dot",
+    "label": "Mark tabs not opened yet *A dot after the name of each tab you have not switched to since it opened, and after the name of every folder holding one. It goes once you switch to the tab and comes back after a restart for tabs still not opened. The colour is the shared accent (Glassflow).*",
+    "defaultValue": true,
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "operator": "AND"
+  },
+  {
+    "type": "checkbox",
     "property": "zzgroup.idle-tabs",
     "label": "Idle tabs *Collect older unloaded tabs under a footer in each folder. Click it to show or hide them. Keep visible exempts a tab and Send to idle tabs adds it immediately.*",
     "defaultValue": true,
@@ -1317,6 +1325,40 @@
     "type": "separator",
     "size": "17px",
     "margin": "22px 0 10px 0",
+    "label": "Tab order",
+    "id": "zzgroup.ui.section.order",
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}]
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzgroup.folder-order",
+    "label": "Order inside folders *How the tabs inside each folder arrange themselves (subfolders keep their place; a split view moves as one). Open tabs first: loaded tabs stay together at the top, a tab that loads joins the bottom of them and one that unloads goes just under them. Tabs you pick go to the top: a tab you click, or settle on with the wheel. Recently used first: every tab you settle on goes to the top. By site and By title keep the folder sorted. As you arrange them: nothing moves by itself.*",
+    "defaultValue": 1,
+    "options": [
+      {"label": "Open tabs first (default)", "value": 1},
+      {"label": "Tabs you pick go to the top", "value": 2},
+      {"label": "Recently used first", "value": 3},
+      {"label": "By site", "value": 4},
+      {"label": "By title", "value": 5},
+      {"label": "As you arrange them", "value": 0}
+    ],
+    "placeholder": false,
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "operator": "AND"
+  },
+  {
+    "type": "checkbox",
+    "property": "zzgroup.links-under-source",
+    "label": "Keep link tabs under the tab they came from *A link that switches to a tab already open in the same folder moves that tab under the tab the link was in (Firefox already opens a link's new tab there). Such a tab stays where it was put for a few seconds, so the order above does not undo it.*",
+    "defaultValue": true,
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "operator": "AND"
+  },
+  {
+    "type": "separator",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
     "label": "Scrolling",
     "id": "zzgroup.ui.section.scrolling",
     "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}]
@@ -1334,6 +1376,21 @@
     "property": "zzgroup.connector-scroll",
     "label": "Scroll inside folders *Top-level folders stay on screen and share the list's height; scrolling over a folder's tabs, subfolders or connector lines slides them inside the folder while every header stays put. Scrolling over a header or a loose tab scrolls the list, and so does scrolling on past the end of a folder. A folder that fits scrolls the list from its connector too. With Firefox's switch-tabs-by-scrolling (toolkit.tabbox.switchByScrolling) on, the wheel over a tab selects tabs instead and the folder brings the selected one into view; connectors never switch tabs.*",
     "defaultValue": true,
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "operator": "AND"
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzgroup.wheel-switch-key",
+    "label": "Switch tabs with the wheel while holding *Hold this key and the wheel over the sidebar's tabs steps to the next or previous tab, one tab a notch; let go and it scrolls as usual. Folders don't reorder until you let go. Works with Firefox's always-on switching (toolkit.tabbox.switchByScrolling) turned off. Ctrl is Zen's space switching, so it is not offered.*",
+    "defaultValue": 1,
+    "options": [
+      {"label": "Shift (default)", "value": 1},
+      {"label": "Alt", "value": 2},
+      {"label": "Off", "value": 0}
+    ],
+    "placeholder": false,
     "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
     "operator": "AND"
   },

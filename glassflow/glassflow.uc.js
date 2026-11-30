@@ -98,17 +98,42 @@
     cfg.instantAnimations = true;
   }
 
+  // ---- Zen's own windows ---------------------------------------------------
+  // Zen 1.25's settings window (and the About window it opens) draw their own
+  // window buttons. This mod's style sheet reaches them, but this script,
+  // which writes the buttons' size and colours as variables, runs only in
+  // browser windows: write the same variables there, so the buttons match.
+  // Every browser window does it; the values are the same, so it is harmless.
+  const ZEN_WINDOWS = "chrome://browser/content/zen-components/windows/";
+  const zenWindow = win => { try { return !win.closed && !!win.document?.documentURI?.startsWith(ZEN_WINDOWS); } catch { return false; } };
+  function writeVar(root, full) {
+    const name = "--" + full.replace(/\./g, "-"), value = readPrefValue(full);
+    try {
+      if (value === null) root.style.removeProperty(name);
+      else root.style.setProperty(name, value);
+    } catch {}
+  }
+  function dressZenWindow(win) {
+    if (!zenWindow(win)) return;
+    let names = [];
+    try { names = Services.prefs.getBranch(PREFIX).getChildList(""); } catch { return; }
+    for (const leaf of names) writeVar(win.document.documentElement, PREFIX + leaf);
+  }
+  const openZenWindows = () => [...Services.wm.getEnumerator(null)].filter(zenWindow);
+  const zenWindowWatcher = {
+    observe(win, topic) {
+      if (topic !== "domwindowopened") return;
+      win.addEventListener("load", () => { if (window[INSTANCE_KEY] === instance) dressZenWindow(win); }, { once: true });
+    },
+  };
+
   const prefVarObserver = {
     observe(_s, _t, data) {
       if (!data || !data.startsWith(PREFIX)) return;
       if (data === PREFIX + "instant-ui") { syncInstantUI(); return; }
       if (data === PREFIX + "sidebar.blur-transparent-pages") { syncPageBlur(); return; }
-      const name = "--" + data.replace(/\./g, "-");
-      const value = readPrefValue(data);
-      try {
-        if (value === null) document.documentElement.style.removeProperty(name);
-        else document.documentElement.style.setProperty(name, value);
-      } catch {}
+      writeVar(document.documentElement, data);
+      for (const win of openZenWindows()) writeVar(win.document.documentElement, data);
     },
   };
 
@@ -783,6 +808,7 @@
     window.addEventListener("popupshowing", toolsMenu);
     syncInstantUI();
     Services.prefs.addObserver(PREFIX, prefVarObserver);
+    try { Services.ww.registerNotification(zenWindowWatcher); for (const win of openZenWindows()) dressZenWindow(win); } catch {}
     try { syncOtherMods(); } catch (e) { console.error("[Glassflow] other mods failed:", e); }
     for (const branch of OTHER_WATCH) Services.prefs.addObserver(branch, otherModsObserver);
     try {
@@ -806,6 +832,7 @@
       for (const item of toolItems) item.remove(); toolItems.clear();
       window.removeEventListener("unload", cleanup);
       try { Services.prefs.removeObserver(PREFIX, prefVarObserver); } catch {}
+      try { Services.ww.unregisterNotification(zenWindowWatcher); } catch {}
       for (const branch of OTHER_WATCH) try { Services.prefs.removeObserver(branch, otherModsObserver); } catch {}
       restoreInstantUI();
       try { gBrowser.removeTabsProgressListener(iconKeeper); } catch {}

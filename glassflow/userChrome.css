@@ -987,10 +987,18 @@
     display: flex !important;
     align-items: center !important;
   }
+  /* On Windows Zen pins the settings window's button box to the window's top
+     edge, sized for its native buttons; a light needs the edge's breathing room. */
+  @media (-moz-platform: windows) {
+    #zen-settings-header > .titlebar-buttonbox-container { margin-top: 10px !important; }
+  }
 
   /* Firefox keeps both .titlebar-max and .titlebar-restore in the DOM and
      hides one via display:none. Forcing display:flex on every button
      unhid the spare, which is where the fourth circle came from. */
+  /* Zen's settings window offers Close only (its own sheet hides the rest,
+     which the display: flex below would bring back). */
+  #zen-settings-window .titlebar-button:not(.titlebar-close),
   .titlebar-button[hidden],
   :root[sizemode="maximized"] .titlebar-max,
   :root[sizemode="fullscreen"] .titlebar-max,

@@ -2421,7 +2421,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.45.13", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.45.14", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   function pageKey(url) {
     try {
@@ -2536,6 +2536,14 @@
   // tab yet, Groupflow opens it (hidden as the header's tab from the start).
   // A page tab in a container none of the folder's other tabs use is signed
   // out of the site: Groupflow replaces it (by the same rule).
+  // A link switched to an open tab: Groupflow keeps that tab under the tab
+  // the link was in when both share a folder (Keep link tabs under the tab
+  // they came from). It is told before the switch, so nothing jumps after.
+  function cameFrom(target, from) {
+    const tab = target?.tab;
+    if (!tab || !from || tab === from || from.closing || tab.ownerGlobal !== from.ownerGlobal) return;
+    try { tab.dispatchEvent(new CustomEvent("ZzRouterSwitchedTo", { bubbles: true, detail: { from } })); } catch {}
+  }
   function goTo(target) {
     if (target.tab) { switchTo(target.tab); return target.tab.label; }
     const { win, group, page, key, ctx } = target.folder;
@@ -2869,7 +2877,7 @@
     }
     if (name !== "ZzRouter:SwitchTo") return;
     const target = switchOn() && openTargetFor(ctx, pageKey(data.href), from);
-    if (target) { note(`switched to open "${goTo(target)}"`); return; }
+    if (target) { cameFrom(target, from); note(`switched to open "${goTo(target)}"`); return; }
     // Closed in the meantime: do what the click would have done.
     if (data.newTab) window.openLinkIn(data.href, "tab", { triggeringPrincipal, userContextId: ctx, inBackground: false, relatedToCurrent: true });
     else browser?.loadURI(uri, { triggeringPrincipal });
@@ -2896,6 +2904,7 @@
     if (copyNext) { allowCopy(ctx, key); return false; }
     const target = openTargetFor(ctx, key, except);
     if (!target) return false;
+    cameFrom(target, except);
     note(`switched to open "${goTo(target)}"`);
     return true;
   }
@@ -3087,6 +3096,7 @@
     channel.cancel(Components.results.NS_BINDING_ABORTED);
     setTimeout(() => {
       let label = "";
+      cameFrom(target, tab.owner || tab.openerTab);
       try { label = goTo(target); } catch (e) { note(`switch failed: ${e}`); }
       try { if (tab.isConnected && !tab.closing) gBrowser.removeTab(tab, { animate: false }); } catch {}
       note(`switched a new tab to open "${label}"`);

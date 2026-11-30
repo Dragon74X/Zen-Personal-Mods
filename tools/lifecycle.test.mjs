@@ -198,8 +198,9 @@ async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), fai
   spaces[0].setAttribute("active", "true");
   const essentials = [Object.assign(element(), { localName: "hbox" })], observed = [];
   w.XULBrowserWindow = { setOverLink: (...args) => args };
+  w.docShell = { requestor: true, QueryInterface(iid) { if (iid !== "nsIInterfaceRequestor") throw new Error("no interface"); return this; } };
   const h = await load("zen-turbo", "start, syncPacks, startupWarmup, forgetWarmups, syncSmoothing, syncMeasurement, note, warm, prefObserver, stats, onOverLink", {
-    ...c, window: w, gBrowser: { tabContainer, addTabsProgressListener() {}, removeTabsProgressListener() {} },
+    ...c, window: w, Ci: { nsIInterfaceRequestor: "nsIInterfaceRequestor" }, gBrowser: { tabContainer, addTabsProgressListener() {}, removeTabsProgressListener() {} },
     document: { documentElement: root, getElementById: id => ({ "tabbrowser-arrowscrollbox": scroller, "navigator-toolbox": toolbox, "tabbrowser-tabs": tabContainer })[id] ?? null,
       querySelectorAll: selector => ({ "zen-workspace": spaces, ".zen-essentials-container": essentials })[selector] ?? [] },
     MutationObserver: class { observe(node, options) { observed.push([node, options]); } disconnect() {} },
@@ -207,9 +208,9 @@ async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), fai
       obs: { addObserver() {}, removeObserver() {} },
       scriptSecurityManager: { createContentPrincipal: (uri, attrs) => ({ uri, originAttributes: attrs }) },
       io: { newURI: url => ({ scheme: new URL(url).protocol.slice(0, -1), prePath: new URL(url).origin }),
-        speculativeConnect(uri, principal) {
+        speculativeConnect(uri, principal, callbacks) {
           if (failConnect) throw new Error("connection unavailable");
-          connects.push({ origin: uri.prePath, attrs: principal.originAttributes });
+          connects.push({ origin: uri.prePath, attrs: principal.originAttributes, callbacks });
         } },
     },
     ChromeUtils: { importESModule: uri => uri.includes("PrivateBrowsing")
@@ -284,6 +285,7 @@ test("Turbo connects to a link you rest on (not one you sweep past), in its cont
   e.h.onOverLink({ detail: { url: "https://rested.example/page" } });
   for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); }
   assert.deepEqual(e.connects.map(c => c.origin), ["https://rested.example"]);
+  assert.equal(e.connects[0].callbacks?.requestor, true, "the window's docShell goes with it, as the address bar's does (none: refused under any proxy filter)");
   assert.equal(e.values.get("network.predictor.enable-hover-on-ssl"), undefined, "Firefox's immediate hover preconnection stays off");
   void fire;
 });

@@ -259,6 +259,15 @@
         .PrivateBrowsingUtils.isWindowPrivate(window);
     } catch { return false; }
   };
+  // The window's docShell goes with each request, as Firefox's own address
+  // bar sends it. Without it Firefox refuses every speculative connection
+  // while any proxy filter is registered (NS_ERROR_FAILURE, to keep a DNS
+  // lookup from going around a proxy), and one usually is. With it, the
+  // proxy decision runs first and Firefox skips the connection when the
+  // site would go through a proxy.
+  const connectCallbacks = () => {
+    try { return window.docShell?.QueryInterface(Ci.nsIInterfaceRequestor) || null; } catch { return null; }
+  };
   function warm(uriLike, userContextId = 0) {
     try {
       const uri = typeof uriLike === "string" ? Services.io.newURI(uriLike) : uriLike;
@@ -273,7 +282,7 @@
       // including after HSTS upgrade. WithOriginAttributes uses it verbatim.
       const oa = { userContextId, privateBrowsingId: isPrivate() ? 1 : 0 };
       const principal = Services.scriptSecurityManager.createContentPrincipal(uri, oa);
-      Services.io.speculativeConnect(uri, principal, null, false);
+      Services.io.speculativeConnect(uri, principal, connectCallbacks(), false);
       recentWarm.set(key, now);
       if (recentWarm.size > 200) recentWarm.delete(recentWarm.keys().next().value);
       if (bool("measure", false)) { stats.warmed++; bumpOrigin(uri.prePath, "warmed"); }

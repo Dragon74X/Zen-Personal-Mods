@@ -94,9 +94,7 @@
   // what the plain `bool(..., true)` below used to do to the gfx pack.
   // Appearance belongs to the styling mods, so nothing that only changes how
   // the browser LOOKS gets a pack here.
-  // Link-hover preconnection opens connections to sites you only point at
-  // (Firefox ships it off for that reason): off unless chosen.
-  const PACK_DEFAULTS = { gfx: false, predictor: false };
+  const PACK_DEFAULTS = { gfx: false };
 
   const SAVED = P + "saved-prefs";   // JSON: { prefName: {had:bool, v:value} }
 
@@ -320,7 +318,7 @@
   // Read up to 20 history origins and space requests 250 ms apart.
   // Successful handshakes and later connection reuse are not observed.
   async function startupWarmup() {
-    if (retired || isPrivate() || !bool("startup-warmup", false)) return;
+    if (retired || isPrivate() || !bool("startup-warmup", true)) return;
     const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
     // Process owner survives window close/reinjection; browser restart resets it.
     if (NetUtil.__zzturboStartupV1) return;
@@ -339,13 +337,13 @@
       // The query can outlive either this script generation or a live
       // settings change. In both cases its result is stale and must not
       // enqueue a fresh batch of timers.
-      if (retired || epoch !== warmupEpoch || !bool("startup-warmup", false)) return;
+      if (retired || epoch !== warmupEpoch || !bool("startup-warmup", true)) return;
       let delay = 0;
       for (const row of rows) {
         const origin = row.getResultByName("prefix") + row.getResultByName("host");
         const id = setTimeout(() => {
           startupWarmTimers.delete(id);
-          if (!retired && epoch === warmupEpoch && bool("startup-warmup", false)) warm(origin);
+          if (!retired && epoch === warmupEpoch && bool("startup-warmup", true)) warm(origin);
         }, delay);
         startupWarmTimers.add(id);
         delay += 250;                    // spread, not burst
@@ -439,25 +437,11 @@
       if (data === P + "debug" && !bool("debug", false)) log = [];
       if (data.startsWith(P + "pack-")) syncPacks();
       if (data === P + "smooth-workspace-switch") syncSmoothing();
-      if (data === P + "startup-warmup" && !bool("startup-warmup", false)) cancelStartupWarmup();
+      if (data === P + "startup-warmup" && !bool("startup-warmup", true)) cancelStartupWarmup();
     },
   };
 
-  // Privacy defaults (version 1): startup warmup and link-hover preconnection
-  // reach sites you have not opened. Earlier versions wrote them on into the
-  // profile, so they are switched off once; turning them back on sticks.
-  const PRIVACY_DEFAULTS = P + "privacy-defaults";
-  function applyPrivacyDefaults() {
-    const S = Services.prefs;
-    try {
-      if (S.getIntPref(PRIVACY_DEFAULTS, 0) >= 1) return;
-      for (const name of ["startup-warmup", "pack-predictor"]) if (S.prefHasUserValue(P + name)) S.setBoolPref(P + name, false);
-      S.setIntPref(PRIVACY_DEFAULTS, 1);
-    } catch {}
-  }
-
   function start() {
-    applyPrivacyDefaults();
     smoothingObserver = new MutationObserver(syncSmoothing);
     const toolbox = document.getElementById("navigator-toolbox");
     if (toolbox) smoothingObserver.observe(toolbox, { attributes: true, attributeFilter: ["animating-background"] });
@@ -472,7 +456,7 @@
 
     syncMeasurement();
 
-    if (bool("startup-warmup", false) && !isPrivate() && isMainAppWindow()) {
+    if (bool("startup-warmup", true) && !isPrivate() && isMainAppWindow()) {
       window.gZenStartup.promiseInitialized.then(() => {
         if (!retired) warmupTimer = setTimeout(() => { setStartupDue(true); warmWhenReady(); }, Math.max(0, num("startup-warm-delay-ms", 4000)));
       });
@@ -489,7 +473,7 @@
           // weight in a pack and should be removed from the mod.
           unknownPrefs: [...unknown],
           hoverWarmup: "native tab hover (including Favorites/Essentials)",
-          startupWarmup: bool("startup-warmup", false),
+          startupWarmup: bool("startup-warmup", true),
           warmupRequests: stats.warmed,
           recentOriginContexts: recentWarm.size,
         };

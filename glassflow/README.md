@@ -543,7 +543,9 @@ the Motion animation override. Current Sine also injects string variables,
 asynchronously; Glassflow additionally covers numeric dropdowns. Booleans use
 `-moz-pref()` directly.
 
-Written against Zen 1.24.2b (Firefox 160).
+Written against Zen 1.24.2b (Firefox 160) and checked on Zen 1.25b (Firefox
+161). From 1.25b the glance buttons' glass starts from Zen's own (now named)
+button colours, so it keeps up with Zen's palette.
 
 ## License
 

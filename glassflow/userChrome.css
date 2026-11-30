@@ -1462,10 +1462,11 @@
 }
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.glance", 0))) {
   .zen-glance-sidebar-container toolbarbutton {
-    background: color-mix(in srgb, color-mix(in srgb, light-dark(rgb(24, 24, 24), rgb(231, 231, 231)) 96%, var(--zen-primary-color))
+    /* Zen's own button colours (named from 1.25b), see through. */
+    background: color-mix(in srgb, color-mix(in srgb, var(--zen-glance-button-background-base, light-dark(rgb(24, 24, 24), rgb(231, 231, 231))) 96%, var(--zen-primary-color))
       var(--zzglass-overlays-opacity, 55%), transparent) !important;
     backdrop-filter: var(--zzg-ov-glance) !important;
-    &:hover { background: color-mix(in srgb, light-dark(rgb(41, 41, 41), rgb(204, 204, 204)) var(--zzglass-overlays-opacity, 55%), transparent) !important; }
+    &:hover { background: color-mix(in srgb, var(--zen-glance-button-hover-background, light-dark(rgb(41, 41, 41), rgb(204, 204, 204))) var(--zzglass-overlays-opacity, 55%), transparent) !important; }
   }
 }
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.media-preview", 0))) {

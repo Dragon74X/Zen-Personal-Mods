@@ -56,6 +56,11 @@ other applicable commands.
 Blocked downloads use Zen's native confirmation and verdict text, including
 the extra rows. Nothing is unblocked or opened before the native prompt allows it.
 
+Zen 1.25 (Firefox 161) dropped the download string bundle the extra rows read
+their status from ("Canceled", "Paused", sizes and dates), so on 1.25 they could be
+missing from the list or stop updating. They now read the same text from Firefox's own
+translations; older Zen versions keep using the bundle.
+
 ## Space cards
 
 The Spaces view shows every space's tabs side by side.

@@ -301,6 +301,9 @@ def hover_checks(m, output):
 
 def layout_checks(m, output):
     result={}
+    # Test-only warnings (the disabled-sandbox bar) cover the bottom row in
+    # Zen 1.25+, so the hover would land on the bar instead of the help icon.
+    m.script("for(const box of [window.gNotificationBox,gBrowser.getNotificationBox?.()])try{box?.removeAllNotifications(true);}catch{}return true;")
     # Open the shortest settings page containing both checked and unchecked switches.
     m.script("""Services.prefs.setBoolPref('zzgroup.enabled',true);Services.prefs.setStringPref('zzgroup.ui.page','headers');
       settingsWin.document.querySelector('[mod-id="zz-groupflow"] dialog').showModal();return true;""")

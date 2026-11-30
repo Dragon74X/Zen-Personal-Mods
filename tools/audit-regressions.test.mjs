@@ -97,7 +97,7 @@ test("Library extra rows delegate blocked downloads to native confirmation witho
   const context = vm.createContext({ window, instance, INSTANCE_KEY: "owner", lazy, EXTRA: "zzlib-extra", console,
     document: { querySelector: () => native }, MouseEvent: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
   });
-  vm.runInContext(source.slice(source.indexOf("  function status(download)"), source.indexOf("  function fillExtras()")), context);
+  vm.runInContext(source.slice(source.indexOf("  // Firefox 161 (Zen 1.25) dropped"), source.indexOf("  function fillExtras()")), context);
   const row = context.makeRow();
   for (const verdict of ["uncommon", "insecure", "potentially_unwanted", "malware"]) {
     calls.length = 0;
@@ -140,6 +140,21 @@ test("Library extra rows delegate blocked downloads to native confirmation witho
   action.command({type: "command", stopPropagation() {}});
   assert.equal(delegated, row.download);
   assert.equal(native.download, null, "native row identity restored synchronously");
+  // Firefox 161 has no string bundle: the same states come from downloads.ftl.
+  delete lazy.DownloadsCommon.strings;
+  const asked = [];
+  context.Localization = class {
+    constructor(files, sync) { asked.push([files, sync]); }
+    formatValueSync(id, args) { return id === "downloads-status-separator" ? `${args.start} | ${args.end}` : "ftl:" + id; }
+  };
+  lazy.DownloadUtils = { getTransferTotal: (done, total) => `${done}/${total}` };
+  assert.equal(context.status({ stopped: true }), "ftl:downloads-state-failed");
+  assert.equal(context.status({ stopped: true, canceled: true }), "ftl:downloads-state-canceled");
+  assert.equal(context.status({ stopped: true, deleted: true }), "ftl:downloads-file-deleted");
+  assert.equal(context.status({ stopped: true, error: { becauseBlockedByParentalControls: true } }), "ftl:downloads-state-blocked-parental-controls");
+  assert.equal(context.status({ stopped: true, canceled: true, hasPartialData: true, currentBytes: 5, hasProgress: true, totalBytes: 9 }),
+    "ftl:downloads-state-paused | 5/9");
+  assert.equal(JSON.stringify(asked), JSON.stringify([[["browser/downloads.ftl"], true]]), "one synchronous Localization, made on first use");
 });
 
 const mediaRoot = new URL("../mediaflow/", import.meta.url);

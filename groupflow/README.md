@@ -185,16 +185,16 @@ In **Groupflow → Show settings for → Layout and scrolling → Scrolling**, e
 **Scroll inside folders** to see both row limits. **Visible rows in tab-only
 folders** defaults to 5 and keeps your existing tab limit. **Visible rows in
 folders with subfolders** defaults to **No limit** and includes mixed folders.
-Each visible tab and subfolder header counts as one row in the top-level
-folder's scrolling area. **Folder box height** and the available sidebar height
+Each visible tab, split view and subfolder header counts as one row in the
+top-level folder's scrolling area. **Folder box height** and the available sidebar height
 can still make either folder shorter. While it scrolls:
 
 - its header counts the rows out of view, like `↑4 ↓2`; clicking either half
   scrolls a page that way;
 - the selected tab stays in view, held at the edge it would leave by, with a
   backing so the row beneath does not show through. A tab inside a subfolder is
-  held for as long as any of that subfolder is in view. Selecting a tab still
-  scrolls the folder to it.
+  held for as long as any of that subfolder is in view. A split view is held
+  whole, both halves together. Selecting a tab still scrolls the folder to it.
 
 ## Scrolling inside folders
 
@@ -565,6 +565,12 @@ Tab-icon shape clips the image itself, including native, Router, manual and Libr
 copy icons. It overrides Arc’s `overflow: visible !important` inside the existing
 enabled geometry rule. Default / Match folder corners remains the default; icon
 size, transparent pixels and sibling loading/media overlays remain independent.
+
+## Zen 1.25b
+
+Little Zen windows (one page in a small window, new in 1.25) have no folders,
+so Groupflow does not start in them. Full windows are unchanged. Zen's link
+keys for Glance, split view and Little Zen work inside folders as in Zen.
 
 ## Zen 1.24.1b
 

@@ -273,30 +273,100 @@ test("With transparent web content a page is drawn on a clear backing and kept w
 });
 
 const slice = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
-test("Links read from a page are checked: http(s) only, bounded, boxes inside the window", () => {
-  const ctx = vm.createContext({ LINK_MAX: 3 });
-  vm.runInContext(slice("  function cleanLinks(", "  const shared = ") + "\nthis.cleanLinks = cleanLinks;", ctx);
+test("What a page reports is checked: http(s) links only, known kinds, bounded, boxes inside the window", () => {
+  const ctx = vm.createContext({ LINK_MAX: 3, ITEM_MAX: 3 });
+  vm.runInContext(slice("  const ITEM_KINDS", "  const shared = ") + "\nthis.cleanLinks = cleanLinks; this.cleanItems = cleanItems;", ctx);
   const out = JSON.parse(JSON.stringify(ctx.cleanLinks([
-    { href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2], [0.5, 0.5, 2, 0.6], "no"], blank: true },
+    { href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2], [0.5, 0.5, 2, 0.6], "no"], blank: true, cursor: "pointer" },
     { href: "javascript:alert(1)", rects: [[0, 0, 1, 1]] },
     { href: "https://b.example/" + "y".repeat(3000), rects: [[0, 0, 1, 1]] },
     { href: "http://c.example/", rects: [[0.3, 0.3, 0.2, 0.4]] },
-    { href: "http://d.example/", rects: [[0.3, 0.3, 0.4, 0.4]], blank: "yes" },
+    { href: "http://d.example/", rects: [[0.3, 0.3, 0.4, 0.4]], blank: "yes", cursor: "url(evil)" },
   ])));
-  assert.deepEqual(out, [{ href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2]], blank: true }],
+  assert.deepEqual(out, [{ href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2]], blank: true, cursor: "pointer" }],
     "bad schemes, overlong addresses, boxes out of the window or inverted, and entries past the bound are dropped");
   assert.equal(ctx.cleanLinks("nope"), null);
+  const items = JSON.parse(JSON.stringify(ctx.cleanItems([
+    { kind: "control", rect: [0.1, 0.1, 0.2, 0.2], path: "#play", tag: "button", label: "Play", cursor: "pointer", loose: true },
+    { kind: "script", rect: [0.1, 0.1, 0.2, 0.2], path: "x", tag: "div", label: "" },
+    { kind: "media", rect: [0, 0, 1, 0.5], path: "video", tag: "video", label: "", media: { time: 12.5, duration: 60, paused: true } },
+    { kind: "media", rect: [0, 0, 1, 0.5], path: "video", tag: "video", label: "", media: { time: NaN, duration: 60 } },
+    { kind: "field", rect: [0.1, 0.1, 0.2, 0.2], path: "input", tag: "Bad Tag", label: "" },
+  ])));
+  assert.deepEqual(items, [
+    { kind: "control", rect: [0.1, 0.1, 0.2, 0.2], path: "#play", tag: "button", label: "Play", cursor: "pointer", loose: true },
+    { kind: "media", rect: [0, 0, 1, 0.5], path: "video", tag: "video", label: "", cursor: "", loose: false, media: { time: 12.5, duration: 60, paused: true } },
+  ], "unknown kinds, bad tags and media without a usable time are dropped");
 });
 
-test("A point on the picture maps back to the link under it, the smallest box winning", () => {
-  const links = [{ href: "https://outer.example/", rects: [[0, 0, 0.5, 0.5]] }, { href: "https://inner.example/", rects: [[0.1, 0.1, 0.2, 0.2]] }];
+test("A point on the picture maps back to the page, and to the smallest link or control under it", () => {
+  const links = [{ href: "https://outer.example/", rects: [[0, 0, 0.5, 0.5]] }];
+  const items = [{ kind: "control", rect: [0.1, 0.1, 0.2, 0.2], label: "Play" }, { kind: "media", rect: [0, 0, 1, 1] }];
   // A 1000x500 picture filling an 800x600 area from its top left corner: scale 1.2, cropped on the right.
   const img = { naturalWidth: 1000, naturalHeight: 500, getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }) };
-  const ctx = vm.createContext({ preview: { img, view: { links } } });
-  vm.runInContext(slice("  function linkAt(", "  // Over a link, as on the page") + "\nthis.linkAt = linkAt;", ctx);
-  const at = (clientX, clientY) => ctx.linkAt({ clientX, clientY })?.href ?? null;
-  assert.equal(at(250, 120), "https://inner.example/");
+  const ctx = vm.createContext({ preview: { img, view: { links, items } } });
+  vm.runInContext(slice("  function pointAt(", "  // Over the picture, as over the page") + "\nthis.pointAt = pointAt; this.hitAt = hitAt;", ctx);
+  const at = (clientX, clientY) => { const hit = ctx.hitAt(ctx.pointAt({ clientX, clientY })); return hit?.link?.href ?? hit?.item?.label ?? hit?.item?.kind ?? null; };
+  assert.equal(at(250, 120), "Play", "the control inside the link's box");
   assert.equal(at(500, 300), "https://outer.example/");
-  assert.equal(at(800, 400), null, "past the links");
+  assert.equal(at(800, 400), "media", "past the link: the player under it");
   assert.equal(at(90, 120), null, "outside the picture");
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.pointAt({ clientX: 100 + 600, clientY: 50 + 300 }))), { fx: 0.5, fy: 0.5 });
+});
+
+// The page side, on fake elements: finding a control again, putting media
+// back, and typing.
+const childSource = (await readFile(new URL("../peekflow/page-child.sys.mjs", import.meta.url), "utf8"))
+  .replace(/^import .*$/m, "const setTimeout = (fn) => Promise.resolve().then(fn);").replace(/export /g, "");
+function childWith(doc, win = {}) {
+  const ctx = vm.createContext({ JSWindowActorChild: class {}, Date, Math, Number, String, Promise });
+  vm.runInContext(childSource + "\nthis.Child = ZzPeekPageChild;", ctx);
+  const child = new ctx.Child();
+  Object.defineProperty(child, "document", { value: doc });
+  Object.defineProperty(child, "contentWindow", { value: { innerWidth: 1000, innerHeight: 500, document: doc, ...win } });
+  return child;
+}
+const el = (tag, label, [l, t, r, b], extra = {}) => ({ localName: tag, getAttribute: n => n === "aria-label" ? label : null, textContent: label,
+  getBoundingClientRect: () => ({ left: l, top: t, right: r, bottom: b, width: r - l, height: b - t }), ...extra });
+
+test("A control is found again only by its tag and label in about the same place; inside a player, by place", () => {
+  const play = el("button", "Play", [100, 400, 160, 430]), other = el("button", "Delete", [100, 400, 160, 430]), moved = el("button", "Play", [900, 50, 960, 80]);
+  const doc = { querySelector: () => null, getElementsByTagName: () => [other, moved, play] };
+  const child = childWith(doc);
+  const item = { tag: "button", label: "Play", path: "#x", rect: [0.1, 0.8, 0.16, 0.86] };
+  assert.equal(child.find(doc, item, 1000, 500), play, "same label, nearby");
+  assert.equal(child.find({ ...doc, getElementsByTagName: () => [other] }, item, 1000, 500), null, "another label in that place is never pressed");
+  const pause = el("button", "Pause", [100, 400, 160, 430]);
+  assert.equal(child.find({ ...doc, getElementsByTagName: () => [pause] }, { ...item, loose: true }, 1000, 500), pause, "a player's control whose label changed with its state");
+});
+
+test("Media go back to their time unless the site resumed within two seconds; a paused one stays paused; an ad is left alone", async () => {
+  const video = (time, duration, paused = true) => el("video", "", [0, 0, 640, 360], { currentTime: time, duration, paused, readyState: 4,
+    pause() { this.paused = true; }, addEventListener() {}, removeEventListener() {} });
+  const saved = [{ rect: [0, 0, 0.64, 0.72], media: { time: 20, duration: 60, paused: true } }];
+  for (const [site, playing, expect] of [[17, false, 20], [19, false, 19], [20.5, true, 20.5]]) {
+    const v = video(site, 60, !playing), doc = { querySelectorAll: () => [v] }, result = { media: 0 };
+    await childWith(doc).restoreMedia(doc, 1000, 500, saved, result);
+    assert.equal(v.currentTime, expect, `site at ${site}`);
+    assert.equal(v.paused, true, "paused when left paused");
+  }
+  const ad = video(3, 15, false), doc = { querySelectorAll: () => [ad] }, result = { media: 0 };
+  await childWith(doc).restoreMedia(doc, 1000, 500, saved, result);
+  assert.deepEqual([ad.currentTime, ad.paused, result.media], [3, false, 0], "a different length (an ad before it): not touched");
+});
+
+test("Typed keys reach the focused field as text, Backspace deletes, other keys go to the page as key events", () => {
+  const events = [];
+  const input = { localName: "input", type: "search", value: "", selectionStart: 0, selectionEnd: 0,
+    setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); this.selectionStart = this.selectionEnd = start + text.length; },
+    dispatchEvent(e) { events.push(e.type + ":" + (e.key ?? e.inputType)); return true; } };
+  const doc = { activeElement: input, body: input };
+  class KeyboardEvent { constructor(type, init) { Object.assign(this, init, { type }); } }
+  class InputEvent { constructor(type, init) { Object.assign(this, init, { type }); } }
+  const child = childWith(doc, { KeyboardEvent, InputEvent });
+  const win = child.contentWindow, result = { keys: 0 };
+  child.type(win, ["h", "i", "x", "Backspace", "ArrowDown"].map(key => ({ key, code: "", keyCode: 0 })), result);
+  assert.equal(input.value, "hi");
+  assert.equal(result.keys, 5);
+  assert.ok(events.includes("input:insertText") && events.includes("input:deleteContentBackward") && events.includes("keydown:ArrowDown"), events.join(" "));
 });

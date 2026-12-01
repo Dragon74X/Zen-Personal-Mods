@@ -200,7 +200,7 @@ export async function collectReport(W, { timedMedia = false } = {}) {
       sidebarExpanded: d.documentElement.getAttribute("zen-sidebar-expanded"),
       sidebarBox: box(d.getElementById("navigator-toolbox")),
     };
-    out.zenPrefs = prefs("zen.view.", "zen.theme.", "zen.tabs.vertical", "zen.mediacontrols", "zen.glance.enabled", "zen.workspaces.", "browser.tabs.hoverPreview", "browser.tabs.fadeOutUnloadedTabs", "toolkit.tabbox.switchByScrolling", "ui.prefersReducedMotion");
+    out.zenPrefs = prefs("zen.view.", "zen.theme.", "zen.tabs.vertical", "zen.mediacontrols", "zen.glance.activation-method", "zen.workspaces.", "browser.tabs.hoverPreview", "browser.tabs.fadeOutUnloadedTabs", "toolkit.tabbox.switchByScrolling", "ui.prefersReducedMotion");
     out.ourPrefs = prefs("zz");
     out.otherModPrefs = prefs("arc", "btr", "uc.", "mod.", "superpins", "sine.");
 

@@ -58,12 +58,26 @@ their time (only the top page, only what is visible and not covered).
   unless the site already resumed it within two seconds of that (YouTube and
   others resume on their own), and a press on play or the seek bar happens after
   that, so it plays or seeks from there. Choosing an unloaded tab any other way
-  (its row, a shortcut) puts its media back the same way. An ad playing before
-  the video (a different length) is left alone.
+  (its row, a shortcut) puts its media back the same way, unless you already
+  used the page while it loaded. An ad playing before the video (a different
+  length) and live streams are left alone. A press on a video reaches only the
+  player: a dialog or banner that came with the reload gets nothing.
 - **Shortcuts** act on the previewed tab, as on a page: Ctrl+W, Ctrl+L, Ctrl+D,
   F5, Ctrl+Tab and the rest first make it the current tab, then run as usual.
 - Escape, or switching to any other tab, puts the current tab back. The note in
   the corner fades after a moment and returns while the page loads.
+- Typing on the picture is kept only while the page area has the focus, and
+  only typing and editing keys (media and volume keys go on as usual); the
+  address bar, find bar and search fields are left alone, shortcuts included.
+  Keys for a field are dropped if that field is not found again, and switching
+  to another tab hands the keyboard back at once.
+- Nothing is done again on another page: if the tab comes back on a different
+  site (a sign-in page, a redirect), or not within 10 seconds, no press, keys
+  or media changes are sent. A link that turns out to be a download or an empty
+  answer loads the old page instead of leaving the tab blank. A link marked
+  `noreferrer`, or a page asking for no referrer, sends none.
+- A modified wheel over the picture (Shift or Alt switching tabs, Ctrl zooming)
+  does not load it.
 
 What a picture cannot do, as it is not the page: hover menus, text selection,
 dragging, anything inside frames (many embedded players), canvas games, and
@@ -120,8 +134,8 @@ are gone when it closes. Nothing reaches the disk unless **Keep last views after
 a restart** is on, and then only under the rule above. Tabs restored at startup
 have no picture unless that setting saved one.
 
-What a picture notes about its page (links, controls with their labels, media
-times) is kept with it, in memory, and beside it on disk (`<id>.json`) only
+What a picture notes about its page (its address and site, links, controls
+with their labels, media times; never what you typed into fields) is kept with it, in memory, and beside it on disk (`<id>.json`) only
 when the picture itself is saved under the rule above. A private window keeps
 it in memory only, gone when the window closes. Nothing is sent anywhere.
 

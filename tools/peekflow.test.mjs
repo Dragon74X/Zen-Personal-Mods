@@ -283,7 +283,7 @@ test("What a page reports is checked: http(s) links only, known kinds, bounded, 
     { href: "http://c.example/", rects: [[0.3, 0.3, 0.2, 0.4]] },
     { href: "http://d.example/", rects: [[0.3, 0.3, 0.4, 0.4]], blank: "yes", cursor: "url(evil)" },
   ])));
-  assert.deepEqual(out, [{ href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2]], blank: true, cursor: "pointer" }],
+  assert.deepEqual(out, [{ href: "https://a.example/x", rects: [[0.1, 0.1, 0.2, 0.2]], blank: true, noreferrer: false, cursor: "pointer" }],
     "bad schemes, overlong addresses, boxes out of the window or inverted, and entries past the bound are dropped");
   assert.equal(ctx.cleanLinks("nope"), null);
   const items = JSON.parse(JSON.stringify(ctx.cleanItems([
@@ -369,4 +369,34 @@ test("Typed keys reach the focused field as text, Backspace deletes, other keys 
   assert.equal(input.value, "hi");
   assert.equal(result.keys, 5);
   assert.ok(events.includes("input:insertText") && events.includes("input:deleteContentBackward") && events.includes("keydown:ArrowDown"), events.join(" "));
+});
+
+test("Same-page anchors, links acting as buttons and downloads are controls, not links to follow", () => {
+  const doc = { documentURI: "https://site.example/page" };
+  const child = childWith(doc);
+  const a = (href, attrs = {}) => ({ localName: "a", href, hasAttribute: n => n in attrs, getAttribute: n => n === "href" ? (attrs.raw ?? href) : attrs[n] ?? null });
+  assert.equal(child.pageLink(doc, a("https://other.example/x")), "https://other.example/x");
+  assert.equal(child.pageLink(doc, a("https://site.example/page#more", { raw: "#more" })), null, "#more");
+  assert.equal(child.pageLink(doc, a("https://site.example/page#top")), null, "same page with a fragment");
+  assert.equal(child.pageLink(doc, a("https://site.example/file.zip", { download: "" })), null, "download");
+  assert.equal(child.pageLink(doc, a("https://site.example/x", { role: "button" })), null, "role=button");
+  assert.equal(child.pageLink(doc, a("javascript:void(0)")), null);
+});
+
+test("A press meant for a video never reaches something else that came with the reload", () => {
+  const pressed = [];
+  const body = { localName: "body" }, html = { localName: "html" };
+  const player = { localName: "div", parentElement: body, contains: el => el === overlay || el === video };
+  const video = el("video", "", [0, 0, 640, 360], { parentElement: player, contains: el => el === video });
+  const overlay = { localName: "div", contains: () => false }, banner = { localName: "div", contains: () => false };
+  body.parentElement = html;
+  for (const [top, expect] of [[overlay, "overlay"], [banner, null]]) {
+    pressed.length = 0;
+    const doc = { body, documentElement: html, querySelector: () => video, getElementsByTagName: () => [video], elementFromPoint: () => top, notifyUserGestureActivation() {} };
+    const child = childWith(doc);
+    child.press = (win, at) => pressed.push(at === overlay ? "overlay" : at === banner ? "banner" : "other");
+    const result = { clicked: false };
+    child.click(child.contentWindow, doc, 1000, 500, { item: { kind: "media", tag: "video", path: "video", label: "", rect: [0, 0, 0.64, 0.72], loose: true }, rx: 0.5, ry: 0.5, button: 0 }, result);
+    assert.deepEqual(pressed, expect ? [expect] : [], String(expect));
+  }
 });

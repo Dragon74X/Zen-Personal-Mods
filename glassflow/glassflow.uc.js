@@ -887,7 +887,10 @@
     // Arc's workspace icon styles sit on the same switcher as ours; 3 is its
     // "Disable".
     "arc-workspaces": [["arc-workspace-style", 3, "zzglass.workspaces.enabled"]],
-    "zen-fade": [["browser.tabs.fadeOutUnloadedTabs", false, "zzglass.pending.enabled"]],
+    "zen-fade": [
+      ["browser.tabs.fadeOutUnloadedTabs", false, "zzglass.pending.enabled"],
+      ["browser.tabs.fadeOutExplicitlyUnloadedTabs", false, "zzglass.pending.enabled"],
+    ],
     superpins: [
       ["uc.tabs.dim-type", "", "zzglass.pending.enabled"],
       ["uc.tabs.strikethrough-on-pending", false, "zzglass.pending.enabled"],

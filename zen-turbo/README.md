@@ -16,10 +16,10 @@ Shipped Turbo defaults are initialized on Firefox’s typed default preference b
 
 | Pack | Default | Values requested |
 |---|---|---|
-| Network | on | 10 persistent connections per server; pacing disabled; DNS entries 2000; DNS expiration 3600 seconds; TLS token cache capacity 32768 |
+| Network | on | 10 persistent connections per server; pacing disabled; DNS expiration 3600 seconds (for answers without their own lifetime); TLS token cache capacity 32768 |
 | Link hover | on | Turbo's own resting-pointer warmup (below); with **Firefox's own** chosen instead, `network.predictor.enable-hover-on-ssl=true` |
 | Media | on | `media.memory_cache_max_size=65536` (KiB) |
-| Graphics | off | `gfx.webrender.all=true`; `gfx.canvas.accelerated=true` |
+| Graphics | off | `gfx.webrender.all=true` (read at startup: restart after changing) |
 
 A value is changed only if the preference exists and differs from the requested value. Existence does not establish that the installed browser still reads that preference. Settings already at the requested value need no write.
 
@@ -31,7 +31,7 @@ These values are configuration choices, not measured speed improvements. Increas
 
 Favorites, Essentials, pinned tabs, and ordinary tabs use Zen/Firefox’s native hover warming and speculative connection path, including container handling. Turbo no longer installs duplicate tab-hover or bookmark-hover handlers or its own dwell timer. Existing retired hover preferences are left untouched but no longer add custom work.
 
-Page-link hover: when the pointer rests on a link for `250` ms, Turbo asks Firefox for a connection to that link's site (DNS, TCP and TLS only). It listens to Firefox's own `OverLink` event (the status-bar link text) and does not wrap `XULBrowserWindow.setOverLink`. **Which links** (`zzturbo.hover-scope`): links you rest on (default), links to the same site as the page only, or Firefox's own predictor (which learns from your browsing and keeps its own data in the profile; Turbo's way keeps nothing).
+Page-link hover: when the pointer rests on a link for `250` ms, Turbo asks Firefox for a connection to that link's site (DNS, TCP and TLS only). It listens to Firefox's own `OverLink` event (the status-bar link text) and does not wrap `XULBrowserWindow.setOverLink`. **Which links** (`zzturbo.hover-scope`): links you rest on (default), links to the same site as the page only, or Firefox's own hover preconnection (`network.predictor.enable-hover-on-ssl`: since Firefox 161 removed the learning predictor it is a plain connection as soon as you point at a link, with nothing kept; Turbo's way waits for the pointer to rest).
 
 **Privacy.** Every warmup, hover or startup, is a connection only: no page is requested, so no cookies are sent or accepted, no referrer or address path is sent, and nothing is stored. Only encrypted (`https`) sites are warmed, so the site name travels only inside the TLS handshake and the DNS lookup your browser would make anyway when you click. A warmed site can see a connection open from your IP address; a link merely brushed past (under `250` ms) is not warmed.
 

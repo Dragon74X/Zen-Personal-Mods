@@ -9,7 +9,7 @@
   {
     "type": "checkbox",
     "property": "zzturbo.pack-network",
-    "label": "Network preferences *Requests 10 persistent connections per server, disables request pacing, and changes DNS/TLS cache limits. Captures prior values before changes; re-sync preserves later manual edits. No load-time improvement has been measured by this mod.*",
+    "label": "Network preferences *Requests 10 persistent connections per server, disables request pacing, keeps DNS answers without their own lifetime for an hour and raises the TLS session cache. Captures prior values before changes; re-sync preserves later manual edits. No load-time improvement has been measured by this mod.*",
     "defaultValue": true
   },
   {
@@ -22,7 +22,7 @@
     "type": "dropdown",
     "value": "number",
     "property": "zzturbo.hover-scope",
-    "label": "Which links *Links you rest on: any site, once the pointer pauses on the link for a quarter of a second, so sweeping across a page contacts nobody. Same site only: never connects to another site. Firefox's own: Firefox's built-in hover preconnection, which connects as soon as you point at any link.*",
+    "label": "Which links *Links you rest on: any site, once the pointer pauses on the link for a quarter of a second, so sweeping across a page contacts nobody. Same site only: never connects to another site. Firefox's own: Firefox's built-in hover preconnection, which connects as soon as you point at any link (it learns nothing and keeps nothing).*",
     "defaultValue": 0,
     "options": [
       {"label": "Links you rest on (default)", "value": 0},
@@ -54,7 +54,7 @@
   {
     "type": "checkbox",
     "property": "zzturbo.pack-gfx",
-    "label": "Request GPU rendering paths *Sets gfx.webrender.all and gfx.canvas.accelerated when present. Effect depends on Firefox and the graphics driver. Disabled by default.*",
+    "label": "Request GPU rendering paths *Sets gfx.webrender.all when present (takes effect after a restart; accelerated canvas is already Firefox's default). Effect depends on Firefox and the graphics driver. Disabled by default.*",
     "defaultValue": false
   },
   {

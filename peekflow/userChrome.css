@@ -27,9 +27,13 @@
   &.zzpeek-gone { opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
-/* Under a see-through picture the pages are hidden, so it shows the window
-   behind them as the page would. */
+/* While the picture shows, the pages under it are hidden (a see-through
+   picture then shows the window behind them, as the page would) and ignore
+   the pointer, so a press finds the picture even where the page area is
+   stacked above it. */
 #tabbrowser-tabpanels[zzpeek-hide-pages] browser { opacity: 0 !important; }
+#tabbrowser-tabpanels[zzpeek-hide-pages],
+#tabbrowser-tabpanels[zzpeek-hide-pages] * { pointer-events: none !important; }
 .zzpeek-switch-view {
   display: block;
   width: 100%;

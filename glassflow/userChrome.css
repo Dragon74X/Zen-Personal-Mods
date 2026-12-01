@@ -636,6 +636,11 @@
     transition: opacity 180ms ease-out, filter 180ms ease-out,
       translate var(--zzg-motion-time) var(--zzg-motion-ease) !important;
   }
+  /* Zen also halves the favicon of a tab unloaded by its Unload command
+     (browser.tabs.fadeOutExplicitlyUnloadedTabs marks it discarded): on top
+     of this fade that made it a third of its strength, and full-strength
+     Essentials and pinned tabs still faded. The state's own fade is the one. */
+  :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending] .tab-icon-image[discarded] { opacity: 1 !important; }
   @media (-moz-pref("zzglass.pending.greyscale")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending]:where(:not([multiselected])) .tab-icon-stack { filter: grayscale(1) !important; }
   }

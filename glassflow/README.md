@@ -246,22 +246,25 @@ over once; that step was retired in the 9 October 2026 audit
 
 ### Zen's blur
 
-Zen 1.23.1b has separate native **Sidebar blur** and **URL bar blur**
-switches (`zen.theme.acrylic-sidebar`, `zen.theme.acrylic-urlbar`). Glassflow
-exposes both. On the first upgrade, an explicit old
-`zen.theme.acrylic-elements` value carries over to the sidebar only if its
-new native switch has no user value. Explicit native choices win; the URL-bar
+Zen has separate native **Sidebar blur** and **URL bar blur** switches
+(`zen.theme.acrylic-sidebar`, `zen.theme.acrylic-urlbar`). Glassflow exposes
+both. On the first upgrade from an older Zen, an explicit old
+`zen.theme.acrylic-elements` value carries over to the sidebar only if its new
+native switch has no user value. Explicit native choices win; the URL-bar
 choice is untouched. The old value remains available for rollback.
 
-With customization off, Glassflow preserves its existing sidebar recipe:
-`blur(42px) saturate(110%) brightness(0.25) contrast(100%)`.
-Zen 1.23.1b's native brightness is `0.5`; keeping Glassflow's `0.25` avoids
-changing existing appearance during this update. Custom values remain unchanged. Glassflow also applies the sidebar recipe to the floating
-toolbar; overlays use their separate **Overlay blur** radius. Tabs, folders
-and buttons share the panel's blur through their translucent fills.
+With customization off, Glassflow keeps its own sidebar recipe:
+`blur(42px) saturate(110%) brightness(0.25) contrast(100%)`. Zen 1.25b's own
+sidebar acrylic is a plain `blur(42px)` over its tint
+(`--zen-compact-mode-toolbar-acrylic-background`), with no brightness or
+saturation step; Glassflow's darker recipe is kept so the look does not change
+under you. Custom values remain unchanged. Glassflow also applies the sidebar
+recipe to the floating toolbar; overlays use their separate **Overlay blur**
+radius. Tabs, folders and buttons share the panel's blur through their
+translucent fills.
 
-Source: [Zen 1.23.1b sidebar CSS](https://github.com/zen-browser/desktop/blob/1.23.1b/src/zen/compact-mode/sidebar.inc.css)
-and [native preferences](https://github.com/zen-browser/desktop/blob/1.23.1b/prefs/zen/theme.yaml).
+Source: [Zen 1.25b compact-mode CSS](https://github.com/zen-browser/desktop/blob/1.25b/src/zen/compact-mode/zen-compact-mode.css)
+and [native preferences](https://github.com/zen-browser/desktop/blob/1.25b/prefs/zen/theme.yaml).
 
 Glassflow sets that blur on Zen's panels itself, on the same element and
 property, so it stays one blur, and so another mod cannot remove it: Arc 2.0
@@ -486,7 +489,7 @@ by default.
 | Arc 2.0 blur and transparency (also on *Blur and transparency*) | Compact sidebar fill | Sidebar styling is on |
 | Arc 2.0 workspace icons | Workspace icon style, set to Disable | Style the workspace switcher is on |
 | | Custom menu opacity | Overlays are on |
-| Zen's unloaded-tab fade | `browser.tabs.fadeOutUnloadedTabs` | The Unloaded tab state is on |
+| Zen's unloaded-tab fade | `browser.tabs.fadeOutUnloadedTabs`, `browser.tabs.fadeOutExplicitlyUnloadedTabs` | The Unloaded tab state is on |
 | SuperPins | Unloaded dimming and strikethrough | The Unloaded tab state is on |
 | Sidebar Expand on Hover | Fade sleeping tabs | The Unloaded tab state is on |
 | Transparent Zen | Compact sidebar type set to Default (Push and Mask leave nothing to blur) | Zen's blur (acrylic) is on |

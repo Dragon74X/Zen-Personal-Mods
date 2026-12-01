@@ -595,9 +595,11 @@
     const root = document.documentElement;
     root.setAttribute("zzgf-standalone", "");
     // Native tab-group creation/dragging is disabled by Zen's default preference.
-    // An explicit user choice still wins.
+    // An explicit user choice still wins. Groupflow notes that it set it, so
+    // turning Groupflow off hands Zen's default back.
     if (!Services.prefs.prefHasUserValue("browser.tabs.groups.enabled")) {
       Services.prefs.setBoolPref("browser.tabs.groups.enabled", true);
+      Services.prefs.setBoolPref(PREFIX + "set-groups-enabled", true);
     }
 
     function applyColor(group) {
@@ -1484,9 +1486,11 @@
         // takes its last view in the first, right before the tab unloads.
         for (const tab of tabs) {
           if (tab.selected || tab.hasAttribute("pending")) continue;
+          // Forced, as Firefox's Unload Tab is: a page asking to stay (an
+          // unsaved form) would otherwise be marked idle and keep running.
           const discard = () => {
             if (retired || !tab.isConnected || tab.closing || tab.selected || tab.hasAttribute("pending")) return;
-            try { gBrowser.discardBrowser(tab); } catch {}
+            try { gBrowser.discardBrowser(tab, true); } catch {}
             soon();
           };
           if (typeof gBrowser.prepareDiscardBrowser !== "function") { discard(); continue; }
@@ -2989,7 +2993,18 @@
     // still here. Safe now that start() is contained and the top level
     // does nothing that can throw; the DOM unload listener above still
     // releases everything when the window closes.
-    try { window.addUnloadListener?.(cleanup); } catch {}
+    try {
+      window.addUnloadListener?.(() => {
+        cleanup();
+        // Turned off or removed (not a window closing or an update), and no
+        // other window still runs it: Zen's own tab-group setting comes back.
+        if (window.__zzSineWindowClosing || window.__zzSineUnloadReasons?.get("zz-groupflow") !== "release") return;
+        const others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && w.Groupflow);
+        if (others || !Services.prefs.getBoolPref(PREFIX + "set-groups-enabled", false)) return;
+        try { if (Services.prefs.getBoolPref("browser.tabs.groups.enabled", false)) Services.prefs.clearUserPref("browser.tabs.groups.enabled"); } catch {}
+        try { Services.prefs.clearUserPref(PREFIX + "set-groups-enabled"); } catch {}
+      });
+    } catch {}
     instance.retire = cleanup;
 
     // Zen resolves this after workspace/session restoration. Its folder

@@ -167,9 +167,11 @@ def check_restored_chrome(m, root):
     # Sample native animation times and rendered geometry.
     close_motion=m.script("""return (async()=>{
       const S=Services.prefs,wait=ms=>new Promise(r=>setTimeout(r,ms));
-      const keys=['zzglass.motion.enabled','zzglass.instant-ui','zzglass.pending.enabled','zzglass.motion.profile','zzglass.tabs.close-left','ui.prefersReducedMotion'];
+      // Groupflow's not-opened-yet dot keeps the close button's room while it
+      // shows (so the dot does not move): this measures the plain tab.
+      const keys=['zzglass.motion.enabled','zzglass.instant-ui','zzglass.pending.enabled','zzglass.motion.profile','zzglass.tabs.close-left','ui.prefersReducedMotion','zzgroup.unseen-dot'];
       const saved=keys.map(k=>{const had=S.prefHasUserValue(k);return [k,had,had?(S.getPrefType(k)===S.PREF_BOOL?S.getBoolPref(k):S.getIntPref(k)):null];});
-      S.setBoolPref(keys[0],true);S.setBoolPref(keys[1],false);S.setBoolPref(keys[2],true);S.setIntPref(keys[5],0);
+      S.setBoolPref(keys[0],true);S.setBoolPref(keys[1],false);S.setBoolPref(keys[2],true);S.setIntPref(keys[5],0);S.setBoolPref(keys[6],false);
       const tab=gBrowser.addTab('data:text/html,<title>Close spacing test</title>',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});
       const stack=tab.querySelector('.tab-icon-stack'),label=tab.querySelector('.tab-label-container'),title=tab.querySelector('.tab-label'),close=tab.querySelector('.tab-close-button');
       const cases=[],gates=[],rect=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};

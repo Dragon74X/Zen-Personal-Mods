@@ -24,7 +24,7 @@ const ITEM_SELECTOR = [
   "[contenteditable='']", "[contenteditable=true]", "[onclick]", "[tabindex]:not([tabindex='-1'])", "a[href]",
 ].join(",");
 const round = v => Math.round(v * 10000) / 10000;
-const clean = text => String(text ?? "").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+const clean = text => String(text ?? "").slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export class ZzPeekPageChild extends JSWindowActorChild {
@@ -53,9 +53,10 @@ export class ZzPeekPageChild extends JSWindowActorChild {
   labelOf(el) {
     const tag = el.localName;
     const value = (tag === "input" && /^(button|submit|reset)$/i.test(el.type)) ? el.value : "";
-    return clean(el.getAttribute("aria-label") || el.getAttribute("title") || value ||
-      (tag === "input" || tag === "textarea" ? el.getAttribute("placeholder") || el.getAttribute("name") : "") ||
-      (tag === "video" || tag === "audio" ? "" : el.textContent));
+    // A field is named by its label, never by what was typed in it (which
+    // changes, and is the user's own text).
+    if (this.kindOf(el) === "field") return clean(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || el.getAttribute("name"));
+    return clean(el.getAttribute("aria-label") || el.getAttribute("title") || value || (tag === "video" || tag === "audio" ? "" : el.textContent));
   }
   selectorOf(doc, el) {
     const unique = node => node.id && /^[A-Za-z][\w-]*$/.test(node.id) && doc.querySelectorAll("#" + node.id).length === 1;
@@ -76,6 +77,17 @@ export class ZzPeekPageChild extends JSWindowActorChild {
         (tag === "input" && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/.test(type))) return "field";
     return "control";
   }
+  // A link to another page. Same-page anchors (href="#..."), links acting as
+  // buttons and downloads are controls: pressed on the page, not followed.
+  pageLink(doc, el) {
+    if (el.localName !== "a" || el.hasAttribute("download") || (el.getAttribute("role") || "").toLowerCase() === "button") return null;
+    const href = el.href;
+    if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return null;
+    const raw = el.getAttribute("href") || "";
+    if (raw.startsWith("#")) return null;
+    try { if (href.split("#")[0] === doc.documentURI.split("#")[0] && href.includes("#")) return null; } catch {}
+    return href;
+  }
   capture() {
     const v = this.view();
     if (!v) return { links: [], items: [] };
@@ -83,13 +95,14 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     let media = 0;
     for (const el of doc.querySelectorAll(ITEM_SELECTOR)) {
       if (links.length >= MAX_LINKS && items.length >= MAX_ITEMS) break;
-      const tag = el.localName, href = tag === "a" ? el.href : null;
-      if (typeof href === "string" && /^https?:\/\//i.test(href)) {
+      const tag = el.localName, href = this.pageLink(doc, el);
+      if (href) {
         if (links.length >= MAX_LINKS || href.length > MAX_HREF) continue;
         const rects = [];
         for (const r of el.getClientRects()) { const b = this.box(r, W, H); if (b) rects.push(b); if (rects.length >= MAX_RECTS) break; }
         if (!rects.length || !this.onTop(doc, el, rects[0], W, H)) continue;
-        links.push({ href, rects, blank: (el.getAttribute("target") || "").toLowerCase() === "_blank", cursor: win.getComputedStyle(el).cursor });
+        links.push({ href, rects, blank: (el.getAttribute("target") || "").toLowerCase() === "_blank",
+          noreferrer: /\bnoreferrer\b/i.test(el.getAttribute("rel") || ""), cursor: win.getComputedStyle(el).cursor });
         continue;
       }
       if (items.length >= MAX_ITEMS) continue;
@@ -100,9 +113,9 @@ export class ZzPeekPageChild extends JSWindowActorChild {
       if (kind === "media") {
         // A player's own controls usually sit over its video: media count
         // even when covered. Live streams have no time to go back to.
-        if (media >= MAX_MEDIA || !(el.duration > 0)) continue;
+        if (media >= MAX_MEDIA || !(el.duration > 0) || !Number.isFinite(el.duration)) continue;
         media++;
-        item.media = { time: el.currentTime, duration: Number.isFinite(el.duration) ? el.duration : 0, paused: el.paused };
+        item.media = { time: el.currentTime, duration: el.duration, paused: el.paused };
       } else if (!this.onTop(doc, el, b, W, H)) continue;
       items.push(item);
     }
@@ -113,7 +126,9 @@ export class ZzPeekPageChild extends JSWindowActorChild {
       const cx = (i.rect[0] + i.rect[2]) / 2, cy = (i.rect[1] + i.rect[3]) / 2;
       i.loose = i.kind === "media" || players.some(r => cx >= r[0] && cx <= r[2] && cy >= r[1] && cy <= r[3]);
     }
-    return { links, items };
+    // The page's own referrer policy, so a page that sends none sends none.
+    const policy = (doc.querySelector('meta[name="referrer" i]')?.getAttribute("content") || "").trim().toLowerCase().slice(0, 40);
+    return { links, items, policy };
   }
 
   // ---- replay ----------------------------------------------------------------
@@ -124,7 +139,7 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     };
     // A player's controls change their labels with its state (Play/Pause):
     // inside media, being in the same place is enough.
-    const fits = el => el && el.localName === item.tag && (item.loose ? near(el) < 0.08 : this.labelOf(el) === item.label && near(el) < 0.2);
+    const fits = el => el && el.localName === item.tag && (item.loose ? near(el) < 0.08 : near(el) < 0.2 && this.labelOf(el) === item.label);
     let el = null;
     try { el = doc.querySelector(item.path); } catch {}
     if (fits(el)) return el;
@@ -182,16 +197,28 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     const v = this.view();
     if (!v) return { done: false };
     const { win, doc, W, H } = v, result = { done: true, media: 0, clicked: false, keys: 0 };
+    // Already used before this arrived (a play pressed on the page itself
+    // while it loaded): its media are left as the user set them.
+    let used = false;
+    try { used = doc.hasBeenUserGestureActivated === true; } catch {}
     // A press on a field focuses it straight away (typing follows); any other
     // press waits for media to be put back first, since it may play, pause or
     // seek them (a play button or a seek bar need not sit on the video).
     const field = click?.item?.kind === "field";
     if (click && field) this.click(win, doc, W, H, click, result);
-    if (media.length) await this.restoreMedia(doc, W, H, media, result);
+    if (media.length && !used) await this.restoreMedia(doc, W, H, media, result);
     if (scroll && (scroll.dx || scroll.dy)) { this.scrollAt(win, doc, scroll.fx * W, scroll.fy * H, scroll.dx || 0, scroll.dy || 0); result.scrolled = true; }
     if (click && !field) this.click(win, doc, W, H, click, result);
-    if (keys.length) this.type(win, keys, result);
+    // Typing meant for a field goes nowhere else: if that field was not found
+    // or something else has the focus, the keys are dropped.
+    const fieldMissed = field && (!result.clicked || !this.focusedField(doc));
+    if (fieldMissed) result.keysDropped = true;
+    else if (keys.length) this.type(win, keys, result);
     return result;
+  }
+  focusedField(doc) {
+    const el = doc.activeElement;
+    return !!el && (el.localName === "input" || el.localName === "textarea" || el.isContentEditable);
   }
   async restoreMedia(doc, W, H, media, result) {
     const elements = await this.settleMedia(doc, media.length);
@@ -221,12 +248,18 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     const r = target.getBoundingClientRect(), x = r.left + click.rx * r.width, y = r.top + click.ry * r.height;
     // Only the same control: something else on top there (a banner that came
     // with the reload) gets no press. A player's own overlay over its video
-    // is the player.
+    // is the player: something inside the video's own wrappers.
     const top = doc.elementFromPoint(x, y);
-    if (click.item.kind !== "media" && top && top !== target && !target.contains(top) && !top.contains(target)) return;
+    const related = el => el === target || target.contains(el) || el.contains(target);
+    if (top && !related(top)) {
+      if (click.item.kind !== "media") return;
+      let player = target.parentElement;
+      for (let i = 0; i < 3 && player?.parentElement && player.parentElement !== doc.body && player.parentElement !== doc.documentElement; i++) player = player.parentElement;
+      if (!player || player === doc.body || player === doc.documentElement || !player.contains(top)) return;
+    }
     try { doc.notifyUserGestureActivation(); } catch {}
     const at = top || target;
-    this.press(win, target.contains(at) || click.item.kind === "media" ? at : target, x, y, click.button || 0, click.modifiers || 0);
+    this.press(win, at, x, y, click.button || 0, click.modifiers || 0);
     result.clicked = true;
   }
   // Keys typed on the picture, typed here: as real key input where Firefox

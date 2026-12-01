@@ -64,10 +64,11 @@
   // user changed it by hand and owns it now.
   const PACKS = {
     // Connection limits, pacing, and DNS/TLS cache values; no timing claim.
+    // (No DNS entry count: Firefox 161 already keeps 3200, more than the 2000
+    // this asked for; an earlier capture of it is handed back on sync.)
     network: [
       ["network.http.max-persistent-connections-per-server", 10],
       ["network.http.pacing.requests.enabled", false],
-      ["network.dnsCacheEntries", 2000],
       ["network.dnsCacheExpiration", 3600],
       ["network.ssl_tokens_cache_capacity", 32768],
     ],
@@ -84,7 +85,7 @@
     // glitch, and turning the pack off restores the profile exactly.
     gfx: [
       ["gfx.webrender.all", true],
-      ["gfx.canvas.accelerated", true],
+
     ],
   };
 

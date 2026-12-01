@@ -2129,12 +2129,33 @@
   pointer-events: auto;
 }
 
-/* Not opened yet: a dot after the name of a tab you have not switched to
-   since it opened, and after the name of every folder holding one
+/* Not opened yet: a dot at the end of the name of a tab you have not switched
+   to since it opened, and after the name of every folder holding one
    (zzgf-unseen and zzgf-has-unseen, set by the script). Colour: the shared accent (Glassflow).
-   The name ends in an ellipsis instead of a fade so the dot stays in view. */
+   The name ends in an ellipsis instead of a fade so the dot stays in view.
+   A tab's dot sits on the name's box, which stays put: with Glassflow's close
+   button on the left the name slides over on hover, and a dot carried with it
+   moved and was cut off. The sliding name narrows by the same amount, so it
+   still ends before the dot. */
 @media (-moz-pref("zzgroup.unseen-dot")) {
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container { position: relative !important; }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container[textoverflow] { mask-image: none !important; }
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen]:is(:hover, :focus-within, [multiselected][selected]) .tab-label {
+    max-width: calc(100% - abs(var(--zzg-close-slide, 0px))) !important;
+  }
+  /* With the close button at the end it takes its room on hover (Glassflow
+     eases a gap in; Zen's own sheet shows the button in the row): keep that
+     room while the dot shows, so nothing moves. */
+  @media (-moz-pref("zzglass.motion.enabled")) and (not (-moz-pref("zzglass.tabs.close-left"))) {
+    :root[zen-sidebar-expanded="true"] #navigator-toolbox .tabbrowser-tab[zzgf-unseen]:not([pinned], [zen-essential]) .tab-label-container {
+      margin-inline-end: var(--size-item-medium, 24px) !important;
+    }
+  }
+  @media (not (-moz-pref("zzglass.motion.enabled"))) and (not (-moz-pref("zzglass.tabs.close-left"))) {
+    :root[zen-sidebar-expanded="true"] #navigator-toolbox .tabbrowser-tab[zzgf-unseen]:not([pinned], [zen-essential], :hover, [multiselected][selected]) .tab-close-button {
+      visibility: hidden !important;
+    }
+  }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label,
   #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label {
     position: relative !important;
@@ -2149,7 +2170,7 @@
     width: fit-content !important;
     flex-grow: 0 !important;
   }
-  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
+  #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container::after,
   #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label::after {
     content: "";
     position: absolute;
@@ -2163,7 +2184,7 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--zzg-accent, var(--zen-primary-color, #7c8cf8)) 35%, transparent);
   }
   @media (forced-colors: active) {
-    #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label::after,
+    #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container::after,
     #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label::after {
       forced-color-adjust: none;
       background-color: Highlight;

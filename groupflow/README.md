@@ -142,9 +142,12 @@ a tab loaded in any window counts as loaded. Zen's own folders are left alone.
 in the shared accent colour (Glassflow), after the name of each tab you have
 not switched to since it opened, such as tabs opened in the background. Every
 folder holding one, up to the top, shows a dot after its name too, folded or
-not. A name that would hide the dot ends in an ellipsis instead of fading. The
-dot goes once you switch to the tab, in any window, and comes back after a
-restart for tabs still not opened.
+not. A name that would hide the dot ends in an ellipsis instead of fading. A
+tab's dot stays in the same place when you point at the tab (its name makes
+room for the close button instead of pushing the dot). The dot goes once you
+switch to the tab, in any window; a tab only previewed by its last view
+(Peekflow) keeps it until it is opened. It comes back after a restart for tabs
+still not opened.
 
 ## Switching tabs with the wheel
 

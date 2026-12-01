@@ -167,7 +167,7 @@
   // (page-child.sys.mjs), so its last view works like the page: a link under
   // the pointer is followed, anything else you do is done again on the page
   // once it is back. The page side is untrusted: its answer is checked.
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.6.1", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.6.2", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -417,12 +417,41 @@
   // floats it over the page), the top toolbar, the Library. Laid on the
   // document itself it covered the floating sidebar and took its pointer, so
   // the sidebar closed and the wheel could not go on through the tabs.
-  function previewHost() {
-    for (const [id, z] of [["zen-appcontent-wrapper", "0"], ["browser", "1"]]) {
-      const host = document.getElementById(id);
-      if (host?.contains?.(gBrowser.tabpanels)) return [host, z];
+  // Places to put it, best first: after the pages in Zen's page area (below
+  // its top bar); above the pages inside their own box; higher in the page
+  // area; above the page area (still below the sidebar); the window itself.
+  function previewHosts() {
+    const out = [], wrapper = document.getElementById("zen-appcontent-wrapper"),
+      tabbox = document.getElementById("tabbrowser-tabbox"), browser = document.getElementById("browser");
+    const holds = el => el?.contains?.(gBrowser.tabpanels);
+    if (holds(wrapper)) out.push([wrapper, "0"]);
+    if (holds(tabbox)) out.push([tabbox, "10"]);
+    if (holds(wrapper)) out.push([wrapper, "100"]);
+    if (holds(browser)) out.push([browser, "1"]);
+    out.push([document.documentElement, ""]);
+    return out;
+  }
+  // The picture is what a point on it finds (the pages under it ignore the
+  // pointer while it shows). A theme, another mod or Zen's own state can
+  // still stack the page area above a given place; the page then took every
+  // click while the picture showed through it. Each place is tried until a
+  // point on the picture finds the picture.
+  function onTop(el) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    return [[0.5, 0.5], [0.7, 0.6], [0.35, 0.4]].some(([fx, fy]) => {
+      const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+      return !!hit && el.contains(hit);
+    });
+  }
+  function mount(el) {
+    for (const [host, z] of previewHosts()) {
+      el.style.zIndex = z;
+      host.append(el);
+      placePreview();
+      if (onTop(el)) return true;
     }
-    return [document.documentElement, ""];
+    return false;
   }
   function placePreview() {
     if (!preview) return;
@@ -432,8 +461,10 @@
     const o = preview.el.getBoundingClientRect();
     Object.assign(style, { left: r.left - o.left + "px", top: r.top - o.top + "px", width: r.width + "px", height: r.height + "px" });
   }
-  // A see-through picture shows the window behind it: the pages under it are
-  // hidden, and it carries the page's own backing (the browser's background).
+  // While the picture shows, the pages under it are hidden and ignore the
+  // pointer: the picture is the page. A see-through picture also carries the
+  // page's own backing (the browser's background), so it shows the window
+  // behind it as the page would.
   const hidePages = on => gBrowser.tabpanels?.toggleAttribute?.("zzpeek-hide-pages", on);
   function previewSwitch(tab) {
     if (!viewsOn() || !tab?.isConnected || tab.closing || tab.selected || !(tab.hasAttribute("pending") || tab.hasAttribute("discarded"))) return false;
@@ -451,7 +482,7 @@
       if (preview !== current || (view && current.img)) return;
       if (view) {
         preview.view = view;
-        if (view.alpha) { el.style.backgroundColor = backing; hidePages(true); }
+        if (view.alpha) el.style.backgroundColor = backing;
         preview.url = URL.createObjectURL(view.blob);
         preview.img = Object.assign(document.createElementNS(HTML, "img"), { className: "zzpeek-switch-view", alt: "", src: preview.url });
         el.prepend(preview.img);
@@ -472,10 +503,8 @@
     const known = views.get(tab);
     show(known);
     if (!known) savedView(tab).then(view => { if (view) show(view); });
-    const [host, z] = previewHost();
-    if (z) el.style.zIndex = z;
-    host.append(el);
-    placePreview();
+    hidePages(true);
+    current.placed = mount(el);
     tab.setAttribute("zzpeek-previewing", "");
     el.addEventListener("mousemove", hovered);
     el.addEventListener("mouseleave", leftLinks);

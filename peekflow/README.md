@@ -90,7 +90,11 @@ without moving your pointer, so a page that accepts only real input ignores it
 The picture covers only the page area and sits below everything Zen floats
 over the page: the sidebar (also when compact mode floats it over the page),
 the top toolbar and the Library stay above it and keep working, so you can go
-on stepping through tabs.
+on stepping through tabs. While it shows, the pages under it are hidden and
+ignore the pointer, and Peekflow checks that a point on the picture finds the
+picture; where a theme, another mod or Zen's own state stacks the page area
+higher, it places the picture higher until it does, so a click always reaches
+it.
 
 With transparent web content on (`browser.tabs.allow_transparent_browser`, used
 by Mica and similar window looks), a page without a background of its own lets

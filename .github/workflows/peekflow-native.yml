@@ -1,0 +1,35 @@
+name: Peekflow native click
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'peekflow/**'
+      - 'tools/zen-native-click.py'
+      - 'tools/zen-smoke.py'
+      - '.github/workflows/peekflow-native.yml'
+permissions:
+  contents: read
+jobs:
+  windows-click:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: A real Windows click on Peekflow's last view reaches it (Zen 1.25b)
+        shell: pwsh
+        run: |
+          python -m pip install Pillow
+          $installer = Join-Path $env:RUNNER_TEMP zen-1.25b.exe
+          curl.exe -fsSL --retry 2 -o $installer https://github.com/zen-browser/desktop/releases/download/1.25b/zen.installer.exe
+          if ($LASTEXITCODE -or (Get-FileHash $installer).Hash -ne '0807cb6f59860b8f827d49848b406e5b874116fa95985848bef8a4e8ad948732') { throw 'Zen download did not match the official release' }
+          $runtime = Join-Path $env:RUNNER_TEMP zen-runtime
+          7z x -y "-o$runtime" $installer | Out-Null
+          if ($LASTEXITCODE) { throw 'Could not extract Zen' }
+          $zen = Get-ChildItem $runtime -Filter zen.exe -File -Recurse | Select-Object -First 1
+          if (!$zen) { throw 'Zen executable missing' }
+          python tools/zen-native-click.py --zen $zen.FullName

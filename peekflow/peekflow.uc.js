@@ -92,12 +92,17 @@
     return promise;
   }
   const onSelect = event => {
-    const prev = event.detail?.previousTab;
+    const prev = event.detail?.previousTab, tab = event.target;
     if (preview) {
       // The previewed tab selected another way (its row clicked) loads the same.
-      if (event.target === preview.tab) load(); else endPreview();
+      if (tab === preview.tab) load(); else endPreview();
+    } else if (viewsOn() && (tab.hasAttribute?.("pending") || tab.hasAttribute?.("discarded"))) {
+      // An unloaded tab chosen any other way: its media come back where they
+      // were too, a paused one paused.
+      const media = mediaOf(views.get(tab));
+      if (media.length) { const replay = newReplay(); replay.media = media; whenRestored(tab, () => sendReplay(tab, replay)); }
     }
-    invalidate(prev); invalidate(event.target);
+    invalidate(prev); invalidate(tab);
   };
   // A new page in the tab: its old pictures no longer show it.
   const onLoaded = event => {
@@ -153,10 +158,31 @@
   const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView", VIEW_EXTS = [".webp", ".jpg"];
   // A view's links sit beside its picture (<id>.json) when it is kept on disk.
   const SAVED_EXTS = [...VIEW_EXTS, ".json"];
-  // Where a page's visible links were, read from the page right before it
-  // unloads (links-child.sys.mjs), so a click on its last view follows the
-  // link under the pointer. The page side is untrusted: its answer is checked.
-  const ACTOR = "ZzPeekLinks", ACTOR_VERSION = "1.5.0", LINK_MAX = 400;
+  // What a page had on screen that can be used (links, controls, fields,
+  // media and their time), read from the page right before it unloads
+  // (page-child.sys.mjs), so its last view works like the page: a link under
+  // the pointer is followed, anything else you do is done again on the page
+  // once it is back. The page side is untrusted: its answer is checked.
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.6.0", LINK_MAX = 400, ITEM_MAX = 500;
+  const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
+  const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
+  const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
+  function cleanItems(list) {
+    if (!Array.isArray(list)) return null;
+    const out = [];
+    for (const item of list.slice(0, ITEM_MAX)) {
+      if (!ITEM_KINDS.has(item?.kind) || !goodRect(item.rect) || typeof item.path !== "string" || item.path.length > 1000 ||
+          typeof item.tag !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(item.tag) || typeof item.label !== "string") continue;
+      const clean = { kind: item.kind, rect: item.rect, path: item.path, tag: item.tag, label: item.label.slice(0, 80), cursor: goodCursor(item.cursor), loose: item.loose === true };
+      if (item.kind === "media") {
+        const m = item.media;
+        if (!m || !Number.isFinite(m.time) || m.time < 0 || !Number.isFinite(m.duration) || m.duration < 0) continue;
+        clean.media = { time: m.time, duration: m.duration, paused: m.paused === true };
+      }
+      out.push(clean);
+    }
+    return out;
+  }
   function cleanLinks(list) {
     if (!Array.isArray(list)) return null;
     const out = [];
@@ -164,13 +190,13 @@
       if (typeof link?.href !== "string" || link.href.length > 2048 || !/^https?:\/\//i.test(link.href) || !Array.isArray(link.rects)) continue;
       const rects = link.rects.slice(0, 6).filter(r => Array.isArray(r) && r.length === 4 &&
         r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3]);
-      if (rects.length) out.push({ href: link.href, rects, blank: link.blank === true });
+      if (rects.length) out.push({ href: link.href, rects, blank: link.blank === true, cursor: goodCursor(link.cursor) });
     }
     return out;
   }
   const shared = () => { try { return ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs").NetUtil; } catch { return null; } };
   // One registration for every window; a newer copy replaces an older one's.
-  function registerLinks() {
+  function registerPage() {
     const owner = shared();
     if (!owner || owner.__zzpeekLinks === ACTOR_VERSION) return;
     try {
@@ -186,29 +212,29 @@
       }
       const res = Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
       if (!res.hasSubstitution("zz-peekflow")) res.setSubstitution("zz-peekflow", modUri);
-      try { ChromeUtils.unregisterWindowActor(ACTOR); } catch {}
+      for (const name of [ACTOR, ...OLD_ACTORS]) { try { ChromeUtils.unregisterWindowActor(name); } catch {} }
       ChromeUtils.registerWindowActor(ACTOR, {
-        parent: { esModuleURI: `resource://zz-peekflow/links-parent.sys.mjs?v=${ACTOR_VERSION}` },
-        child: { esModuleURI: `resource://zz-peekflow/links-child.sys.mjs?v=${ACTOR_VERSION}` },
+        parent: { esModuleURI: `resource://zz-peekflow/page-parent.sys.mjs?v=${ACTOR_VERSION}` },
+        child: { esModuleURI: `resource://zz-peekflow/page-child.sys.mjs?v=${ACTOR_VERSION}` },
         messageManagerGroups: ["browsers"],
         // Pages run in site-isolated processes; the answer is only data, checked above.
         safeForUntrustedWebProcess: true,
       });
       owner.__zzpeekLinks = ACTOR_VERSION;
-    } catch (e) { console.warn("[Peekflow] link reader unavailable:", e); }
+    } catch (e) { console.warn("[Peekflow] page reader unavailable:", e); }
   }
-  function unregisterLinks() {
+  function unregisterPage() {
     let others = false;
     try { others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && w.Peekflow); } catch {}
     if (others) return;
-    try { ChromeUtils.unregisterWindowActor(ACTOR); } catch {}
+    for (const name of [ACTOR, ...OLD_ACTORS]) { try { ChromeUtils.unregisterWindowActor(name); } catch {} }
     const owner = shared();
     if (owner) delete owner.__zzpeekLinks;
   }
   // Asked alongside the drawing, bounded so an unload never waits on a page.
-  function askLinks(global) {
+  function askPage(global) {
     let ask;
-    try { ask = global.getActor(ACTOR).sendQuery("links").then(answer => cleanLinks(answer?.links), () => null); }
+    try { ask = global.getActor(ACTOR).sendQuery("capture").then(answer => ({ links: cleanLinks(answer?.links), items: cleanItems(answer?.items) }), () => null); }
     catch { return Promise.resolve(null); }
     return Promise.race([ask, new Promise(resolve => window.setTimeout?.(() => resolve(null), 300) ?? resolve(null))]);
   }
@@ -230,9 +256,10 @@
     }
     return id;
   }
-  function storeView(tab, blob, at = Date.now(), disk = false, alpha = false, links = null) {
+  function storeView(tab, blob, at = Date.now(), disk = false, alpha = false, page = null) {
+    const links = page?.links || null, items = page?.items || null;
     views.delete(tab);
-    views.set(tab, { blob, at, alpha, links });
+    views.set(tab, { blob, at, alpha, links, items });
     trimViews();
     if (!disk || !keepViews()) return;
     const id = viewId(tab, true);
@@ -244,7 +271,7 @@
       await IOUtils.write(PathUtils.join(viewDir(), id + ext), new Uint8Array(buf), { tmpPath: PathUtils.join(viewDir(), id + ".tmp") });
       for (const other of VIEW_EXTS) if (other !== ext) await IOUtils.remove(PathUtils.join(viewDir(), id + other), { ignoreAbsent: true });
       const linksPath = PathUtils.join(viewDir(), id + ".json");
-      if (links?.length) await IOUtils.writeJSON(linksPath, { links }, { tmpPath: linksPath + ".tmp" });
+      if (links?.length || items?.length) await IOUtils.writeJSON(linksPath, { links, items }, { tmpPath: linksPath + ".tmp" });
       else await IOUtils.remove(linksPath, { ignoreAbsent: true });
     }).catch(() => {});
   }
@@ -267,9 +294,9 @@
       try {
         const [bytes, info] = await Promise.all([IOUtils.read(path), IOUtils.stat(path)]);
         const alpha = ext === ".webp";
-        let links = null;
-        try { links = cleanLinks((await IOUtils.readJSON(PathUtils.join(viewDir(), id + ".json")))?.links); } catch {}
-        const view = { blob: new Blob([bytes], { type: alpha ? "image/webp" : "image/jpeg" }), at: info.lastModified || 0, alpha, links };
+        let links = null, items = null;
+        try { const page = await IOUtils.readJSON(PathUtils.join(viewDir(), id + ".json")); links = cleanLinks(page?.links); items = cleanItems(page?.items); } catch {}
+        const view = { blob: new Blob([bytes], { type: alpha ? "image/webp" : "image/jpeg" }), at: info.lastModified || 0, alpha, links, items };
         if (!views.has(tab)) { views.set(tab, view); trimViews(); }
         return view;
       } catch {}
@@ -299,9 +326,9 @@
     const state = stateOf(tab);
     const storable = keepViews() && window.PageThumbs?.shouldStoreThumbnail
       ? window.PageThumbs.shouldStoreThumbnail(tab.linkedBrowser).catch(() => false) : Promise.resolve(false);
-    let bitmap = null, disk = false, links = null;
+    let bitmap = null, disk = false, page = null;
     const alpha = seeThrough();
-    try { [bitmap, disk, links] = await Promise.all([global.drawSnapshot(null, Math.min(window.devicePixelRatio || 1, 2), alpha ? "transparent" : "white"), storable, wantView ? askLinks(global) : null]); }
+    try { [bitmap, disk, page] = await Promise.all([global.drawSnapshot(null, Math.min(window.devicePixelRatio || 1, 2), alpha ? "transparent" : "white"), storable, wantView ? askPage(global) : null]); }
     catch { return; }
     try {
       if (!bitmap || !canView(tab) || !sameState(tab, state)) return;
@@ -310,7 +337,7 @@
       full.getContext("2d").drawImage(bitmap, 0, 0);
       const at = Date.now();
       // Encoding runs on after the tab is gone; only the drawing needed the page.
-      if (wantView) blobOf(full, 0.85, alpha).then(blob => { if (blob && viewsOn()) storeView(tab, blob, at, disk, alpha, links); });
+      if (wantView) blobOf(full, 0.85, alpha).then(blob => { if (blob && viewsOn()) storeView(tab, blob, at, disk, alpha, page); });
       if (wantShot) {
         const dpr = window.devicePixelRatio || 1, small = document.createElementNS(HTML, "canvas");
         small.width = Math.round(280 * dpr); small.height = Math.round(140 * dpr);
@@ -392,7 +419,7 @@
     el.style.borderRadius = radius;
     const label = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-label" });
     el.append(label);
-    preview = { tab, el, img: null, url: null, loading: false, timer: null, label };
+    preview = { tab, el, img: null, url: null, loading: false, timer: null, label, view: null, replay: newReplay() };
     const backing = getComputedStyle(gBrowser.selectedBrowser).backgroundColor;
     const show = view => {
       if (!preview || preview.tab !== tab) return;
@@ -449,22 +476,92 @@
     window.removeEventListener("TabAttrModified", drawn, true);
     window.removeEventListener("SSTabRestored", drawn, true);
   }
-  // Selected now: the picture stays over the page until it is drawn. `after`
-  // runs once the tab's own page is back (following a link from it).
-  function load(after = null) {
+  // ---- using the picture like the page ------------------------------------------
+  // Anything done to the picture other than following a link makes the tab the
+  // one in use: it loads, and once its page is back, what was done to the
+  // picture is done again there (the click, the scroll, the keys), and media
+  // go back to their time. `navigate` sends the tab straight to a link instead:
+  // it runs right after the tab is selected, ahead of the old page, which then
+  // never loads. The picture stays over the page until it is drawn.
+  function load({ click = null, navigate = null } = {}) {
     if (!preview || preview.loading) return;
     leftLinks();
-    if (after) whenRestored(preview.tab, after);
+    const tab = preview.tab, replay = preview.replay;
     preview.loading = true;
     preview.el.classList.add("zzpeek-loading");
     preview.label.textContent = "Loading…";
     window.removeEventListener("mousedown", interacted, true);
-    window.removeEventListener("wheel", interacted, true);
-    window.removeEventListener("keydown", keyed, true);
     window.addEventListener("TabAttrModified", drawn, true);
     window.addEventListener("SSTabRestored", drawn, true);
     preview.timer = setTimeout(fade, 10000);
-    if (!preview.tab.selected) gBrowser.selectedTab = preview.tab;
+    if (navigate) {
+      window.removeEventListener("wheel", interacted, true);
+      window.removeEventListener("keydown", keyed, true);
+      prepareNavigation(tab);
+      if (!tab.selected) gBrowser.selectedTab = tab;
+      navigate();
+      return;
+    }
+    // Scrolls go on being kept for the page while it loads; keys too, when
+    // you were typing or pressed a field, until the page has them.
+    if (click) replay.click = click;
+    replay.media = mediaOf(preview.view);
+    if (replay.keys.length || click?.item?.kind === "field") holdKeys(replay);
+    whenRestored(tab, () => sendReplay(tab, replay));
+    if (!tab.selected) gBrowser.selectedTab = tab;
+  }
+  // Keys meant for the page, kept from the moment it starts loading until it
+  // has taken the ones before them (the field is focused), then typed there.
+  const pageFocused = () => {
+    const focused = document.activeElement;
+    return focused === gBrowser.selectedBrowser || focused === document.documentElement || focused === document.body || focused?.localName === "browser";
+  };
+  const isShortcut = event => event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key);
+  const MODIFIER_KEYS = ["Shift", "Alt", "Control", "Meta", "OS", "AltGraph", "CapsLock", "Escape"];
+  function holdKeys(replay) {
+    if (replay.onKey) return;
+    replay.onKey = event => {
+      if (replay.done || MODIFIER_KEYS.includes(event.key) || isShortcut(event) || !pageFocused() || replay.keys.length >= 200) return;
+      event.preventDefault(); event.stopPropagation();
+      replay.keys.push({ key: event.key, code: event.code, keyCode: event.keyCode });
+    };
+    window.addEventListener("keydown", replay.onKey, true);
+    replay.keyTimer = setTimeout(() => releaseKeys(replay), 15000);
+  }
+  function releaseKeys(replay) {
+    replay.done = true;
+    clearTimeout(replay.keyTimer);
+    if (replay.onKey) window.removeEventListener("keydown", replay.onKey, true);
+    replay.onKey = null;
+  }
+  const mediaOf = view => (view?.items || []).filter(item => item.kind === "media");
+  const newReplay = () => ({ click: null, scroll: null, keys: [], media: [], sent: false, done: false, onKey: null, keyTimer: null });
+  // What the last replay did (for a probe or the console: Peekflow.lastReplay()).
+  let lastReplay = null;
+  function sendReplay(tab, replay) {
+    replay.sent = true;
+    if (!preview || preview.replay === replay) window.removeEventListener("keydown", keyed, true);
+    const { media, click, scroll } = replay, keys = replay.keys.splice(0);
+    if (!media.length && !click && !scroll && !keys.length) { releaseKeys(replay); return; }
+    const ask = data => {
+      try { return tab.linkedBrowser.browsingContext.currentWindowGlobal.getActor(ACTOR).sendQuery("replay", data); }
+      catch (e) { return Promise.reject(e); }
+    };
+    ask({ media, click, scroll, keys }).then(result => {
+      lastReplay = result;
+      // Keys typed while the page was taking the first ones follow them; any
+      // after this go to the page directly.
+      const later = replay.keys.splice(0);
+      releaseKeys(replay);
+      if (later.length) ask({ keys: later }).catch(() => {});
+    }, e => { lastReplay = { error: String(e) }; releaseKeys(replay); });
+  }
+  // Straight to a link: the tab's history comes back first, its old page one
+  // step back and marked as used (as a click on that page leaves it), so Back
+  // returns to it; that page itself is not loaded.
+  function prepareNavigation(tab) {
+    try { if (!tab.linkedPanel) (gBrowser.insertBrowser || gBrowser._insertBrowser)?.call(gBrowser, tab); } catch {}
+    try { const history = tab.linkedBrowser.browsingContext.sessionHistory; history.getEntryAtIndex(history.index).hasUserInteraction = true; } catch {}
   }
   function drawn(event) {
     const tab = preview?.tab;
@@ -503,35 +600,46 @@
     window.addEventListener("TabAttrModified", changed, true);
     timer = setTimeout(finish, 10000);
   }
-  // The link under the pointer. The picture fills the page area from its top
-  // left corner (object-fit: cover), so a point maps back to the page's own
-  // window by one scale.
-  function linkAt(event) {
-    const img = preview?.img, links = preview?.view?.links;
-    if (!img || !links?.length || !img.naturalWidth || !img.naturalHeight) return null;
+  // Where on the page a point of the picture is. The picture fills the page
+  // area from its top left corner (object-fit: cover), so a point maps back to
+  // the page's own window by one scale, as fractions of it.
+  function pointAt(event) {
+    const img = preview?.img;
+    if (!img?.naturalWidth || !img.naturalHeight) return null;
     const r = img.getBoundingClientRect(), k = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
     const fx = (event.clientX - r.left) / k / img.naturalWidth, fy = (event.clientY - r.top) / k / img.naturalHeight;
-    if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) return null;
+    return fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 ? { fx, fy } : null;
+  }
+  // What is under that point: the smallest link or control there.
+  function hitAt(point) {
+    const view = preview?.view;
+    if (!point || !view) return null;
+    const { fx, fy } = point, inside = ([x1, y1, x2, y2]) => fx >= x1 && fx <= x2 && fy >= y1 && fy <= y2;
     let best = null, area = Infinity;
-    for (const link of links) {
-      for (const [x1, y1, x2, y2] of link.rects) {
-        const size = (x2 - x1) * (y2 - y1);
-        if (fx >= x1 && fx <= x2 && fy >= y1 && fy <= y2 && size < area) { best = link; area = size; }
-      }
-    }
+    const consider = (rect, hit) => {
+      const size = (rect[2] - rect[0]) * (rect[3] - rect[1]);
+      if (inside(rect) && size < area) { best = hit; area = size; }
+    };
+    for (const link of view.links || []) for (const rect of link.rects) consider(rect, { link });
+    for (const item of view.items || []) consider(item.rect, { item });
     return best;
   }
-  // Over a link, as on the page: the pointer hand and the link's address in
-  // the status panel (which also lets Zen Turbo warm it).
+  const linkAt = event => hitAt(pointAt(event))?.link || null;
+  // Over the picture, as over the page: its pointer (a hand on links, a text
+  // cursor on fields) and, over a link, its address in the status panel (which
+  // also lets Zen Turbo warm it).
   let overHref = "";
   function hovered(event) {
-    const href = preview && !preview.loading ? linkAt(event)?.href || "" : "";
+    if (!preview || preview.loading) return;
+    const hit = hitAt(pointAt(event)), href = hit?.link?.href || "";
+    preview.el.style.cursor = hit?.link ? hit.link.cursor || "pointer" : hit?.item?.cursor || "";
     if (href === overHref) return;
     overHref = href;
-    preview?.el.toggleAttribute("zzpeek-over-link", !!href);
+    preview.el.toggleAttribute("zzpeek-over-link", !!href);
     try { window.XULBrowserWindow?.setOverLink(href); } catch {}
   }
   function leftLinks() {
+    if (preview) preview.el.style.cursor = "";
     if (!overHref) return;
     overHref = "";
     preview?.el.removeAttribute("zzpeek-over-link");
@@ -540,61 +648,99 @@
   const referrerFor = page => {
     try { return new (Components.Constructor("@mozilla.org/referrer-info;1", "nsIReferrerInfo", "init"))(Ci.nsIReferrerInfo.EMPTY, true, page); } catch { return null; }
   };
-  // A link on the picture works as on the page: the tab becomes the one in
-  // use (it loads), then the link opens in it, or in a new tab with the
-  // middle button, Ctrl or Cmd, or when the link opens one itself. The
-  // referrer follows Firefox's default policy, as a click on the page would.
+  // A link on the picture works as on the page, by Firefox's default
+  // referrer policy and from the page's own origin:
+  //  - already open in another tab: Tab Router switches there, as for a click
+  //    on the page, and this tab stays unloaded;
+  //  - the middle button, Ctrl or Cmd, or a link that opens its own tab: a new
+  //    tab next to this one (in its folder), which stays unloaded;
+  //  - otherwise this tab goes straight to the link.
   function follow(link, newTab) {
     const tab = preview.tab;
     let uri;
     try { uri = Services.io.newURI(link.href); } catch { load(); return; }
     if (uri.scheme !== "https" && uri.scheme !== "http") { load(); return; }
-    if (!newTab && !link.blank) {
-      load(() => {
-        const browser = tab.linkedBrowser;
-        // The click was on this page (its picture): mark its history entry as
-        // used, as a click on the page itself would, or Back skips over it
-        // (Firefox passes over entries never interacted with).
-        try { const history = browser.browsingContext.sessionHistory; history.getEntryAtIndex(history.index).hasUserInteraction = true; } catch {}
-        try { browser.loadURI(uri, { triggeringPrincipal: browser.contentPrincipal, referrerInfo: referrerFor(browser.currentURI) }); }
-        catch (e) { console.warn("[Peekflow] cannot follow link:", e); }
-      });
-      return;
-    }
+    const userContextId = tab.userContextId || 0;
+    try { if (window.TabRouter?.switchIfOpen?.(link.href, userContextId, tab)) { endPreview(); return; } } catch {}
     let page = null;
     try { page = tab.linkedBrowser.currentURI; } catch {}
-    load();
+    const attrs = { userContextId, privateBrowsingId: privateWindow ? 1 : 0 };
+    let triggeringPrincipal;
     try {
-      const userContextId = tab.userContextId || 0;
-      const principal = page ? Services.scriptSecurityManager.createContentPrincipal(page, { userContextId, privateBrowsingId: privateWindow ? 1 : 0 })
-        : Services.scriptSecurityManager.createNullPrincipal({ userContextId });
-      const params = { triggeringPrincipal: principal, referrerInfo: page ? referrerFor(page) : null, relatedToCurrent: true, userContextId, private: privateWindow };
-      if (typeof window.openLinkIn === "function") window.openLinkIn(link.href, "tab", params);
-      else window.URILoadingHelper.openLinkIn(window, link.href, "tab", params);
-    } catch (e) { console.warn("[Peekflow] cannot open link:", e); }
+      triggeringPrincipal = page && (page.scheme === "https" || page.scheme === "http")
+        ? Services.scriptSecurityManager.createContentPrincipal(page, attrs) : Services.scriptSecurityManager.createNullPrincipal(attrs);
+    } catch { load(); return; }
+    const referrerInfo = page ? referrerFor(page) : null;
+    if (newTab || link.blank) {
+      const background = newTab ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)
+        : Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false);
+      openBeside(tab, link.href, { triggeringPrincipal, referrerInfo, userContextId }, background);
+      return;
+    }
+    load({ navigate: () => {
+      try { tab.linkedBrowser.loadURI(uri, { triggeringPrincipal, referrerInfo }); }
+      catch (e) { console.warn("[Peekflow] cannot follow link:", e); }
+    } });
   }
-  // Clicking, scrolling or typing on the picture loads the tab; the press
-  // itself goes nowhere (the page under it is the old one), except that a
-  // click on a link follows it.
+  function openBeside(tab, href, params, background) {
+    const group = tab.group?.hasAttribute?.("split-view-group") ? tab.group.group : tab.group;
+    const options = { ...params, inBackground: background, tabIndex: gBrowser.tabs.indexOf(tab) + 1 };
+    if (group) options.tabGroup = group;
+    let added = null;
+    try { added = gBrowser.addTab(href, options); } catch (e) { console.warn("[Peekflow] cannot open link:", e); return; }
+    // Opened from this tab, as a link on its page would have: Groupflow keeps
+    // it where it was put, and Firefox can return to this tab when it closes.
+    if (added && !added.openerTab) { try { added.openerTab = tab; } catch {} }
+    if (added && !background) gBrowser.selectedTab = added;
+  }
+  // Wheel and window-level presses on the picture. A press on a link follows
+  // it; any other press, the wheel and typing load the tab and are done again
+  // on its page (shift and alt are left out of a replayed click: they are the
+  // wheel-switching keys).
+  const MODIFIERS = event => (event.ctrlKey ? 2 : 0) | (event.metaKey ? 8 : 0);
   function interacted(event) {
     if (!preview || !preview.el.contains(event.originalTarget?.nodeType === 1 ? event.originalTarget : event.originalTarget?.parentElement)) return;
+    const replay = preview.replay;
+    if (event.type === "wheel") {
+      if (replay.sent) return;
+      event.preventDefault(); event.stopPropagation();
+      const point = pointAt(event), unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (gBrowser.tabpanels?.clientHeight || 600) : 1;
+      if (point) {
+        replay.scroll ??= { fx: point.fx, fy: point.fy, dx: 0, dy: 0 };
+        replay.scroll.dx += (event.deltaX || 0) * unit;
+        replay.scroll.dy += (event.deltaY || 0) * unit;
+      }
+      if (!preview.loading) load();
+      return;
+    }
     event.preventDefault(); event.stopPropagation();
-    const link = event.type === "mousedown" && (event.button === 0 || event.button === 1) ? linkAt(event) : null;
-    if (link) follow(link, event.button === 1 || event.ctrlKey || event.metaKey);
-    else load();
+    if (preview.loading) return;
+    const point = pointAt(event), hit = hitAt(point);
+    if (hit?.link && (event.button === 0 || event.button === 1)) { follow(hit.link, event.button === 1 || event.ctrlKey || event.metaKey); return; }
+    let click = null;
+    if (point && event.button === 0 && hit?.item) {
+      click = { fx: point.fx, fy: point.fy, button: event.button, modifiers: MODIFIERS(event) };
+      if (hit?.item) {
+        const [x1, y1, x2, y2] = hit.item.rect;
+        Object.assign(click, { item: hit.item, rx: (point.fx - x1) / (x2 - x1), ry: (point.fy - y1) / (y2 - y1) });
+      }
+    }
+    load({ click });
   }
   function keyed(event) {
     if (!preview) return;
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); endPreview(); return; }
-    if (["Shift", "Alt", "Control", "Meta", "OS", "AltGraph", "CapsLock"].includes(event.key)) return;
+    if (event.key === "Escape" && !preview.loading) { event.preventDefault(); event.stopPropagation(); endPreview(); return; }
+    if (MODIFIER_KEYS.includes(event.key)) return;
     // A shortcut (Ctrl+W, Ctrl+L, Ctrl+D, F5...) acts on the tab in use, as
     // on a page: the previewed tab becomes the current one, then the
     // shortcut goes on to Firefox as usual.
-    if (event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key)) { load(); return; }
-    // Typing meant for the page (not the address bar or the sidebar) loads it.
-    const focused = document.activeElement;
-    if (focused !== gBrowser.selectedBrowser && focused !== document.documentElement && focused !== document.body && focused?.localName !== "browser") return;
+    if (isShortcut(event)) { if (!preview.loading) load(); return; }
+    // Typing meant for the page (not the address bar or the sidebar) is kept
+    // and typed into the page once it is back.
+    if (preview.loading || !pageFocused()) return;
+    const replay = preview.replay;
     event.preventDefault(); event.stopPropagation();
+    replay.keys.push({ key: event.key, code: event.code, keyCode: event.keyCode });
     load();
   }
 
@@ -744,8 +890,8 @@
     window.addEventListener("TabClose", onClose, true);
     for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) { try { Services.obs.addObserver(purgeObserver, topic); } catch {} }
     hookUnload();
-    registerLinks();
-    window.Peekflow = { previewSwitch, previewing, endPreview };
+    registerPage();
+    window.Peekflow = { previewSwitch, previewing, endPreview, lastReplay: () => lastReplay };
     if (clearedOnShutdown() && !privateWindow) { try { IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {}); } catch {} }
     pruneTimer = window.setTimeout?.(() => { if (!retired) pruneViews(); }, 60000) ?? null;
   }
@@ -767,7 +913,7 @@
     endPreview();
     views.clear();
     try { if (window.Peekflow?.previewSwitch === previewSwitch) delete window.Peekflow; } catch {}
-    unregisterLinks();
+    unregisterPage();
     release();
   }
   instance.retire = cleanup;

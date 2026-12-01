@@ -21,8 +21,7 @@
   overflow: hidden;
   background: Canvas;
   color: CanvasText;
-  cursor: default;
-  &[zzpeek-over-link] { cursor: pointer; }
+  cursor: default;   /* the page's own pointer over its links and controls (set by the script) */
   opacity: 1;
   transition: opacity 180ms ease-out;
   &.zzpeek-gone { opacity: 0; pointer-events: none; }
@@ -64,7 +63,11 @@
   pointer-events: none;
   @media (forced-colors: active) { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
 }
-.zzpeek-loading .zzpeek-switch-label { opacity: 0.8; }
+/* The page as it was: the note fades after a moment and comes back while
+   the page loads. */
+.zzpeek-switch-label { animation: zzpeek-quiet 400ms ease-out 1600ms forwards; }
+@keyframes zzpeek-quiet { to { opacity: 0; } }
+.zzpeek-loading .zzpeek-switch-label { animation: none; opacity: 0.8; }
 /* The tab being previewed, in the list. */
 #navigator-toolbox .tabbrowser-tab[zzpeek-previewing] {
   outline: 2px solid var(--zzg-accent, var(--zen-primary-color, AccentColor)) !important;

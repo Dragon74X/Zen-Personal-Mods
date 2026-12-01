@@ -32,21 +32,46 @@ click to load" in the corner, and the tab is outlined in the list. With no
 picture you see its name and site instead. Keep stepping and the next tab shows
 the same way; a loaded tab is simply switched to.
 
-Click, scroll or type on the picture and the tab loads behind it; the picture
-fades once the page is drawn, so there is no blank flash. The first click or
-scroll only starts the load, as the page under it is not there yet. Escape, or
-switching to any other tab, puts the current tab back.
+The picture works like the page frozen at that moment. Right before a tab
+unloads, Peekflow also notes, from the page itself, what was on screen and
+usable: its links, buttons and other controls, fields, seek bars and media with
+their time (only the top page, only what is visible and not covered).
 
-The picture works like the page for its links. Right before a tab unloads,
-Peekflow also notes where its visible links are (from the page itself: only
-http(s) links on screen and not covered by something else). Over a link on the
-picture the pointer becomes a hand and the link's address shows in the status
-panel, as on the page. Clicking it loads the tab and then follows the link in
-it; the middle button, Ctrl or Cmd, or a link that opens its own tab, opens it
-in a new tab next to it. Elsewhere a click only loads the tab.
+- **Pointing** shows the page's own pointer (a hand on links, a text cursor on
+  fields) and, over a link, its address in the status panel (Zen Turbo warms it
+  as for a page).
+- **A link** works as on the page, from the page's own origin and with
+  Firefox's default referrer policy:
+  - already open in another tab: Tab Router switches there (as for a click on
+    the page) and this tab stays unloaded;
+  - with the middle button, Ctrl or Cmd, or a link that opens its own tab: a
+    new tab right after this one, in its folder, and this tab stays unloaded;
+  - otherwise this tab goes straight to the link. Its old page is not loaded
+    first; it stays one step back, so Back returns to it.
+- **Anything else** (a button, a play button, a seek bar, a field, the wheel,
+  typing) makes the tab the one in use: it loads behind the picture, and once
+  its page is back what you did is done again there, on the same control
+  (found again by where it was and its label; if something else is there now,
+  such as a banner that came with the reload, nothing is pressed). Typing and
+  scrolling done meanwhile follow. The picture fades once the page is drawn.
+- **Media** come back where they were: a paused video stays paused at its time,
+  unless the site already resumed it within two seconds of that (YouTube and
+  others resume on their own), and a press on play or the seek bar happens after
+  that, so it plays or seeks from there. Choosing an unloaded tab any other way
+  (its row, a shortcut) puts its media back the same way. An ad playing before
+  the video (a different length) is left alone.
+- **Shortcuts** act on the previewed tab, as on a page: Ctrl+W, Ctrl+L, Ctrl+D,
+  F5, Ctrl+Tab and the rest first make it the current tab, then run as usual.
+- Escape, or switching to any other tab, puts the current tab back. The note in
+  the corner fades after a moment and returns while the page loads.
 
-Shortcuts act on the previewed tab, as on a page: Ctrl+W, Ctrl+L, Ctrl+D, F5,
-Ctrl+Tab and the rest first make it the current tab, then run as usual.
+What a picture cannot do, as it is not the page: hover menus, text selection,
+dragging, anything inside frames (many embedded players), canvas games, and
+right-click (it loads the page; right-click again for its menu). A replayed
+press reaches the page as page events after the page is given a user
+activation; Firefox no longer lets the browser synthesize real mouse input
+without moving your pointer, so a page that accepts only real input ignores it
+(the tab is loaded and the next press works).
 
 The picture covers only the page area and sits below everything Zen floats
 over the page: the sidebar (also when compact mode floats it over the page),
@@ -95,8 +120,10 @@ are gone when it closes. Nothing reaches the disk unless **Keep last views after
 a restart** is on, and then only under the rule above. Tabs restored at startup
 have no picture unless that setting saved one.
 
-A picture's links are kept with it, in memory, and beside it on disk
-(`<id>.json`) only when the picture itself is saved under the rule above.
+What a picture notes about its page (links, controls with their labels, media
+times) is kept with it, in memory, and beside it on disk (`<id>.json`) only
+when the picture itself is saved under the rule above. A private window keeps
+it in memory only, gone when the window closes. Nothing is sent anywhere.
 
 Saved pictures follow Firefox's clearing too: closing a tab deletes its file;
 **Clear browsing history** (or Clear Recent History) deletes them all;

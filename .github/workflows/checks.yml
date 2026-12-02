@@ -25,3 +25,6 @@ jobs:
         run: ./tools/native-blur-worker.test.ps1
       - name: Exercise real file handoff with reader-held Windows files
         run: node --test tools/native-blur-ipc.test.mjs
+      - name: Corner probe worker photographs its own window (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tools/corner-probe-worker.test.ps1

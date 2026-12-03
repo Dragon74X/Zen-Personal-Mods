@@ -77,6 +77,8 @@
     // 1) the picture, and a click through Windows itself
     report.steps.shown = !!win.Peekflow?.previewSwitch?.(target);
     await wait(900);
+    // Peekflow 1.7 and later: a tab with no last view loads instead (nothing to click).
+    if (!overlay() && !state().unloaded) { loadedByUs = true; report.steps.loadedInstead = true; }
     report.steps.layers = layers();
     seen.length = 0;
     if (overlay()) {

@@ -127,6 +127,11 @@ rim and other colours are kept.
 **Dim unloaded Essentials** and **Dim unloaded pinned tabs** (both off) leave
 those at full strength while unloaded; they keep the Unloaded tint as the cue.
 
+While Peekflow shows an unloaded tab by its last view, that tab takes the
+**Selected** state (not the Unloaded one) and the tab still loaded under the
+picture takes the Unselected or Hovered one: the list shows the tab you are
+looking at.
+
 Keep a real gap between the selected and unselected tints. Past roughly 20% on
 the unselected value the two states stop being distinguishable. If you prefer
 subtle tints, turn on **Accent bar on the selected tab** instead — a bar reads

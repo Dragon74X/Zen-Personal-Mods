@@ -28,9 +28,21 @@ With **Switch to unloaded tabs by their last view** (on) and Groupflow's
 **Switch tabs with the wheel while holding** (Shift by default), stepping onto
 an unloaded tab does not load it. The page area shows it as it was right
 before it unloaded, the whole visible page, with "Last view · 5 minutes ago ·
-click to load" in the corner, and the tab is outlined in the list. With no
-picture you see its name and site instead. Keep stepping and the next tab shows
-the same way; a loaded tab is simply switched to.
+click to load" in the corner. Keep stepping and the next tab shows the same
+way; a loaded tab is simply switched to.
+
+In the list that tab is the current one, as a tab you switch to is: it takes
+the selected look (Zen's own, and Glassflow's), its row is brought into view
+(Groupflow scrolls its folder to it, holds it at the folder's edge and lights
+it on the folder's line), and the tab still loaded under the picture gives the
+look up until you go back to it.
+
+A tab with no picture (not loaded since the browser started, or its picture
+has gone) has nothing to show, so it loads, as a tab stepped onto always did,
+once the stepping rests on it for about a fifth of a second. Passing over it
+loads nothing: the list shows where you are and the page area keeps what it
+showed. A picture still being made (the tab unloaded a moment ago) or kept in
+the profile is waited for and shown instead.
 
 The picture works like the page frozen at that moment. Right before a tab
 unloads, Peekflow also notes, from the page itself, what was on screen and
@@ -53,7 +65,13 @@ their time (only the top page, only what is visible and not covered).
   its page is back what you did is done again there, on the same control
   (found again by where it was and its label; if something else is there now,
   such as a banner that came with the reload, nothing is pressed). Typing and
-  scrolling done meanwhile follow. The picture fades once the page is drawn.
+  scrolling done meanwhile follow. The picture fades once the page has loaded,
+  or about a second after the page has drawn when the rest of its load is slow
+  (a late image or advert used to keep the picture, and every press, for up to
+  ten seconds). A press on a control and media then happen at that moment; a
+  scroll, typing and a press on a field still wait for Firefox to finish
+  restoring the page (it puts back where the page was scrolled and what its
+  fields held), and are dropped if you have pressed the page itself by then.
 - **Media** come back where they were: a paused video stays paused at its time,
   unless the site already resumed it within two seconds of that (YouTube and
   others resume on their own), and a press on play or the seek bar happens after

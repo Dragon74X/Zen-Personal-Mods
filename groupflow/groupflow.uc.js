@@ -2149,6 +2149,13 @@
     return g.tagName === "tab-group" && !g.hasAttribute("split-view-group")
       ? g.querySelector(":scope > .tab-group-container") : null;
   }
+  // The tab the list treats as current. While Peekflow shows an unloaded tab
+  // by its last view that tab is (it takes the selected look, zzpeek-previewing)
+  // and the tab still selected under the picture is not (zzpeek-away):
+  // folders scroll to it, hold it in view and light it as they do a tab you
+  // switch to.
+  const currentTab = () => window.Peekflow?.previewing?.() ?? gBrowser.selectedTab;
+  const CURRENT = ".tabbrowser-tab:is([selected]:not([zzpeek-away]), [visuallyselected])";
   // The rows of a box, once each: a split view is one row, its halves and its
   // own hidden header included.
   function boxRows(box, selector) {
@@ -2173,7 +2180,7 @@
   // Where it rests: after the row before it, or at the top of its folder.
   function restTop(row, r) {
     const held = row.matches?.(".tabbrowser-tab[split-view]") ? row.closest("tab-group[split-view-group]") : row;
-    if (!held?.matches?.(".tabbrowser-tab:is([selected], [visuallyselected]), tab-group[split-view-group]") ||
+    if (!held?.matches?.(`${CURRENT}, tab-group[split-view-group]`) ||
         getComputedStyle(held).position !== "sticky") return r.top;
     const px = (el, side) => parseFloat(getComputedStyle(el)[side]) || 0;
     const inside = held === row ? 0 : r.top - held.getBoundingClientRect().top;
@@ -2330,8 +2337,7 @@
     for (const row of boxRows(box, ".tabbrowser-tab, .tab-group-label-container")) {
       const r = row.getBoundingClientRect();
       if (!r.height) continue;
-      if (row.matches(".tabbrowser-tab:is([selected], [visuallyselected])") ||
-          row.querySelector?.(":scope > .tab-group-container > .tabbrowser-tab:is([selected], [visuallyselected])")) continue;   // held in view
+      if (row.matches(CURRENT) || row.querySelector?.(`:scope > .tab-group-container > ${CURRENT}`)) continue;   // held in view
       if (r.bottom <= view.top + 1) above++; else if (r.top >= view.bottom - 1) below++;
     }
     if (!above && !below) { chip?.remove(); return; }
@@ -2496,7 +2502,7 @@
   function lightLists() {
     listFrame = 0;
     const glow = bool("scroll-glow", true);
-    const sel = glow && num("glow-follows", 1) === 1 ? gBrowser.selectedTab : null;
+    const sel = glow && num("glow-follows", 1) === 1 ? currentTab() : null;
     const lit = [];
     // Only the space on screen. The others stay laid out, so measuring them
     // cost a pass over every folder in every space on each frame of a glide;
@@ -2721,7 +2727,7 @@
     if (!measured) return null;
     const y = box.scrollTop;
     let choices = measured.positions;
-    const selected = box.querySelector(".tabbrowser-tab[selected]");
+    const selected = box.querySelector(".tabbrowser-tab[zzpeek-previewing]") ?? box.querySelector(".tabbrowser-tab[selected]:not([zzpeek-away])");
     const r = selected?.getBoundingClientRect();
     if (r?.height && !keep) {
       const top = restTop(selected, r) - box.getBoundingClientRect().top + y, bottom = top + r.height;
@@ -2783,11 +2789,16 @@
   const onFitEvent = event => {
     if (isCopy(event.target)) return;
     // A selected tab glides into view at once, so switching tabs by scrolling keeps up.
-    const box = event.type === "TabSelect" && topBoxes().find(b => b.contains(event.target));
+    // So does a tab Peekflow shows by its last view, and the selected tab
+    // again when that ends.
+    const shown = event.type === "ZzPeekPreview";
+    const select = event.type === "TabSelect" || shown;
+    const now = shown ? currentTab() : event.target;
+    const box = select && topBoxes().find(b => b.contains(now));
     if (event.type === "TabSelect") {
       for (const tab of [event.target, event.detail?.previousTab])
         for (let g = tab?.group; g; g = g.group) tabFacts.delete(g);
-    } else {
+    } else if (!shown) {                    // a preview changes no tab, only which one is current
       tabFacts = new WeakMap();
       if (!["TabGroupCollapse", "TabGroupExpand"].includes(event.type)) countsDirty = true;
     }
@@ -2797,9 +2808,9 @@
       if (bool("connector-scroll", true)) fitBox(box, false, true);
     }
     lightSoon();
-    fitSoon(event.type === "TabSelect");
+    fitSoon(select);
   };
-  const FIT_EVENTS = ["TabSelect", "TabOpen", "TabClose", "TabGroupCollapse", "TabGroupExpand",
+  const FIT_EVENTS = ["TabSelect", "ZzPeekPreview", "TabOpen", "TabClose", "TabGroupCollapse", "TabGroupExpand",
                       "TabGrouped", "TabUngrouped", "FolderGrouped", "FolderUngrouped", "TabGroupCreate", "TabGroupRemoved", "TabMove", "TabPinned", "TabUnpinned",
                       "TabBrowserDiscarded", "SSTabRestoring", "SSTabRestored"];   // a folder's line rests at its top once nothing in it is loaded
   // Scrolls this mod did not start, such as a selected tab brought into view.

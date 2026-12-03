@@ -320,7 +320,7 @@
 
 /* The group holding the selected tab. */
 @media (-moz-pref("zzgroup.active.boost")) {
-  :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]):where(:has(.tabbrowser-tab[selected])) > .tab-group-label-container:not(:hover) {
+  :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]):where(:has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [zzpeek-previewing]))) > .tab-group-label-container:not(:hover) {
     --zzgf-saved-tint-factor: calc(var(--zzgroup-active-tint, 25%) * 4);
     background-image:
       linear-gradient(var(--zzgf-dir),
@@ -1475,7 +1475,7 @@
     @media (-moz-pref("zzgroup.subfolder.inactive.rim-direction", 8)) { --zzgf-state-rim-dir: 225deg; }
     @media (-moz-pref("zzgroup.subfolder.inactive.glow")) { --zzgf-state-glow: 0 2px 12px color-mix(in srgb, var(--zzgf-accent) 35%, transparent); }
 
-    :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected], [visuallyselected])) > &:not(:hover) {
+    :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [visuallyselected])) > &:not(:hover) {
       --zzgf-state-tint: var(--zzgroup-subfolder-active-tint, 25%);
       --zzgf-state-a: color-mix(in srgb, var(--zzgf-accent) var(--zzgf-state-tint), transparent);
       --zzgf-state-b: transparent;
@@ -1575,7 +1575,7 @@
     backdrop-filter: none !important;
 
     /* Keep the selected tab's breadcrumb legible, including while hovered. */
-    :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected], [visuallyselected])) > & {
+    :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [visuallyselected])) > & {
       opacity: 1 !important;
       filter: none !important;
     }
@@ -1650,7 +1650,7 @@
       box-shadow: none !important;
       backdrop-filter: none !important;
 
-      :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected], [visuallyselected])) > & {
+      :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [visuallyselected])) > & {
         opacity: 1 !important;
         filter: none !important;
       }
@@ -1829,8 +1829,8 @@
    together. The backing follows the sticky state from the first frame. */
 @media (-moz-pref("zzgroup.connector-scroll")) {
   #navigator-toolbox tab-group:not([split-view-group]):not(tab-group tab-group) > .tab-group-container[zzgf-glow] :is(
-    .tabbrowser-tab:not([split-view]):is([selected], [visuallyselected]),
-    tab-group[split-view-group]:has(> .tab-group-container > .tabbrowser-tab:is([selected], [visuallyselected]))) {
+    .tabbrowser-tab:not([split-view]):is([selected]:not(:where([zzpeek-away])), [visuallyselected]),
+    tab-group[split-view-group]:has(> .tab-group-container > .tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [visuallyselected]))) {
     position: sticky !important;
     top: 0;
     bottom: 0;

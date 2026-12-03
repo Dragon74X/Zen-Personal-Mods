@@ -157,7 +157,11 @@ sidebar's tabs steps to the next or previous tab, one tab a notch, folded tabs
 skipped. Let go and the wheel scrolls as usual. Folders hold their order until
 you let go. With Peekflow, an unloaded tab is shown by its last view instead of
 loading (Peekflow's **Switch to unloaded tabs by their last view**); it loads
-once you click, scroll or type on it. Turn off Firefox's always-on switching
+once you click, scroll or type on it. In the list it is the current tab
+meanwhile, as a tab you switch to is: its folder scrolls to it, holds it in view
+at the folder's edge and lights it on its line, and the tab still loaded under
+the picture is an ordinary row until you go back to it. A tab with no last view
+loads once you stop on it. Turn off Firefox's always-on switching
 (`toolkit.tabbox.switchByScrolling`) to use only this. Ctrl is Zen's space
 switching, so it is not offered.
 

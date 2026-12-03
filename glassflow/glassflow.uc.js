@@ -246,15 +246,24 @@
     // corner-shape is superellipse(K): round 1, squircle 2, bevel 0, scoop -1,
     // notch -infinity, square infinity. Its curve crosses the diagonal
     // r·(1 - 2^(-1/2^K)) in from both edges; a blurred rectangle cut at half
-    // alpha crosses it 0.545 sigma in.
+    // alpha crosses it 0.545 sigma in. One cut serves all four corners, so the
+    // deepest corner sets it: nothing blurred may show outside the panel. A
+    // shallower corner, and the inward shapes (bevel, scoop, notch), which a
+    // convex cut can only follow from inside, keep a sliver of sharp page
+    // under the panel for its own backdrop blur.
     const SHAPES = { round: 1, squircle: 2, bevel: 0, scoop: -1, notch: -Infinity, square: Infinity };
+    const CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
     const cornerDepth = cs => {
-      const radius = parseFloat(cs.borderTopLeftRadius) || 0;
-      const shape = String(cs.cornerTopLeftShape || cs.cornerShape || "round").trim().split(/\s+(?![^(]*\))/)[0];
-      const value = shape.match(/^superellipse\(\s*([^)\s]+)\s*\)$/)?.[1];
-      let k = shape in SHAPES ? SHAPES[shape] : /^-?infinity$/i.test(value) ? (value[0] === "-" ? -Infinity : Infinity) : parseFloat(value);
-      if (Number.isNaN(k)) k = 1;
-      return radius * (1 - 2 ** (-1 / 2 ** k));
+      // The shorthand repeats missing values the way border-radius does.
+      const all = String(cs.cornerShape || "round").trim().split(/\s+(?![^(]*\))/);
+      return Math.max(...CORNERS.map((corner, i) => {
+        const radius = parseFloat(cs[`border${corner}Radius`]) || 0;
+        const shape = String(cs[`corner${corner}Shape`] || all[i] || (i === 3 && all[1]) || all[0]).trim();
+        const value = shape.match(/^superellipse\(\s*([^)\s]+)\s*\)$/)?.[1];
+        let k = shape in SHAPES ? SHAPES[shape] : /^-?infinity$/i.test(value) ? (value[0] === "-" ? -Infinity : Infinity) : parseFloat(value);
+        if (Number.isNaN(k)) k = 1;
+        return radius * (1 - 2 ** (-1 / 2 ** k));
+      }));
     };
     // Follows the panel every frame while it slides, in and out, so the blur
     // moves with it and stays until it has gone. Another mod's inline filter
@@ -277,7 +286,14 @@
         releaseFilter();
         return;
       }
-      if (appliedFilter && box.style.getPropertyValue("filter") !== appliedFilter) return;
+      if (appliedFilter && box.style.getPropertyValue("filter") !== appliedFilter) {
+        // A different filter belongs to someone else. An empty one was wiped
+        // along with everything before ours: Zen's split view clears the page
+        // box's whole inline style on every tab switch
+        // (ZenViewSplitter._maybeRemoveFakeBrowser). Put ours back.
+        if (box.style.getPropertyValue("filter")) return;
+        previousFilter = appliedFilter = null;
+      }
       const b = box.getBoundingClientRect(), W = b.width, H = b.height, pad = Math.ceil(3 * r);
       const at = (e, x, y, width, height) => { attr(e, "x", x); attr(e, "y", y); attr(e, "width", Math.max(0, width)); attr(e, "height", Math.max(0, height)); };
       const P = [p.left - b.left, p.top - b.top, p.width, p.height];
@@ -312,6 +328,13 @@
     const mo = new MutationObserver(soon);
     mo.observe(toolbox, { attributes: true, attributeFilter: SHOWN });
     mo.observe(root, { attributes: true, attributeFilter: ["zen-compact-mode", "zen-renaming-tab"] });
+    // Restored in the same task as the wipe, so no frame shows the bare page.
+    const wiped = new MutationObserver(() => {
+      if (retired || !appliedFilter || box.style.getPropertyValue("filter")) return;
+      cancelAnimationFrame(frame);
+      update();
+    });
+    wiped.observe(box, { attributes: true, attributeFilter: ["style"] });
     const prefs = { observe: soon };
     const transparency = window.matchMedia("(prefers-reduced-transparency: reduce)");
     transparency.addEventListener("change", soon);
@@ -323,6 +346,7 @@
     return { refresh: soon, destroy() {
       retired = true;
       mo.disconnect();
+      wiped.disconnect();
       transparency.removeEventListener("change", soon);
       S.removeObserver(PREFIX + "sidebar.", prefs);
       S.removeObserver("zen.theme.acrylic-sidebar", prefs);

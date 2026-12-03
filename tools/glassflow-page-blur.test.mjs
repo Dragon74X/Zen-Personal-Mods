@@ -288,10 +288,56 @@ test('Page blur uses only primitives WebRender draws, pads the page edges and ke
   h.notify(false);
 });
 
+test('A page filter wiped with the box style is put back; another owner\'s filter is left', () => {
+  const h = setup(true);
+  h.box.style.setProperty('filter', 'brightness(0.9)');
+  h.api.syncPageBlur();
+  const [queued, wiped] = [...h.mutations], current = () => h.box.style.getPropertyValue('filter');
+  assert.equal(current(), 'brightness(0.9) url(#zzg-strip)');
+  // Zen's split view: gBrowser.tabbox.removeAttribute("style") on every tab switch.
+  h.box.style.removeProperty('filter');
+  wiped.callback();
+  assert.equal(current(), 'url(#zzg-strip)', 'back before the next frame');
+  assert.equal(h.box.style.getPropertyPriority('filter'), 'important');
+  assert.equal(h.frames.size, 0, 'a still sidebar queues nothing');
+  wiped.callback();
+  assert.equal(current(), 'url(#zzg-strip)', 'its own write changes nothing');
+  h.box.style.removeProperty('filter');
+  queued.callback(); h.flush();
+  assert.equal(current(), 'url(#zzg-strip)', 'the next refresh restores it as well');
+  h.box.style.setProperty('filter', 'contrast(0.8)');
+  wiped.callback(); queued.callback(); h.flush();
+  assert.equal(current(), 'contrast(0.8)', 'a different filter belongs to someone else');
+  h.box.style.setProperty('filter', 'url(#zzg-strip)', 'important');
+  h.notify(false);
+  assert.equal(current(), '', 'what came before was wiped with it, so nothing is restored');
+  assert.equal(h.mutations.size, 0);
+  h.box.style.removeProperty('filter');
+  wiped.callback();
+  assert.equal(current(), '', 'retired: nothing comes back');
+});
+
+test('The deepest of the panel\'s four corners sets the cut', () => {
+  const h = setup(true);
+  h.api.syncPageBlur();
+  const [svg] = h.root.children, [filter] = svg.children;
+  const sigma = style => { h.setPanelStyle(style); [...h.mutations][0].callback(); h.flush(); return Number(filter.children.find(e => e.getAttribute('result') === 'fb').getAttribute('stdDeviation')); };
+  const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.01, `${message} ${actual} vs ${expected}`);
+  const radii = r => ({ borderTopLeftRadius: r, borderTopRightRadius: r, borderBottomRightRadius: r, borderBottomLeftRadius: r });
+  near(sigma({ borderTopLeftRadius: '4px', borderBottomRightRadius: '12px', cornerShape: 'round' }), 6.449, 'largest radius');
+  near(sigma({ ...radii('12px'), cornerShape: 'squircle round' }), 6.449, 'two-value shorthand: top right and bottom left take the second');
+  near(sigma({ ...radii('12px'), cornerShape: 'squircle squircle superellipse(1) squircle' }), 6.449, 'third value is the bottom right');
+  near(sigma({ ...radii('12px'), cornerShape: 'squircle', cornerBottomLeftShape: 'bevel' }), 11.009, 'a longhand outranks the shorthand');
+  near(sigma({ ...radii('12px'), cornerShape: 'squircle' }), 3.503, 'all squircle');
+  h.notify(false);
+});
+
 test('Window edge: the page stays square where the window rounds it', async () => {
   const css = await readFile(new URL('../glassflow/userChrome.css', import.meta.url), 'utf8');
   const prefs = JSON.parse(await readFile(new URL('../glassflow/preferences.json', import.meta.url), 'utf8'));
   assert.equal(prefs.find(p => p.property === 'zzglass.corner.window-edge')?.defaultValue, true);
   const block = css.slice(css.indexOf('@media (-moz-pref("zzglass.corner.window-edge"))'));
-  assert.match(block, /^@media[^{]+\{\s*:root\[zen-no-padding="true"\]:not\(\[inDOMFullscreen="true"\]\) #zen-main-app-wrapper :is\(#zen-appcontent-wrapper, #zen-tabbox-wrapper\):is\([^)]*#zzg-window-edge\) \{\s*border-radius: 0 !important;\s*\}/);
+  // No gap, and page fullscreen: the two states where the page meets the
+  // window or screen edge. Three ids outrank an id-anchored !important rule.
+  assert.match(block, /^@media[^{]+\{\s*:root:is\(\[zen-no-padding="true"\], \[inDOMFullscreen="true"\]\) #zen-main-app-wrapper :is\(#zen-appcontent-wrapper, #zen-tabbox-wrapper\):is\([^)]*#zzg-window-edge\) \{\s*border-radius: 0 !important;\s*\}/);
 });

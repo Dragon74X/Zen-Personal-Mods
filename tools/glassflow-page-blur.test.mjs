@@ -11,7 +11,7 @@ const key = 'zzglass.sidebar.blur-transparent-pages';
 function setup(saved) {
   const prefs = new Map([['zen.theme.acrylic-sidebar', true]]), prefObservers = new Set(), mutations = new Set(), frames = new Map();
   if (saved !== undefined) prefs.set(key, saved);
-  let frameID = 0, reads = 0, transparent = true, timerID = 0;
+  let frameID = 0, reads = 0, transparent = true, timerID = 0, panelStyle = {};
   const timers = new Map();
   const progress = new Set();
   const nodes = [];
@@ -40,10 +40,10 @@ function setup(saved) {
   };
   const browser = { selectedBrowser: {}, tabContainer: tabs, addTabsProgressListener: p => progress.add(p), removeTabsProgressListener: p => progress.delete(p) };
   const context = vm.createContext({ console, Ci: { nsIWebProgressListener: { STATE_START: 1, STATE_STOP: 16, STATE_IS_NETWORK: 0x40000, LOCATION_CHANGE_SAME_DOCUMENT: 1 } }, PREFIX: 'zzglass.', Services: { prefs: services },
-    document: { documentElement: root, createElementNS: node,
+    document: { documentElement: root, createElementNS: (ns, tag) => Object.assign(node(), { tagName: tag }),
       getElementById: id => ({ 'navigator-toolbox': toolbox, 'tabbrowser-tabbox': box, 'zen-toolbar-background': panel })[id] },
     window: Object.assign(window, { matchMedia: () => transparency }), gBrowser: browser,
-    getComputedStyle: () => ({ backgroundColor: transparent ? 'transparent' : 'white', backdropFilter: 'blur(15px)' }),
+    getComputedStyle: () => ({ backgroundColor: transparent ? 'transparent' : 'white', backdropFilter: 'blur(15px)', ...panelStyle }),
     requestAnimationFrame: fn => { frames.set(++frameID, fn); return frameID; }, cancelAnimationFrame: id => frames.delete(id),
     MutationObserver: class { constructor(fn) { this.callback = fn; } observe() { mutations.add(this); } disconnect() { mutations.delete(this); } },
     setTimeout: (fn, ms) => { timers.set(++timerID, [fn, ms]); return timerID; }, clearTimeout: id => timers.delete(id),
@@ -56,7 +56,7 @@ function setup(saved) {
     for (const { branch, o } of [...prefObservers]) if (key.startsWith(branch)) o.observe(null, null, key);
   };
   return { prefs, root, box, toolbox, frames, mutations, notify, api: context.api, browser, progress, timers, window,
-    setTransparent: value => { transparent = value; },
+    setTransparent: value => { transparent = value; }, setPanelStyle: value => { panelStyle = value; },
     flush() { for (let n = 0; frames.size && n < 10; n++) { const batch = [...frames.values()]; frames.clear(); for (const fn of batch) fn(); } assert.equal(frames.size, 0, 'frame work must finish'); },
     reads: () => reads, prefObservers, listeners: () => nodes.reduce((n, e) => n + [...e.listeners.values()].reduce((n, s) => n + s.size, 0), 0) };
 }
@@ -245,4 +245,53 @@ test('A loaded page switched to is re-blurred the frame it appears, not only at 
   assert.ok(h.box.writes.filter(k => k === 'zzg-repaint').length >= 2, 'with the page repainted under it');
   h.browser._switcher = null;
   stop();
+});
+
+test('Page blur uses only primitives WebRender draws, pads the page edges and keeps the panel shape', () => {
+  const h = setup(true);
+  h.setPanelStyle({ borderTopLeftRadius: '12px', cornerShape: 'superellipse(1)' });
+  h.api.syncPageBlur();
+  const [svg] = h.root.children, [filter] = svg.children;
+  const all = []; (function walk(e) { for (const c of e.children) { all.push(c); walk(c); } })(filter);
+  const tags = new Set(all.map(e => e.tagName));
+  // gfx.webrender.svg-filter-effects.* defaults: anything else falls back to
+  // software, where remote pages went blank.
+  for (const tag of tags) assert.ok(['feFlood', 'feGaussianBlur', 'feOffset', 'feMerge', 'feMergeNode', 'feComponentTransfer', 'feFuncA', 'feComposite'].includes(tag), tag);
+  const byResult = name => all.find(e => e.getAttribute('result') === name);
+  const num = (e, k) => Number(e.getAttribute(k));
+  const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.01, `${message || ''} ${actual} vs ${expected}`);
+  // The mock panel fills the page, so it touches every edge: blur 15 reaches 45px.
+  assert.deepEqual(['x', 'y', 'width', 'height'].map(k => num(filter, k)), [-45, -45, 390, 690]);
+  assert.deepEqual(['dx', 'x', 'width'].map(k => num(byResult('pl'), k)), [-45, -45, 45]);
+  assert.deepEqual(['dx', 'x', 'width'].map(k => num(byResult('pr'), k)), [45, 300, 45]);
+  assert.deepEqual(['dy', 'y', 'height'].map(k => num(byResult('pt'), k)), [-45, -45, 45]);
+  assert.deepEqual(['dy', 'y', 'height'].map(k => num(byResult('pb'), k)), [45, 600, 45]);
+  assert.equal(byResult('pt').getAttribute('in'), 'px', 'top and bottom bands copy the widened page, corners included');
+  assert.equal(byResult('b').getAttribute('in'), 'p');
+  assert.equal(all.some(e => e.hasAttribute('edgeMode')), false, 'WebRender ignores edgeMode');
+  // Round 12px corner: 45-degree point 3.515px in; the cut passes 0.545 sigma in.
+  near(num(byResult('fb'), 'stdDeviation'), 6.45);
+  const fn = byResult('m').children[0];
+  assert.equal(fn.tagName, 'feFuncA');
+  near(num(fn, 'slope'), 19.35);
+  near(num(fn, 'intercept'), 0.5 - num(fn, 'slope') / 2);
+  const last = filter.children.at(-1);
+  assert.deepEqual(['in', 'in2', 'operator', 'k2', 'k3'].map(k => last.getAttribute(k)), ['bm', 'o', 'arithmetic', '1', '1']);
+  assert.deepEqual(['x', 'y', 'width', 'height'].map(k => num(last, k)), [0, 0, 300, 600], 'output stays on the page');
+  h.setPanelStyle({ borderTopLeftRadius: '12px', cornerShape: 'superellipse(2.3)' });
+  [...h.mutations][0].callback(); h.flush();
+  near(num(byResult('fb'), 'stdDeviation'), 2.892, 'a squarer corner cuts nearer the edge');
+  h.setPanelStyle({ borderTopLeftRadius: '0px' });
+  [...h.mutations][0].callback(); h.flush();
+  assert.equal(num(byResult('fb'), 'stdDeviation'), 0.1);
+  assert.equal(num(fn, 'slope'), 4, 'a square panel keeps a hard edge');
+  h.notify(false);
+});
+
+test('Window edge: the page stays square where the window rounds it', async () => {
+  const css = await readFile(new URL('../glassflow/userChrome.css', import.meta.url), 'utf8');
+  const prefs = JSON.parse(await readFile(new URL('../glassflow/preferences.json', import.meta.url), 'utf8'));
+  assert.equal(prefs.find(p => p.property === 'zzglass.corner.window-edge')?.defaultValue, true);
+  const block = css.slice(css.indexOf('@media (-moz-pref("zzglass.corner.window-edge"))'));
+  assert.match(block, /^@media[^{]+\{\s*:root\[zen-no-padding="true"\]:not\(\[inDOMFullscreen="true"\]\) #zen-main-app-wrapper :is\(#zen-appcontent-wrapper, #zen-tabbox-wrapper\):is\([^)]*#zzg-window-edge\) \{\s*border-radius: 0 !important;\s*\}/);
 });

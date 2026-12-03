@@ -789,12 +789,16 @@
 }
 
 /* With no padding the page reaches the window edge and the window's own
-   corners (Windows 11, macOS, GTK CSD) round it; Zen leaves the page square
-   there. A theme that rounds the page wrappers as well clips the page inside
-   that corner, and whatever sits behind it shows as a dark sliver. The extra
-   ids outrank such themes' id-anchored !important rules. */
+   corners (Windows 11, macOS, GTK CSD) round it; in page fullscreen it
+   reaches the screen's. Zen leaves the page square in both. A theme that
+   rounds the page wrappers as well clips the page inside that corner, and
+   whatever sits behind it shows as a dark sliver. Blended Addressbar does:
+   :root[zen-single-toolbar]:is([inDOMFullscreen], [inFullscreen],
+   [zen-no-padding]) #zen-tabbox-wrapper { border-radius: 14px !important }.
+   The extra ids outrank such id-anchored !important rules. F11 fullscreen
+   with padding keeps its margins in Zen, so it is left to the theme. */
 @media (-moz-pref("zzglass.corner.window-edge")) {
-  :root[zen-no-padding="true"]:not([inDOMFullscreen="true"]) #zen-main-app-wrapper :is(#zen-appcontent-wrapper, #zen-tabbox-wrapper):is(#zen-appcontent-wrapper, #zen-tabbox-wrapper, #zzg-window-edge) {
+  :root:is([zen-no-padding="true"], [inDOMFullscreen="true"]) #zen-main-app-wrapper :is(#zen-appcontent-wrapper, #zen-tabbox-wrapper):is(#zen-appcontent-wrapper, #zen-tabbox-wrapper, #zzg-window-edge) {
     border-radius: 0 !important;
   }
 }

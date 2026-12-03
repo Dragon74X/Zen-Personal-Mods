@@ -2,18 +2,25 @@
 """Create or update the Claude Console agents defined under agents/.
 
     pip install anthropic pyyaml
-    ANTHROPIC_API_KEY=... python3 tools/console-apply.py [--dry-run]
+    python3 tools/console-apply.py [--dry-run]
 
 Reads agents/*/agent.md (YAML frontmatter = agent config, body = system prompt)
 and agents/*/environment.yaml. A resource whose name already exists in the
 organization (and is not archived) is updated; otherwise it is created. Names
-are the identity, so no IDs are stored in this public repository: do not give
-two resources the same name.
+are the identity: do not give two resources the same name.
 
-ponytail: stands in for `ant apply`, which reads the same files. It handles only
-agents and environments, and roster paths in multiagent.subagents. Switch to
-`ant apply` when the CLI is available where this runs; it tracks IDs in its own
-claude-lock.json and cannot adopt resources this script created.
+Credentials come from the environment the Anthropic SDK reads. In CI that is
+Workload Identity Federation (.github/workflows/console-agents.yml); no API key
+is stored anywhere.
+
+This repository is public. The script prints names and versions only, never
+resource, workspace or organization IDs, and stores none in the repository.
+
+ponytail: stands in for `ant apply`, whose claude-lock.json records the
+organization, workspace and resource IDs and has to be committed. It handles
+only agents and environments, and roster paths in multiagent.subagents. Switch
+to `ant apply` if the repository goes private or the lockfile can live outside
+it; `ant apply` cannot adopt resources this script created.
 """
 import sys
 from pathlib import Path
@@ -60,8 +67,8 @@ def main():
         return ids[f"agent:{agents[target]['name']}"]
 
     def save(key, resource):
+        print("updated" if key in ids else "created", key, "version", getattr(resource, "version", "-"))
         ids[key] = resource.id
-        print(key, resource.id, "version", getattr(resource, "version", "-"))
 
     for name, body in envs.items():
         key = f"environment:{body['name']}"

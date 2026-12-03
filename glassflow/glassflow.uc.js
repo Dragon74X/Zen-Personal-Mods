@@ -190,10 +190,15 @@
   // from the browser version or silently replace a saved choice.
   // Off means no SVG, geometry reads, frame loop or page-blur listeners.
   // Only primitives WebRender draws itself (feFlood, feGaussianBlur,
-  // feComposite, feMerge). Zen 1.23.4b ships feImage off, and a filter using
-  // it falls back to software: remote pages went blank and corners changed.
-  // ponytail: a rectangle; the panel's rounded corners may show a sliver of
-  // blurred page. A rounded mask needs feImage, so not until Gecko enables it.
+  // feOffset, feComponentTransfer, feComposite, feMerge; all on by default in
+  // gfx.webrender.svg-filter-effects.*). Zen 1.23.4b ships feImage off, and a
+  // filter using it falls back to software: remote pages went blank and
+  // corners changed.
+  // WebRender's blur ignores edgeMode, so a panel near the window edge
+  // averaged in nothing there: its corners showed a darker, see-through
+  // square plate. Copies of the page's outer bands are laid just outside the
+  // page before blurring, and the blurred page is cut to the panel's own
+  // corner curve, so its bounding box corners keep the sharp page.
   let pageBlur = null;
   function syncPageBlur() {
     if (Services.prefs.getBoolPref(PREFIX + "sidebar.blur-transparent-pages", false)) {
@@ -212,12 +217,25 @@
     const el = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) attr(e, k, attrs[k]); parent.append(e); return e; };
     const svg = el(document.documentElement, "svg", { width: 0, height: 0, style: "position:fixed;pointer-events:none", "aria-hidden": "true" });
     const filter = el(svg, "filter", { id: "zzg-strip", filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" });
-    const flood = el(filter, "feFlood", { "flood-color": "#fff", result: "m" });
-    const blur = el(filter, "feGaussianBlur", { in: "SourceGraphic", edgeMode: "duplicate", result: "b" });
-    el(filter, "feComposite", { in: "SourceGraphic", in2: "m", operator: "out", result: "o" });
-    const merge = el(filter, "feMerge", {});
-    el(merge, "feMergeNode", { in: "o" });
-    el(merge, "feMergeNode", { in: "b" });
+    const merged = (result, inputs) => { const m = el(filter, "feMerge", { result }); for (const i of inputs) el(m, "feMergeNode", { in: i }); return m; };
+    // Left/right bands first, then top/bottom bands of that, which fills the
+    // corners too. Each copy is clipped to the strip outside the page.
+    const padLeft = el(filter, "feOffset", { in: "SourceGraphic", result: "pl" }), padRight = el(filter, "feOffset", { in: "SourceGraphic", result: "pr" });
+    const padX = merged("px", ["pl", "pr", "SourceGraphic"]);
+    const padTop = el(filter, "feOffset", { in: "px", result: "pt" }), padBottom = el(filter, "feOffset", { in: "px", result: "pb" });
+    const padY = merged("p", ["pt", "pb", "px"]);
+    const blur = el(filter, "feGaussianBlur", { in: "p", result: "b" });
+    // A blurred rectangle cut at half alpha traces a round or superellipse
+    // corner to within a fraction of a pixel.
+    const flood = el(filter, "feFlood", { "flood-color": "#fff", result: "f" });
+    const shapeBlur = el(filter, "feGaussianBlur", { in: "f", result: "fb" });
+    const cut = el(filter, "feComponentTransfer", { in: "fb", result: "m" });
+    const cutAlpha = el(cut, "feFuncA", { type: "linear" });
+    const inside = el(filter, "feComposite", { in: "b", in2: "m", operator: "in", result: "bm" });
+    const outside = el(filter, "feComposite", { in: "SourceGraphic", in2: "m", operator: "out", result: "o" });
+    // A sum, not a merge: at the soft edge both halves are partial and "over"
+    // would leave a darker seam.
+    const sum = el(filter, "feComposite", { in: "bm", in2: "o", operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: 0 });
     const wanted = () => S.getBoolPref(PREFIX + "sidebar.blur", false) || S.getBoolPref("zen.theme.acrylic-sidebar", false);
     const alpha = c => {
       if (c === "transparent") return 0;
@@ -225,6 +243,19 @@
       return m ? parseFloat(m[1]) / (m[2] === "%" ? 100 : 1) : 1;
     };
     const seeThrough = () => alpha(getComputedStyle(gBrowser.selectedBrowser).backgroundColor) < 1;
+    // corner-shape is superellipse(K): round 1, squircle 2, bevel 0, scoop -1,
+    // notch -infinity, square infinity. Its curve crosses the diagonal
+    // r·(1 - 2^(-1/2^K)) in from both edges; a blurred rectangle cut at half
+    // alpha crosses it 0.545 sigma in.
+    const SHAPES = { round: 1, squircle: 2, bevel: 0, scoop: -1, notch: -Infinity, square: Infinity };
+    const cornerDepth = cs => {
+      const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+      const shape = String(cs.cornerTopLeftShape || cs.cornerShape || "round").trim().split(/\s+(?![^(]*\))/)[0];
+      const value = shape.match(/^superellipse\(\s*([^)\s]+)\s*\)$/)?.[1];
+      let k = shape in SHAPES ? SHAPES[shape] : /^-?infinity$/i.test(value) ? (value[0] === "-" ? -Infinity : Infinity) : parseFloat(value);
+      if (Number.isNaN(k)) k = 1;
+      return radius * (1 - 2 ** (-1 / 2 ** k));
+    };
     // Follows the panel every frame while it slides, in and out, so the blur
     // moves with it and stays until it has gone. Another mod's inline filter
     // on the page box is kept ahead of ours and put back afterwards.
@@ -247,10 +278,25 @@
         return;
       }
       if (appliedFilter && box.style.getPropertyValue("filter") !== appliedFilter) return;
-      const b = box.getBoundingClientRect();
-      for (const [k, v] of Object.entries({ x: 0, y: 0, width: b.width, height: b.height })) attr(filter, k, v);
-      for (const e of [flood, blur]) for (const [k, v] of Object.entries({ x: p.left - b.left, y: p.top - b.top, width: p.width, height: p.height })) attr(e, k, v);
+      const b = box.getBoundingClientRect(), W = b.width, H = b.height, pad = Math.ceil(3 * r);
+      const at = (e, x, y, width, height) => { attr(e, "x", x); attr(e, "y", y); attr(e, "width", Math.max(0, width)); attr(e, "height", Math.max(0, height)); };
+      const P = [p.left - b.left, p.top - b.top, p.width, p.height];
+      // What the blur reads: the panel plus its reach, within the padded page.
+      const ex = Math.max(-pad, P[0] - pad), ey = Math.max(-pad, P[1] - pad);
+      const E = [ex, ey, Math.min(W + pad, P[0] + P[2] + pad) - ex, Math.min(H + pad, P[1] + P[3] + pad) - ey];
+      at(filter, -pad, -pad, W + 2 * pad, H + 2 * pad);
+      attr(padLeft, "dx", -pad); at(padLeft, -pad, E[1], pad, E[3]);
+      attr(padRight, "dx", pad); at(padRight, W, E[1], pad, E[3]);
+      attr(padTop, "dy", -pad); at(padTop, E[0], -pad, E[2], pad);
+      attr(padBottom, "dy", pad); at(padBottom, E[0], H, E[2], pad);
+      for (const e of [padX, padY]) at(e, ...E);
+      for (const e of [blur, flood, shapeBlur, cut, inside]) at(e, ...P);
+      for (const e of [outside, sum]) at(e, 0, 0, W, H);
       attr(blur, "stdDeviation", r);
+      const cs = getComputedStyle(panel), sigma = Math.max(0.1, cornerDepth(cs) / 0.545), slope = Math.max(4, 3 * sigma);
+      attr(shapeBlur, "stdDeviation", +sigma.toFixed(3));
+      attr(cutAlpha, "slope", +slope.toFixed(3));
+      attr(cutAlpha, "intercept", +(0.5 - slope / 2).toFixed(3));
       if (!appliedFilter) {
         previousFilter = [box.style.getPropertyValue("filter"), box.style.getPropertyPriority("filter")];
         appliedFilter = (previousFilter[0] && previousFilter[0] !== "none" ? previousFilter[0] + " " : "") + "url(#zzg-strip)";

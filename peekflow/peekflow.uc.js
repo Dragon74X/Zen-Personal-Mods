@@ -93,17 +93,22 @@
   }
   const onSelect = event => {
     const prev = event.detail?.previousTab, tab = event.target;
-    if (preview) {
-      // The previewed tab selected another way (its row clicked) loads the same.
-      if (tab === preview.tab) load(); else endPreview();
-    } else if (viewsOn() && (tab.hasAttribute?.("pending") || tab.hasAttribute?.("discarded"))) {
-      // An unloaded tab chosen any other way: its media come back where they
-      // were too, a paused one paused.
-      const view = views.get(tab), media = mediaOf(view);
-      if (media.length) {
-        const replay = newReplay();
-        Object.assign(replay, { media, origin: view.origin || "" });
-        whenRestored(tab, () => sendReplay(tab, replay), () => releaseKeys(replay));
+    // Any selection ends a wait on a tab with no last view (it may be that
+    // very tab, chosen now).
+    stopResting();
+    // The previewed tab selected another way (its row clicked) loads the same.
+    if (preview && tab === preview.tab) load();
+    else {
+      endPreview();
+      if (viewsOn() && (tab.hasAttribute?.("pending") || tab.hasAttribute?.("discarded"))) {
+        // An unloaded tab chosen any other way: its media come back where they
+        // were too, a paused one paused.
+        const view = views.get(tab), media = mediaOf(view);
+        if (media.length) {
+          const replay = newReplay();
+          Object.assign(replay, { media, origin: view.origin || "" });
+          whenRestored(tab, () => sendReplay(tab, replay), () => releaseKeys(replay));
+        }
       }
     }
     invalidate(prev); invalidate(tab);
@@ -111,6 +116,9 @@
   // A new page in the tab: its old pictures no longer show it.
   const onLoaded = event => {
     const tab = event.target;
+    // Firefox finishing an earlier switch paints its tab as selected: while a
+    // last view shows, the tab shown is the only one that looks it.
+    if (marked && tab !== marked.tab && event.detail?.changed?.includes(VISUAL)) unpaint(tab);
     if (!event.detail?.changed?.includes("busy")) return;
     invalidate(tab);
     if (tab.hasAttribute?.("busy")) { shots.delete(tab); views.delete(tab); }
@@ -167,7 +175,7 @@
   // (page-child.sys.mjs), so its last view works like the page: a link under
   // the pointer is followed, anything else you do is done again on the page
   // once it is back. The page side is untrusted: its answer is checked.
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.6.2", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.0", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -246,6 +254,7 @@
     return Promise.race([ask, new Promise(resolve => window.setTimeout?.(() => resolve(null), 300) ?? resolve(null))]);
   }
   const views = new Map();                  // tab -> { blob, at }, oldest first
+  const encoding = new WeakMap();           // tab -> its view still being made
   const viewsOn = () => !retired && bool("switch-preview", true);
   let privateWindow = false;
   try { privateWindow = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs").PrivateBrowsingUtils.isWindowPrivate(window); } catch {}
@@ -359,7 +368,16 @@
       // Not kept when the unload did not happen after all, or the tab came
       // back before the picture was ready (it would be out of date).
       const current = () => !blocked.has(tab) && revision(tab) === unloadRevision && !tab.closing;
-      if (wantView) blobOf(full, 0.85, alpha).then(blob => { if (blob && viewsOn() && current()) storeView(tab, blob, at, disk, alpha, page && { ...page, origin, url }); });
+      if (wantView) {
+        // Stepping onto the tab before this is done waits for it (rest).
+        const made = blobOf(full, 0.85, alpha).then(blob => {
+          if (encoding.get(tab) === made) encoding.delete(tab);
+          if (!blob || !viewsOn() || !current()) return null;
+          storeView(tab, blob, at, disk, alpha, page && { ...page, origin, url });
+          return views.get(tab) || null;
+        }, () => null);
+        encoding.set(tab, made);
+      }
       if (wantShot) {
         const dpr = window.devicePixelRatio || 1, small = document.createElementNS(HTML, "canvas");
         small.width = Math.round(280 * dpr); small.height = Math.round(140 * dpr);
@@ -411,7 +429,109 @@
   }
 
   let preview = null;                       // { tab, el, img, url, loading, timer }
-  const previewing = () => preview && !preview.loading ? preview.tab : null;
+  // The tab stepped onto: the one whose last view shows, or the one waited on.
+  const previewing = () => resting?.tab ?? (preview && !preview.loading ? preview.tab : null);
+
+  // ---- the tab shown is the current tab in the list ----------------------------
+  // While a last view shows, the list says so, as it does for a tab you
+  // switch to: the tab shown takes the selected look and its row is brought
+  // into view; the tab still selected under the picture gives the look up.
+  //   zzpeek-previewing   on the tab shown
+  //   zzpeek-away         on the tab still selected meanwhile
+  // for styles that go by the selected tab itself (Glassflow, Groupflow), and
+  // Firefox's own paint state moves with them: visuallyselected is what
+  // Firefox and Zen paint the selected look from. It is not the selection (it
+  // trails a switch until the new page has painted, and Zen clears it for its
+  // new-tab bar and Glance). Set as an attribute: Zen's setter reads the
+  // tab's page box, which an unloaded tab does not have. Groupflow follows
+  // through ZzPeekPreview (its folders scroll to the tab, its line lights it).
+  const VISUAL = "visuallyselected";
+  let marked = null;                        // { tab, had, away, cleared }
+  function unpaint(tab) {
+    if (!marked || !tab?.hasAttribute?.(VISUAL)) return;
+    tab.removeAttribute(VISUAL);
+    marked.cleared.add(tab);
+  }
+  // The tab still selected, and the one whose page Firefox still shows.
+  function markAway() {
+    if (!marked) return;
+    const selected = gBrowser.selectedTab, away = selected === marked.tab ? null : selected;
+    if (marked.away !== away) {
+      marked.away?.removeAttribute("zzpeek-away");
+      away?.setAttribute("zzpeek-away", "");
+      marked.away = away;
+    }
+    let showing = null;
+    try { showing = gBrowser._switcher?.visibleTab; } catch {}
+    for (const other of [selected, showing]) if (other !== marked.tab) unpaint(other);
+  }
+  const announce = (tab, on) => { try { tab.dispatchEvent(new CustomEvent("ZzPeekPreview", { bubbles: true, detail: { on } })); } catch {} };
+  function markList(tab) {
+    if (marked?.tab !== tab) {
+      const cleared = marked?.cleared ?? new Set(), away = marked?.away ?? null;
+      if (marked) {
+        marked.tab.removeAttribute("zzpeek-previewing");
+        if (!marked.had) marked.tab.removeAttribute(VISUAL);
+      }
+      marked = { tab, had: tab.hasAttribute(VISUAL), away, cleared };
+      tab.setAttribute("zzpeek-previewing", "");
+      tab.setAttribute(VISUAL, "true");
+    }
+    markAway();
+    // Into view, as selecting it would bring it (Firefox does this for the
+    // selected tab only).
+    try { const strip = tab.closest("arrowscrollbox"); if (strip?.overflowing) strip.ensureElementIsVisible(tab); } catch {}
+    announce(tab, true);
+  }
+  function unmarkList() {
+    if (!marked) return;
+    const { tab, had, away, cleared } = marked;
+    marked = null;
+    tab.removeAttribute("zzpeek-previewing");
+    away?.removeAttribute("zzpeek-away");
+    // Back to what Firefox paints: the tab whose page shows. When the tab
+    // shown has just become the selected one it keeps the look (Firefox
+    // would hand it back to the old tab until the new page has painted).
+    let shown = gBrowser.selectedTab;
+    try { if (shown !== tab) shown = gBrowser._switcher?.visibleTab || shown; } catch {}
+    if (tab.isConnected) tab.toggleAttribute(VISUAL, tab === shown || had);
+    for (const other of cleared) if (other.isConnected && other !== tab) other.toggleAttribute(VISUAL, other === shown);
+    announce(tab, false);
+  }
+
+  // ---- a tab with no last view --------------------------------------------------
+  // Not loaded since the browser started, or its picture has gone: there is
+  // nothing to show for it, so it loads, as a tab stepped onto always did,
+  // once the stepping rests on it. Passing over it loads nothing. The list
+  // shows where you are meanwhile and the page area keeps what it showed. A
+  // picture on its way (still being made, the tab unloaded a moment ago, or
+  // kept in the profile) is waited for and shown instead.
+  const REST = 220;
+  let resting = null;                       // { tab, timer }
+  function stopResting() {
+    if (!resting) return;
+    clearTimeout(resting.timer);
+    resting = null;
+  }
+  function rest(tab) {
+    stopResting();
+    const mine = resting = { tab, timer: null };
+    markList(tab);
+    const coming = (encoding.get(tab) || savedView(tab)).catch(() => null);
+    const settle = (view, rested) => {
+      if (resting !== mine || retired) return;
+      const unloaded = tab.hasAttribute("pending") || tab.hasAttribute("discarded");
+      if (view && unloaded && tab.isConnected && !tab.closing && !tab.selected) { stopResting(); showView(tab, view); }
+      else if (rested) {
+        stopResting();
+        // Selecting it ends whatever picture was showing (onSelect).
+        if (tab.isConnected && !tab.closing) gBrowser.selectedTab = tab; else endPreview();
+      }
+    };
+    coming.then(view => settle(view, false));
+    mine.timer = setTimeout(() => coming.then(view => settle(view, true)), REST);
+  }
+
   // The picture goes in Zen's page area, after the pages, so everything Zen
   // floats over the pages stays above it: the sidebar (also when compact mode
   // floats it over the page), the top toolbar, the Library. Laid on the
@@ -469,67 +589,60 @@
   function previewSwitch(tab) {
     if (!viewsOn() || !tab?.isConnected || tab.closing || tab.selected || !(tab.hasAttribute("pending") || tab.hasAttribute("discarded"))) return false;
     if (!gBrowser.tabpanels?.getBoundingClientRect().width) return false;
-    endPreview();
+    const view = views.get(tab);
+    if (view) showView(tab, view); else rest(tab);
+    return true;
+  }
+  function showView(tab, view) {
+    closePicture();
+    stopResting();
     const el = document.createElementNS(HTML, "div");
     el.className = "zzpeek-switch";
     const radius = getComputedStyle(gBrowser.selectedBrowser.closest(".browserSidebarContainer") || gBrowser.selectedBrowser).borderTopLeftRadius;
     el.style.borderRadius = radius;
     const label = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-label" });
-    el.append(label);
-    preview = { tab, el, img: null, url: null, loading: false, timer: null, label, view: null, replay: newReplay() };
-    const backing = getComputedStyle(gBrowser.selectedBrowser).backgroundColor, current = preview;
-    const show = view => {
-      if (preview !== current || (view && current.img)) return;
-      if (view) {
-        preview.view = view;
-        if (view.alpha) el.style.backgroundColor = backing;
-        preview.url = URL.createObjectURL(view.blob);
-        preview.img = Object.assign(document.createElementNS(HTML, "img"), { className: "zzpeek-switch-view", alt: "", src: preview.url });
-        el.prepend(preview.img);
-        el.querySelector(".zzpeek-switch-card")?.remove();
-      }
-      const used = view?.at ?? tab.lastAccessed;
-      label.textContent = (view ? "Last view" : "Not loaded") + (Number.isFinite(used) && used > 0 ? " · " + since(used) : "") + " · click to load";
-    };
-    // No picture yet: the tab's name, site and icon.
-    const card = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-card" });
-    const icon = Object.assign(document.createElementNS(HTML, "img"), { alt: "", src: tab.getAttribute("image") || "" });
-    if (!icon.src) icon.hidden = true;
-    const title = Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-title", textContent: tab.label || "" });
-    let site = "";
-    try { site = tab.linkedBrowser.currentURI.displaySpec; } catch {}
-    card.append(icon, title, Object.assign(document.createElementNS(HTML, "div"), { className: "zzpeek-switch-site", textContent: site }));
-    el.append(card);
-    const known = views.get(tab);
-    show(known);
-    if (!known) savedView(tab).then(view => { if (view) show(view); });
+    if (view.alpha) el.style.backgroundColor = getComputedStyle(gBrowser.selectedBrowser).backgroundColor;
+    const url = URL.createObjectURL(view.blob);
+    const img = Object.assign(document.createElementNS(HTML, "img"), { className: "zzpeek-switch-view", alt: "", src: url });
+    label.textContent = "Last view" + (Number.isFinite(view.at) && view.at > 0 ? " · " + since(view.at) : "") + " · click to load";
+    el.append(img, label);
+    preview = { tab, el, img, url, loading: false, timer: null, label, view, replay: newReplay(), sized: null };
     hidePages(true);
-    current.placed = mount(el);
-    tab.setAttribute("zzpeek-previewing", "");
+    preview.placed = mount(el);
+    markList(tab);
     el.addEventListener("mousemove", hovered);
     el.addEventListener("mouseleave", leftLinks);
     window.addEventListener("mousedown", interacted, true);
     window.addEventListener("wheel", interacted, { capture: true, passive: false });
     window.addEventListener("keydown", keyed, true);
     window.addEventListener("resize", placePreview);
-    return true;
+    // The page area also changes size without the window doing so (the
+    // sidebar widening, a panel opening beside the page).
+    try { preview.sized = new ResizeObserver(placePreview); preview.sized.observe(gBrowser.tabpanels); } catch {}
   }
-  function endPreview() {
+  // The picture alone: the list keeps showing where you are.
+  function closePicture() {
     if (!preview) return;
-    const { tab, el, url, timer } = preview;
+    const { el, url, timer, sized, painting } = preview;
     leftLinks();
     preview = null;
     clearTimeout(timer);
+    clearTimeout(painting);
+    sized?.disconnect();
     hidePages(false);
     el.remove();
     if (url) URL.revokeObjectURL(url);
-    tab.removeAttribute("zzpeek-previewing");
     window.removeEventListener("mousedown", interacted, true);
     window.removeEventListener("wheel", interacted, true);
     window.removeEventListener("keydown", keyed, true);
     window.removeEventListener("resize", placePreview);
     window.removeEventListener("TabAttrModified", drawn, true);
     window.removeEventListener("SSTabRestored", drawn, true);
+  }
+  function endPreview() {
+    stopResting();
+    closePicture();
+    unmarkList();
   }
   // ---- using the picture like the page ------------------------------------------
   // Anything done to the picture other than following a link makes the tab the
@@ -549,11 +662,13 @@
     window.addEventListener("TabAttrModified", drawn, true);
     window.addEventListener("SSTabRestored", drawn, true);
     preview.timer = setTimeout(fade, 10000);
+    watchPaint(tab);
     if (navigate) {
       window.removeEventListener("wheel", interacted, true);
       window.removeEventListener("keydown", keyed, true);
       prepareNavigation(tab);
       if (!tab.selected) gBrowser.selectedTab = tab;
+      markAway();
       navigate();
       rescueBlank(tab);
       return;
@@ -566,6 +681,39 @@
     if (replay.keys.length || click?.item?.kind === "field") holdKeys(replay, tab);
     whenRestored(tab, () => sendReplay(tab, replay), () => releaseKeys(replay));
     if (!tab.selected) gBrowser.selectedTab = tab;
+    markAway();
+  }
+  // The picture stays until the page under it is back (drawn, below): the end
+  // of its load. A page whose last image or advert is slow goes on "loading"
+  // long after it can be seen and used, and the picture stayed over it, taking
+  // every press, for up to ten seconds. So the page itself says when it has
+  // drawn (page-child.sys.mjs), and the picture goes a moment after that at
+  // the latest. The moment covers the jump as Firefox puts the page back
+  // where it was scrolled, which a load that ends promptly never shows.
+  const LINGER = 1200;
+  function watchPaint(tab) {
+    const current = preview;
+    let tries = 0;
+    const again = () => { if (preview === current && ++tries < 80) current.painting = setTimeout(ask, 125); };
+    const ask = () => {
+      if (preview !== current || retired) return;
+      let global = null, ready = false;
+      try {
+        global = tab.linkedBrowser.browsingContext?.currentWindowGlobal;
+        // Not the empty document a tab starts from.
+        ready = !!global && !global.isInitialDocument && global.documentURI?.spec !== "about:blank";
+      } catch {}
+      if (!ready) { again(); return; }
+      let query;
+      try { query = global.getActor(ACTOR).sendQuery("painted"); } catch { again(); return; }
+      // A page replaced meanwhile (a redirect) answers nothing: ask the next.
+      query.then(answer => {
+        if (preview !== current) return;
+        if (!answer?.painted) { again(); return; }
+        current.painting = setTimeout(() => { if (preview === current) { sendEarly(tab, current.replay); fade(); } }, LINGER);
+      }, again);
+    };
+    current.painting = setTimeout(ask, 125);
   }
   // Keys meant for the page, kept from the moment it starts loading until it
   // has taken the ones before them (the field is focused), then typed there.
@@ -607,26 +755,48 @@
     held.delete(replay);
   }
   const mediaOf = view => (view?.items || []).filter(item => item.kind === "media");
-  const newReplay = () => ({ click: null, scroll: null, keys: [], media: [], origin: "", sent: false, done: false, onKey: null, keyTimer: null });
+  const newReplay = () => ({ click: null, scroll: null, keys: [], media: [], origin: "", sent: false, early: false, exposed: false, done: false, onKey: null, keyTimer: null });
   // What the last replay did (for a probe or the console: Peekflow.lastReplay()).
   let lastReplay = null;
+  // Only into the same site the picture was taken of: a redirect, a sign-in
+  // page or an error page gets nothing.
+  function pageFor(tab, replay) {
+    let global = null, origin = "";
+    try { global = tab.linkedBrowser.browsingContext.currentWindowGlobal; origin = global?.documentPrincipal?.originNoSuffix || ""; } catch {}
+    return global && (!replay.origin || origin === replay.origin) ? global : null;
+  }
+  const askPageTo = (global, data) => {
+    try { return global.getActor(ACTOR).sendQuery("replay", data); }
+    catch (e) { return Promise.reject(e); }
+  };
+  // The page has drawn but its load drags on (watchPaint): what does not
+  // depend on Firefox finishing the restore is done now, media back to their
+  // time and a press on a control. A scroll, typing and a press on a field
+  // wait for the restore, which first puts back where the page was scrolled
+  // and what its fields held.
+  function sendEarly(tab, replay) {
+    if (replay.sent || replay.early) return;
+    const click = replay.click?.item?.kind === "field" ? null : replay.click, media = replay.media;
+    if (!click && !media.length) return;
+    const global = pageFor(tab, replay);
+    if (!global) return;
+    replay.early = true;
+    if (click) replay.click = null;
+    replay.media = [];
+    askPageTo(global, { media, click }).then(result => { lastReplay = result; }, e => { lastReplay = { error: String(e) }; });
+  }
   function sendReplay(tab, replay) {
     replay.sent = true;
     if (!preview || preview.replay === replay) window.removeEventListener("keydown", keyed, true);
     const { media, click, scroll } = replay, keys = replay.keys.splice(0);
     if (!media.length && !click && !scroll && !keys.length) { releaseKeys(replay); return; }
-    // Only into the same site the picture was taken of: a redirect, a sign-in
-    // page or an error page gets nothing.
-    let global = null;
-    try { global = tab.linkedBrowser.browsingContext.currentWindowGlobal; } catch {}
-    let origin = "";
-    try { origin = global?.documentPrincipal?.originNoSuffix || ""; } catch {}
-    if (!global || (replay.origin && origin !== replay.origin)) { lastReplay = { skipped: "another page" }; releaseKeys(replay); return; }
-    const ask = data => {
-      try { return global.getActor(ACTOR).sendQuery("replay", data); }
-      catch (e) { return Promise.reject(e); }
-    };
-    ask({ media, click, scroll, keys }).then(result => {
+    const global = pageFor(tab, replay);
+    if (!global) { lastReplay = { skipped: "another page" }; releaseKeys(replay); return; }
+    const ask = data => askPageTo(global, data);
+    // The picture had gone by now (the page drew before its load ended): a
+    // press you have since made on the page itself stands, and what was given
+    // to the picture is not done again on top of it.
+    ask({ media, click, scroll, keys, guard: replay.exposed === true && !replay.early }).then(result => {
       lastReplay = result;
       // Keys typed while the page was taking the first ones follow them; any
       // after this go to the page directly.
@@ -676,6 +846,8 @@
     if (!current) return;
     window.removeEventListener("TabAttrModified", drawn, true);
     window.removeEventListener("SSTabRestored", drawn, true);
+    clearTimeout(current.painting);
+    if (!current.replay.sent) current.replay.exposed = true;
     hidePages(false);   // the page comes back under the fading picture
     current.el.classList.add("zzpeek-gone");
     const quick = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

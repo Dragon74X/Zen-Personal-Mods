@@ -400,3 +400,170 @@ test("A press meant for a video never reaches something else that came with the 
     assert.deepEqual(pressed, expect ? [expect] : [], String(expect));
   }
 });
+
+// ---- the tab shown is the current tab in the list ------------------------------
+function listEnv() {
+  const fake = (name, ...attrs) => {
+    const a = new Map(attrs.map(k => [k, ""])), events = [];
+    return { name, isConnected: true, closing: false, events, get selected() { return a.has("selected"); },
+      hasAttribute: k => a.has(k), setAttribute: (k, v) => a.set(k, v), removeAttribute: k => a.delete(k),
+      toggleAttribute: (k, on) => { if (on) a.set(k, ""); else a.delete(k); }, closest: () => null,
+      dispatchEvent(e) { events.push(e.detail.on ? "on" : "off"); }, state: () => [...a.keys()].sort().join(" ") };
+  };
+  const timers = [], shown = [], selections = [];
+  const gBrowser = { _switcher: null, _selected: null,
+    get selectedTab() { return this._selected; },
+    set selectedTab(tab) { this._selected?.removeAttribute("selected"); tab.setAttribute("selected", "true"); this._selected = tab; selections.push(tab.name); } };
+  const ctx = vm.createContext({ gBrowser, retired: false, encoding: new WeakMap(), saved: null, savedView: async () => ctx.saved,
+    showView: (tab, view) => shown.push([tab.name, view]), endPreview: () => ctx.api.unmarkList(),
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; } });
+  vm.runInContext(slice('  const VISUAL = "visuallyselected";', "  // The picture goes in Zen's page area") +
+    "\nthis.api = { markList, unmarkList, markAway, unpaint, rest, stopResting, resting: () => resting?.tab ?? null, marked: () => marked?.tab ?? null };", ctx);
+  const fire = () => { const due = timers.splice(0); for (const t of due) t.fn?.(); };
+  return { ctx, api: ctx.api, gBrowser, fake, timers, shown, selections, fire };
+}
+
+test("The tab shown takes the selected look in the list and the tab under the picture gives it up; ending puts both back", () => {
+  const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending"), c = e.fake("c", "pending");
+  e.gBrowser._selected = a;
+  e.api.markList(b);
+  assert.equal(b.state(), "pending visuallyselected zzpeek-previewing");
+  assert.equal(a.state(), "selected zzpeek-away", "still selected, no longer painted as it");
+  assert.deepEqual(b.events, ["on"], "Groupflow is told, so its folders scroll to the tab");
+  e.api.markList(c);
+  assert.equal(b.state(), "pending", "stepping on: the look moves");
+  assert.equal(c.state(), "pending visuallyselected zzpeek-previewing");
+  assert.equal(a.state(), "selected zzpeek-away");
+  e.api.unmarkList();
+  assert.equal(c.state(), "pending");
+  assert.equal(a.state(), "selected visuallyselected", "Firefox's paint state is back on the selected tab");
+  assert.deepEqual(c.events, ["on", "off"]);
+  e.api.unmarkList();
+  assert.deepEqual(c.events, ["on", "off"], "ending twice does nothing more");
+});
+
+test("A tab Firefox paints selected while a last view shows is unpainted, and painted again at the end if its page is the one showing", () => {
+  const e = listEnv(), a = e.fake("a", "visuallyselected"), next = e.fake("next", "selected"), b = e.fake("b", "pending");
+  // A switch from a to next still under way: a's page shows, next is selected.
+  e.gBrowser._selected = next; e.gBrowser._switcher = { visibleTab: a };
+  e.api.markList(b);
+  assert.equal(a.state(), "", "the page still showing gives the look up too");
+  assert.equal(next.state(), "selected zzpeek-away");
+  // The switch completes: Firefox paints next.
+  e.gBrowser._switcher = { visibleTab: next };
+  next.setAttribute("visuallyselected", ""); e.api.unpaint(next);
+  assert.equal(next.state(), "selected zzpeek-away", "only the tab shown looks selected");
+  e.api.unmarkList();
+  assert.equal(next.state(), "selected visuallyselected");
+  assert.equal(a.state(), "", "a tab no longer showing does not get the look back");
+  assert.equal(b.state(), "pending");
+});
+
+test("The tab shown keeps the look when it becomes the selected one; one it already had is left as found", () => {
+  const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending");
+  e.gBrowser._selected = a; e.gBrowser._switcher = { visibleTab: a };
+  e.api.markList(b);
+  e.gBrowser.selectedTab = b;               // its picture was clicked: it loads
+  e.api.markAway();
+  assert.equal(a.state(), "", "the old tab is simply not selected now");
+  e.api.unmarkList();
+  assert.equal(b.state(), "pending selected visuallyselected", "no flash back to the old tab while the page paints");
+  assert.equal(a.state(), "");
+  // Zen can leave the paint state on a restored, unloaded pin.
+  const pin = e.fake("pin", "pending", "visuallyselected");
+  e.api.markList(pin); e.api.unmarkList();
+  assert.equal(pin.state(), "pending visuallyselected");
+});
+
+test("A tab with no last view loads once the stepping rests on it; passing over it loads nothing", async () => {
+  const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending"), c = e.fake("c", "pending");
+  e.gBrowser._selected = a;
+  e.api.rest(b);
+  assert.equal(e.api.resting(), b);
+  assert.equal(b.state(), "pending visuallyselected zzpeek-previewing", "the list shows where you are at once");
+  assert.equal(e.timers.at(-1).ms, 220);
+  e.api.rest(c);                            // stepped on before the wait ended
+  e.fire(); await flush();
+  assert.deepEqual(e.selections, ["c"], "only the tab rested on is loaded");
+  assert.equal(e.api.resting(), null);
+  assert.deepEqual(e.shown, []);
+});
+
+test("A picture on its way is waited for and shown instead of loading the tab", async () => {
+  const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending"), view = { blob: {} };
+  e.gBrowser._selected = a;
+  // Still being made: the tab unloaded a moment ago.
+  let made; e.ctx.encoding.set(b, new Promise(resolve => { made = resolve; }));
+  e.api.rest(b);
+  e.fire(); await flush();
+  assert.deepEqual(e.selections, [], "the wait outlasts the rest: a tab just unloaded is not loaded again");
+  made(view); await flush();
+  assert.deepEqual(e.shown, [["b", view]]);
+  assert.equal(e.api.resting(), null);
+  // Kept in the profile.
+  const c = e.fake("c", "pending");
+  e.ctx.saved = view;
+  e.api.rest(c); await flush();
+  assert.deepEqual(e.shown.at(-1), ["c", view]);
+  assert.deepEqual(e.selections, []);
+});
+
+test("Stepping away ends the wait: nothing loads afterwards", async () => {
+  const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending");
+  e.gBrowser._selected = a;
+  e.api.rest(b);
+  e.api.stopResting(); e.api.unmarkList();
+  e.fire(); await flush();
+  assert.deepEqual(e.selections, []);
+  assert.equal(a.state(), "selected visuallyselected");
+});
+
+test("A page says when it has drawn, however long the rest of its load takes", async () => {
+  let ready, frames = 0;
+  const doc = { readyState: "loading", addEventListener: (type, fn) => { if (type === "DOMContentLoaded") ready = fn; } };
+  // The fallbacks never fire here: only the page's own signals count.
+  const ctx = vm.createContext({ JSWindowActorChild: class {}, Promise });
+  vm.runInContext(childSource.replace("const setTimeout = (fn) => Promise.resolve().then(fn);", "const setTimeout = () => {};") + "\nthis.Child = ZzPeekPageChild;", ctx);
+  const child = new ctx.Child();
+  Object.defineProperty(child, "document", { value: doc });
+  Object.defineProperty(child, "contentWindow", { value: { requestAnimationFrame: fn => { frames++; fn(); } } });
+  let answer = null;
+  child.painted().then(a => { answer = a; });
+  await flush();
+  assert.equal(frames, 0, "not before the page has its content");
+  doc.readyState = "interactive"; ready(); await flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(answer)), { painted: true });
+  assert.equal(frames, 2, "two frames on");
+});
+
+test("With the picture already gone, a press made on the page itself stands: the one given to the picture is not done again", async () => {
+  const pressed = [];
+  const doc = { hasBeenUserGestureActivated: true, activeElement: null };
+  const child = childWith(doc);
+  child.click = () => pressed.push("click"); child.type = (win, keys) => pressed.push("keys:" + keys.length);
+  const click = { item: { kind: "control" } }, keys = [{ key: "a" }];
+  const stale = await child.replay({ click, keys, guard: true });
+  assert.deepEqual(pressed, []);
+  assert.equal(stale.stale, true);
+  await child.replay({ click, keys });
+  assert.deepEqual(pressed, ["click", "keys:1"], "under the picture nothing else could have pressed: done as before");
+});
+
+test("Glassflow and Groupflow paint the tab shown as selected and the tab under the picture as not", async () => {
+  const css = name => readFile(new URL(`../${name}/userChrome.css`, import.meta.url), "utf8");
+  const [glass, group, peek] = await Promise.all(["glassflow", "groupflow", "peekflow"].map(css));
+  for (const [name, text] of [["glassflow", glass], ["groupflow", group]]) {
+    assert.equal(text.includes(":is([selected], [visuallyselected])"), false, `${name}: the selected tab under a picture is not the current one`);
+    assert.equal(text.includes(":not([selected], [visuallyselected]"), false, name);
+  }
+  // Same weight as before: the new parts sit in :where().
+  assert.ok(glass.includes(":is(:is([selected]:not(:where([zzpeek-away])), [visuallyselected]):not([pending]), [multiselected], :where([zzpeek-previewing]))"));
+  assert.ok(glass.includes(":not([selected]:not(:where([zzpeek-away])), [visuallyselected], [multiselected]):hover"));
+  // The tab shown is unloaded: the unloaded look (dimmed, grey icon) is not laid over the selected one.
+  assert.equal(/\.tabbrowser-tab\[pending\](?:\[zen-essential\])?:where\(:not\(\[multiselected\]\)\)/.test(glass), false);
+  assert.equal(/\[pending\]\[pinned\]:not\(\[zen-essential\], \[multiselected\]\)(?!:where\(:not\(\[zzpeek-previewing\]\)\))/.test(glass), false);
+  // Held in view in a scrolling folder, as the selected tab is.
+  assert.match(group, /\.tabbrowser-tab:not\(\[split-view\]\):is\(\[selected\]:not\(:where\(\[zzpeek-away\]\)\), \[visuallyselected\]\),[^{]+\{\s*position: sticky !important;/);
+  assert.equal(/outline/.test(peek.slice(peek.indexOf("The tab whose last view shows"))), false, "no second marker beside the selected look");
+});

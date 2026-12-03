@@ -9,6 +9,8 @@
 // count and size, boxes as fractions of the window. Nothing leaves the
 // browser.
 //
+// "painted", for a page coming back under its picture: once it has drawn.
+//
 // "replay", once the page is back after a click on its picture: media go back
 // to where they were (unless the site already resumed them within a moment of
 // it), a paused one stays paused, then the click, scroll and keys you gave the
@@ -32,8 +34,28 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     try {
       if (message.name === "capture") return this.capture();
       if (message.name === "replay") return await this.replay(message.data || {});
+      if (message.name === "painted") return await this.painted();
     } catch (e) { return { error: String(e).slice(0, 200) }; }
     return null;
+  }
+
+  // ---- painted ---------------------------------------------------------------
+  // Asked of a page coming back under its last view: answered once the page
+  // has its content and has drawn it (two frames on), however long the rest
+  // of its load takes.
+  async painted() {
+    const win = this.contentWindow, doc = this.document;
+    if (!win || !doc) return { painted: false };
+    if (doc.readyState === "loading") {
+      await new Promise(resolve => { doc.addEventListener("DOMContentLoaded", resolve, { once: true }); setTimeout(resolve, 8000); });
+    }
+    await new Promise(resolve => {
+      let done = false;
+      const end = () => { if (!done) { done = true; resolve(); } };
+      try { win.requestAnimationFrame(() => win.requestAnimationFrame(end)); } catch {}
+      setTimeout(end, 1000);
+    });
+    return { painted: true };
   }
 
   // ---- capture ---------------------------------------------------------------
@@ -193,14 +215,17 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     }
     win.scrollBy({ left: dx, top: dy, behavior: "instant" });
   }
-  async replay({ media = [], click = null, scroll = null, keys = [] }) {
+  async replay({ media = [], click = null, scroll = null, keys = [], guard = false }) {
     const v = this.view();
     if (!v) return { done: false };
     const { win, doc, W, H } = v, result = { done: true, media: 0, clicked: false, keys: 0 };
     // Already used before this arrived (a play pressed on the page itself
-    // while it loaded): its media are left as the user set them.
+    // while it loaded): its media are left as the user set them. With the
+    // picture gone by then (guard), so are the press and the keys given to
+    // the picture: they are not done again over what was done to the page.
     let used = false;
     try { used = doc.hasBeenUserGestureActivated === true; } catch {}
+    if (used && guard) { click = null; keys = []; result.stale = true; }
     // A press on a field focuses it straight away (typing follows); any other
     // press waits for media to be put back first, since it may play, pause or
     // seek them (a play button or a seek bar need not sit on the video).

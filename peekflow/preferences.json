@@ -88,7 +88,7 @@
   {
     "type": "checkbox",
     "property": "zzpeek.switch-preview",
-    "label": "Switch to unloaded tabs by their last view *Switching tabs with the wheel (Groupflow's hold-to-switch) does not load an unloaded tab: the page area shows it as it was right before it unloaded, or its name and site when there is no picture. Click, scroll or type on it to load it behind the picture, which fades once the page is drawn; Escape goes back. One picture of the visible page is taken right before a tab unloads (never while you switch tabs) and kept in memory for the 40 most recently unloaded tabs.*",
+    "label": "Switch to unloaded tabs by their last view *Switching tabs with the wheel (Groupflow's hold-to-switch) does not load an unloaded tab: the page area shows it as it was right before it unloaded, and the list shows it as the current tab. A tab with no picture loads once you stop on it. Click, scroll or type on the picture to load the tab behind it; the picture fades once the page is drawn. Escape goes back. One picture of the visible page is taken right before a tab unloads (never while you switch tabs) and kept in memory for the 40 most recently unloaded tabs.*",
     "defaultValue": true
   },
   {

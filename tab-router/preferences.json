@@ -19,6 +19,12 @@
     "defaultValue": true
   },
   {
+    "type": "checkbox",
+    "property": "zzrouter.newtab-urlbar",
+    "label": "A new tab opens Zen's address bar *Zen 1.25b opens a new-tab extension's page instead of its address bar for every new tab (Ctrl+T, a middle-click on the sidebar), so you cannot choose what to open. This keeps the address bar, as Zen did before and does again after 1.25b. Off: the extension's page opens.*",
+    "defaultValue": true
+  },
+  {
     "type": "dropdown",
     "value": "number",
     "property": "zzrouter.tab-switch-cue",

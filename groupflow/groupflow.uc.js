@@ -2331,7 +2331,10 @@
     const header = box.parentElement?.querySelector?.(":scope > .tab-group-label-container");
     if (!header?.matches?.(".tab-group-label-container")) return;
     let chip = header.querySelector(":scope > .zzgf-out");
-    if (!box.isConnected || !header || !box.hasAttribute("zzgf-glow") || box.parentElement.collapsed) { chip?.remove(); return; }
+    // The folder's name ends before the chip (--zzgf-out-room, userChrome.css):
+    // the chip sat on top of a long name, and on the dot after it.
+    const drop = () => { chip?.remove(); header.style.removeProperty("--zzgf-out-room"); };
+    if (!box.isConnected || !header || !box.hasAttribute("zzgf-glow") || box.parentElement.collapsed) { drop(); return; }
     const view = box.getBoundingClientRect();
     let above = 0, below = 0;
     for (const row of boxRows(box, ".tabbrowser-tab, .tab-group-label-container")) {
@@ -2340,7 +2343,7 @@
       if (row.matches(CURRENT) || row.querySelector?.(`:scope > .tab-group-container > ${CURRENT}`)) continue;   // held in view
       if (r.bottom <= view.top + 1) above++; else if (r.top >= view.bottom - 1) below++;
     }
-    if (!above && !below) { chip?.remove(); return; }
+    if (!above && !below) { drop(); return; }
     if (!chip) {
       chip = document.createElementNS(HTML, "span");
       chip.className = "zzgf-out";
@@ -2368,6 +2371,9 @@
       b.title = n ? `${n} more ${where}` : "";
     };
     set(up, above, "\u2191", "above"); set(down, below, "\u2193", "below");
+    // Its width once written (one or two counts, of one to three figures), and a gap.
+    const room = Math.ceil(chip.getBoundingClientRect().width) + 6 + "px";
+    if (header.style.getPropertyValue("--zzgf-out-room") !== room) header.style.setProperty("--zzgf-out-room", room);
   }
 
   function canScroll(box, dir) {
@@ -2595,7 +2601,12 @@
       // Native folders keep their own header controls: the tooltip carries their count.
       if (!on || g.isZenFolder) { badge?.remove(); continue; }
       badge ??= decorSpan(header, "zzgf-count");
-      if (badge.textContent !== `${n.loaded}/${n.total}`) badge.textContent = `${n.loaded}/${n.total}`;
+      const figures = `${n.loaded}/${n.total}`;
+      if (badge.textContent !== figures) {
+        badge.textContent = figures;
+        // How long it is: while it shows, the folder's name ends before it (userChrome.css).
+        header.style.setProperty("--zzgf-count-len", figures.length);
+      }
     }
   }
   // Loading changes counts, rows and lights; playback only the counts' text.
@@ -2992,7 +3003,7 @@
         if (!header) continue;
         for (const child of header.querySelectorAll(":scope > :is(.zzgf-count, .zzgf-rim, .zzgf-control, .zzgf-out)")) child.remove();
         for (const name of ["tooltiptext", "aria-description"]) header.removeAttribute(name);
-        for (const name of ["--zzgf-saved-tint-background", "--zzgf-saved-available"]) header.style.removeProperty(name);
+        for (const name of ["--zzgf-saved-tint-background", "--zzgf-saved-available", "--zzgf-out-room", "--zzgf-count-len"]) header.style.removeProperty(name);
       }
       window.removeEventListener("unload", cleanup);
       dirty.clear();

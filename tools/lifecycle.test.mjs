@@ -1140,7 +1140,7 @@ async function collapsedVisibilityEnv() {
       observe() {} disconnect() { this.disconnected = true; }
     },
     // These cases cover the optional last-used retention; the default is tested separately.
-    Services: { prefs: { getBoolPref: (k, d) => prefs.has(k) ? prefs.get(k) : d,
+    Services: { prefs: { getBoolPref: (k, d) => prefs.has(k) ? prefs.get(k) : d, getIntPref: (k, d) => prefs.has(k) ? prefs.get(k) : d,
       addObserver: (k, fn) => prefObservers.set(k, fn), removeObserver: k => prefObservers.delete(k) } },
   });
   return { h, w, tabs, groups, Tab, Group, originals, workspace, microtasks, prefs,
@@ -2165,4 +2165,23 @@ test('Groupflow selection-only visibility updates read 0 membership arrays',asyn
   Object.defineProperty(e.Group.prototype,'tabs',{...descriptor,get(){reads++;return descriptor.get.call(this);}});
   a.setAttribute('selected','true');e.w.fire('TabSelect',{target:a,detail:{previousTab:b}});e.flush();
   assert.equal(reads,0);assert.equal(a.visible,true);assert.equal(b.visible,false);cleanup();
+});
+
+test("Groupflow: a collapsed folder keeps at most a set number of loaded tabs, the most recently used", async () => {
+  const e = await collapsedVisibilityEnv(), root = new e.Group(), child = new e.Group(root);
+  root.collapsed = true;
+  const loaded = [1, 2, 3, 4, 5, 6].map(seen => new e.Tab(root, seen));
+  const sub = [new e.Tab(child, 7), new e.Tab(child, 8)];      // an open subfolder: its own rows
+  const shown = () => [...loaded, ...sub].filter(t => t.hasAttribute("zzgf-visible")).map(t => t.lastSeenActive);
+  const cleanup = e.h.startCollapsedVisibility();
+  assert.deepEqual(shown(), [6, 7, 8], "3 by default: the most recently used of the folder's loaded tabs, the subfolder's included");
+  e.prefs.set("zzgroup.collapse-loaded-limit", 5); e.notify("zzgroup.collapse-loaded-limit"); e.flush();
+  assert.deepEqual(shown(), [4, 5, 6, 7, 8]);
+  e.prefs.set("zzgroup.collapse-loaded-limit", 0); e.notify("zzgroup.collapse-loaded-limit"); e.flush();
+  assert.deepEqual(shown(), [1, 2, 3, 4, 5, 6, 7, 8], "no limit: every loaded tab, as before");
+  e.prefs.set("zzgroup.collapse-loaded-limit", 2); e.notify("zzgroup.collapse-loaded-limit"); e.flush();
+  loaded[0].setAttribute("selected", "true"); e.w.fire("TabSelect", { type: "TabSelect", target: loaded[0] }); e.flush();
+  assert.equal(loaded[0].visible, true, "the selected tab always shows");
+  assert.deepEqual(shown().filter(s => s !== 1).length, 1, "and counts towards the limit");
+  cleanup();
 });

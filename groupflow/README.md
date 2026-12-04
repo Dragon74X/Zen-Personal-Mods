@@ -142,7 +142,8 @@ a tab loaded in any window counts as loaded. Zen's own folders are left alone.
 in the shared accent colour (Glassflow), after the name of each tab you have
 not switched to since it opened, such as tabs opened in the background. Every
 folder holding one, up to the top, shows a dot after its name too, folded or
-not. A name that would hide the dot ends in an ellipsis instead of fading. A
+not. A name that would hide the dot ends in an ellipsis instead of fading, and
+the dot sits after the name with a gap, never on its last letter. A
 tab's dot stays in the same place when you point at the tab (its name makes
 room for the close button instead of pushing the dot). The dot goes once you
 switch to the tab, in any window; a tab only previewed by its last view
@@ -244,7 +245,9 @@ top-level folder's scrolling area. **Folder box height** and the available sideb
 can still make either folder shorter. While it scrolls:
 
 - its header counts the rows out of view, like `↑4 ↓2`; clicking either half
-  scrolls a page that way;
+  scrolls a page that way. A long folder name ends before the counts (and
+  before the tab count shown on hover, which sits beside them), with its
+  ellipsis and its dot, instead of running under them;
 - the selected tab stays in view, held at the edge it would leave by, with a
   backing so the row beneath does not show through. A tab inside a subfolder is
   held for as long as any of that subfolder is in view. A split view is held

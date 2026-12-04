@@ -2449,7 +2449,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.45.15", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.0", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   // Remembered by address: publishing rereads every open tab's address on
   // each change, and most are the same as last time. Memory only; emptied
@@ -3132,6 +3132,23 @@
     if (tab) { markArrival(tab, switching); from.TabRouter?.markDeparture?.(); }
     return switching;
   }
+  // ---- Zen's new-tab address bar, with a new-tab page of its own ---------------
+  // Zen 1.25b opens the page instead of its address bar whenever something
+  // replaces the new-tab page, as a new-tab extension does (zen-browser
+  // gh-16692): Ctrl+T and a middle-click on the sidebar then make a tab and
+  // switch to it, with no choice of what to open. Zen took that back days
+  // later (gh-16893), for the release after 1.25b. Until then Zen is asked the
+  // same question with the replacement out of sight, so it answers as it did
+  // before and will again; where Zen no longer looks, nothing changes.
+  const uiManager = window.gZenUIManager, nativeHandleNewTab = uiManager?.handleNewTab;
+  function handleNewTab(...args) {
+    let page = null;
+    try { if (bool("newtab-urlbar", true)) page = window.AboutNewTab; } catch {}
+    if (page?.newTabURLOverridden !== true || page._newTabURLOverridden !== true) return nativeHandleNewTab.apply(this, args);
+    page._newTabURLOverridden = false;
+    try { return nativeHandleNewTab.apply(this, args); }
+    finally { page._newTabURLOverridden = true; }
+  }
   function copyWhile(fn) {
     copyNext = true;
     try { return fn(); } finally { copyNext = false; }
@@ -3626,6 +3643,7 @@
     patchClicks();
     patchSwitchToTab();
     if (typeof nativeSwitchIfNeeded === "function") workspaces.switchIfNeeded = switchIfNeeded;
+    if (typeof nativeHandleNewTab === "function") uiManager.handleNewTab = handleNewTab;
     // What changes the open pages: addresses (the progress listener), tabs
     // coming and going, a Glance becoming a tab (it is only selected), and
     // folder pages and their tabs, which Groupflow announces whenever its
@@ -3938,6 +3956,10 @@
       if (workspaces?.switchIfNeeded === switchIfNeeded) {
         delete workspaces.switchIfNeeded;
         if (workspaces.switchIfNeeded !== nativeSwitchIfNeeded) workspaces.switchIfNeeded = nativeSwitchIfNeeded;
+      }
+      if (uiManager?.handleNewTab === handleNewTab) {
+        delete uiManager.handleNewTab;
+        if (uiManager.handleNewTab !== nativeHandleNewTab) uiManager.handleNewTab = nativeHandleNewTab;
       }
       for (const line of arrivals) line.remove();
       arrivals.clear();

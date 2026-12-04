@@ -1880,6 +1880,16 @@
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
 :root:not([zen-sidebar-expanded="true"]) #navigator-toolbox .tab-group-label-container > .zzgf-out { display: none; }
+/* The folder's name ends before the chip, with its ellipsis and its dot, in
+   place of running under it (the script writes the chip's width); the tab
+   count shown on hover sits beside the chip, not under it. Doubled class: this
+   outranks the name's own width rules wherever they come in the sheet. */
+:root[zen-sidebar-expanded="true"] #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder) > .tab-group-label-container.tab-group-label-container:has(> .zzgf-out) > .tab-group-label {
+  max-width: calc(100% - var(--zzgf-out-room, 34px)) !important;
+}
+:root[zen-sidebar-expanded="true"] #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder) > .tab-group-label-container.tab-group-label-container:has(> .zzgf-out) > .zzgf-count {
+  inset-inline-end: calc(8px + var(--zzgf-out-room, 34px));
+}
 
 /* ---- what is out of view (groupflow.uc.js marks it) ------------------
    A body that scrolls carries zzgf-glow, plus zzgf-more-above/-below on
@@ -1970,7 +1980,8 @@
     font-size: 11px;
     line-height: 16px;
     font-variant-numeric: tabular-nums;
-    background: color-mix(in srgb, currentColor 14%, transparent);
+    /* Solid: on a long name it shows over the name's end, which read through it. */
+    background: color-mix(in srgb, currentColor 14%, Canvas);
     opacity: 0;
     z-index: 1;
     transition: opacity 0.15s ease-out;
@@ -1980,7 +1991,12 @@
   }
   /* Only the chip's own area reveals it; clicks there still reach the header. */
   #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container > .zzgf-count:hover {
-    opacity: 0.85;
+    opacity: 1;
+  }
+  /* While it shows, the folder's name ends before it as well (its width from
+     the number of its figures, which the script notes). */
+  :root[zen-sidebar-expanded="true"] #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container.tab-group-label-container:has(> .zzgf-count:hover) > .tab-group-label {
+    max-width: calc(100% - var(--zzgf-out-room, 0px) - (var(--zzgf-count-len, 4) * 6.5px + 18px)) !important;
   }
 }
 
@@ -2169,6 +2185,12 @@
   #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label {
     width: fit-content !important;
     flex-grow: 0 !important;
+  }
+  /* Room for the dot after the name. The header's own rule gives the name no
+     padding and outweighed the one above, so the dot sat on the name's last
+     letter. */
+  :root:root #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container > .tab-group-label.tab-group-label {
+    padding-inline-end: 13px !important;
   }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container::after,
   #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label::after {

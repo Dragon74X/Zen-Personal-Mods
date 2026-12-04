@@ -669,9 +669,14 @@ test("Release restores Zen's switchIfNeeded and removes live bars", () => {
   const release = between("      // Zen's own switchIfNeeded lives on its prototype", "      // The other windows republish without this one's tabs.");
   const proto = { switchIfNeeded() {} }, workspaces = Object.create(proto), ours = () => {}, glow = { remove() { this.gone = true; } };
   workspaces.switchIfNeeded = ours;
-  const ctx = vm.createContext({ workspaces, switchIfNeeded: ours, nativeSwitchIfNeeded: proto.switchIfNeeded, arrivals: new Set([glow]) });
+  // The new-tab handler is put on Zen's manager the same way, and comes off the same way.
+  const managerProto = { handleNewTab() {} }, uiManager = Object.create(managerProto), newTab = () => {};
+  uiManager.handleNewTab = newTab;
+  const ctx = vm.createContext({ workspaces, switchIfNeeded: ours, nativeSwitchIfNeeded: proto.switchIfNeeded, arrivals: new Set([glow]),
+    uiManager, handleNewTab: newTab, nativeHandleNewTab: managerProto.handleNewTab });
   vm.runInContext(release, ctx);
   assert.ok(!Object.hasOwn(workspaces, "switchIfNeeded") && workspaces.switchIfNeeded === proto.switchIfNeeded, "Zen's own method shows through again");
+  assert.ok(!Object.hasOwn(uiManager, "handleNewTab") && uiManager.handleNewTab === managerProto.handleNewTab, "and Zen's own new-tab handler");
   assert.ok(glow.gone && ctx.arrivals.size === 0);
 });
 

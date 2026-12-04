@@ -143,6 +143,20 @@ container is preferred, else one in any other. The page side is a small window a
 (`links-child.sys.mjs`) that reacts to clicks only; the list of open pages it
 reads holds addresses reduced to that comparison key.
 
+## A new tab opens Zen's address bar
+
+**A new tab opens Zen's address bar** (on). Zen 1.25b opens the new-tab page
+instead of its address bar whenever something replaces that page, as a new-tab
+extension does: Ctrl+T and a middle-click on the sidebar then make a tab and
+switch to it, with no choice of what to open. Zen took that back a few days
+later, for the release after 1.25b. Until then this keeps the address bar: Zen
+is asked the same question with the replacement out of sight, so it answers as
+it did before. Nothing else changes: the extension's page is still the page a
+blank tab shows, **Replace the new tab page with the address bar** in Zen's
+settings (`zen.urlbar.replace-newtab`) still decides whether the bar is used at
+all, and on a Zen that no longer looks at the replacement this does nothing.
+Turn it off to get the extension's page on every new tab.
+
 ## Folder pages
 
 When it files a tab, Tab Router records each folder level's own page for

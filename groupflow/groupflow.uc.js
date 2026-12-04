@@ -1947,11 +1947,21 @@
       // unloaded peer when a targeted update touches either member.
       for (const tab of targets) for (const peer of tab.splitview?.tabs ||
         (tab.group?.hasAttribute("split-view-group") ? tab.group.tabs : [])) targets.add(peer);
-      const tabs = [...targets];
-      const retained = new Set();
-      const groups = allDirty ? members.keys() : new Set(tabs.flatMap(tab => {
+      const chains = list => [...new Set(list.flatMap(tab => {
         const chain = []; for (let g = tab.group; g; g = g.group) chain.push(g); return chain;
-      }));
+      }))];
+      let tabs = [...targets];
+      const retained = new Set();
+      let groups = allDirty ? [...members.keys()] : chains(tabs);
+      // A folded folder keeps at most this many tabs showing (0: no limit).
+      // Which ones depends on the whole folder, so every row in it is decided,
+      // with each subfolder's last-used tab.
+      const limit = Math.max(0, num("collapse-loaded-limit", 3));
+      if (limit && !allDirty) {
+        for (const group of groups) if (group.collapsed) for (const tab of members.get(group) || []) targets.add(tab);
+        tabs = [...targets];
+        groups = chains(tabs);
+      }
       // Existing explicit/seeded false values remain unchanged.
       const keepLast = bool("collapse-keep-last-used", true);
       // lastSeenActive looks up the frontmost window on every read: once per tab a pass.
@@ -1969,11 +1979,28 @@
       }
       // Zen may leave visuallyselected on a restored, unloaded pin. It is
       // native paint state, not an additional selection/retention authority.
+      const kept = tab => retained.has(tab) || tab.selected || tab.multiselected;
       const shown = new Set(tabs.filter(tab => open(tab) && !tab.hidden && tab.group &&
         (!tab.hasAttribute("zzgf-idle-hidden") || tab.selected || tab.multiselected) &&
-        (retained.has(tab) || tab.selected || tab.multiselected ||
-          (!tab.hasAttribute("pending") && !tab.hasAttribute("discarded")) ||
+        (kept(tab) || (!tab.hasAttribute("pending") && !tab.hasAttribute("discarded")) ||
           stayed.has(tab))));
+      // Over the limit, a folded folder keeps its most recently used tabs. The
+      // selected tab, multi-selected ones and the last-used tab always show,
+      // and count towards it. Each tab answers to the folded folder nearest it.
+      if (limit) {
+        const byFolder = new Map();
+        for (const tab of shown) {
+          const folder = tab.closest(collapsedSelector);
+          if (!folder) continue;
+          if (!byFolder.has(folder)) byFolder.set(folder, []);
+          byFolder.get(folder).push(tab);
+        }
+        for (const list of byFolder.values()) {
+          if (list.length <= limit) continue;
+          const forced = list.filter(kept), rest = list.filter(tab => !kept(tab)).sort((a, b) => seenAt(b) - seenAt(a));
+          for (const tab of rest.slice(Math.max(0, limit - forced.length))) shown.delete(tab);
+        }
+      }
       for (const tab of shown) {
         if (tab.group.hasAttribute("split-view-group")) {
           for (const peer of tab.group.tabs) if (open(peer) && !peer.hidden) shown.add(peer);
@@ -2023,6 +2050,8 @@
     // A changed setting decides every folder's rows afresh.
     const keepLastChanged = () => { for (const tab of document.querySelectorAll(tabSelector)) stayed.delete(tab); changed(); };
     Services.prefs.addObserver(keepLastPref, keepLastChanged);
+    const limitPref = PREFIX + "collapse-loaded-limit", limitChanged = () => { allDirty = true; changed(); };
+    Services.prefs.addObserver(limitPref, limitChanged);
     // Native restoration can clear pending without a TabAttrModified event.
     // Each of these attributes changes only its own row (sync adds a split
     // peer), never membership or a folder's last-used tab, so only those
@@ -2097,6 +2126,7 @@
       }
       observer.disconnect();
       try { Services.prefs.removeObserver(keepLastPref, keepLastChanged); } catch {}
+      try { Services.prefs.removeObserver(limitPref, limitChanged); } catch {}
       for (const event of events) window.removeEventListener(event, changed, true);
       prototypes.forEach((proto, i) => {
         if (Object.getOwnPropertyDescriptor(proto, "visible").get === getters[i]) {

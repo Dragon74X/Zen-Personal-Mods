@@ -1,0 +1,17 @@
+# Sandbox for the zen-mods agent and its workers. GitHub hosts are for cloning
+# and pushing the repository and for tools/zen-test.sh, which downloads the
+# pinned Zen release and upstream Sine.
+name: zen-personal-mods
+description: Zen Personal Mods work. Node, Python and the hosts tools/zen-test.sh downloads from.
+config:
+  type: cloud
+  networking:
+    type: limited
+    allow_package_managers: true
+    allowed_hosts:
+      - github.com
+      - api.github.com
+      - codeload.github.com
+      - objects.githubusercontent.com
+      - release-assets.githubusercontent.com
+      - raw.githubusercontent.com

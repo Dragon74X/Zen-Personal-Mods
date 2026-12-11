@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'peekflow/**'
+      - 'tab-router/**'
+      - 'tools/zen-link-routing-smoke.py'
       - 'tools/zen-native-click.py'
       - 'tools/zen-smoke.py'
       - '.github/workflows/peekflow-native.yml'
@@ -11,25 +13,37 @@ permissions:
   contents: read
 jobs:
   windows-click:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - zen: "1.25b"
+            sha256: "0807cb6f59860b8f827d49848b406e5b874116fa95985848bef8a4e8ad948732"
+          - zen: "1.26b"
+            sha256: "e56c9805ceacc0758cc9640b12ec93f8adfc75db82c7c8f918af773677418846"
     runs-on: windows-latest
     timeout-minutes: 10
     env:
       PYTHONUTF8: '1'
+      ZEN_VERSION: ${{ matrix.zen }}
+      ZEN_SHA256: ${{ matrix.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: A real Windows click on Peekflow's last view reaches it (Zen 1.25b)
+      - name: A real Windows click on Peekflow's last view reaches it (Zen ${{ matrix.zen }})
         shell: pwsh
         run: |
           python -m pip install Pillow
-          $installer = Join-Path $env:RUNNER_TEMP zen-1.25b.exe
-          curl.exe -fsSL --retry 2 -o $installer https://github.com/zen-browser/desktop/releases/download/1.25b/zen.installer.exe
-          if ($LASTEXITCODE -or (Get-FileHash $installer).Hash -ne '0807cb6f59860b8f827d49848b406e5b874116fa95985848bef8a4e8ad948732') { throw 'Zen download did not match the official release' }
+          $installer = Join-Path $env:RUNNER_TEMP zen-installer.exe
+          curl.exe -fsSL --retry 2 -o $installer "https://github.com/zen-browser/desktop/releases/download/$env:ZEN_VERSION/zen.installer.exe"
+          if ($LASTEXITCODE -or (Get-FileHash $installer).Hash -ne $env:ZEN_SHA256) { throw 'Zen download did not match the official release' }
           $runtime = Join-Path $env:RUNNER_TEMP zen-runtime
           7z x -y "-o$runtime" $installer | Out-Null
           if ($LASTEXITCODE) { throw 'Could not extract Zen' }
           $zen = Get-ChildItem $runtime -Filter zen.exe -File -Recurse | Select-Object -First 1
           if (!$zen) { throw 'Zen executable missing' }
           python tools/zen-native-click.py --zen $zen.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/zen-link-routing-smoke.py --zen $zen.FullName

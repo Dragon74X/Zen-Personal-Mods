@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 Marionette = runpy.run_path(str(ROOT / "tools/zen-smoke.py"))["Marionette"]
 
 
-def wait_for(check, description):
-    end = time.monotonic() + 12
+def wait_for(check, description, timeout=12):
+    end = time.monotonic() + timeout
     while time.monotonic() < end:
         if check():
             return
@@ -151,7 +151,9 @@ def main():
             (profile / "user.js").write_text("\n".join(f"user_pref({json.dumps(k)},{json.dumps(v)});" for k,v in prefs.items()))
             env = {**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"}
             with (folder / "browser.log").open("w") as log:
-                process = subprocess.Popen([str(args.zen.resolve()), "--headless", "--no-remote", "--profile", str(profile), "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log, env=env)
+                launcher_args = ["-wait-for-browser"] if os.name == "nt" else []
+                process = subprocess.Popen([str(args.zen.resolve()), *launcher_args, "--headless", "--no-remote", "--profile", str(profile), "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log, env=env)
+                client = None
                 try:
                     def ready():
                         try:
@@ -159,13 +161,25 @@ def main():
                                 return True
                         except OSError:
                             return False
-                    wait_for(ready, "start Zen")
+                    wait_for(ready, "start Zen", timeout=45)
                     client = Marionette(port)
                     result = check(client, f"http://127.0.0.1:{server.server_port}")
                     print(json.dumps(result))
                 finally:
-                    process.terminate()
-                    process.wait(timeout=15)
+                    if client:
+                        try:
+                            client.call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
+                        except (ConnectionError, OSError):
+                            pass
+                        finally:
+                            client.sock.close()
+                    if client is None and process.poll() is None:
+                        process.terminate()
+                    try:
+                        process.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
                     server.shutdown()
 
 if __name__ == "__main__":

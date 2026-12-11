@@ -70,8 +70,13 @@ async function fixture({ existing = false, profileFailure = false, profilePendin
     '@mozilla.org/file/local;1': { createInstance: () => ({ initWithPath(path) { this.path = path; } }) },
     '@mozilla.org/zipwriter;1': { createInstance: () => ({ open(file) { this.path = file.path; archives.set(this.path, new Map()); }, addEntryFile(name, level, file) { assert.equal(name, 'report.json'); assert.equal(level, 6); archives.get(this.path).set(name, files.get(file.path)); }, close() { if (zipFailure) throw Error(secret); } }) } };
   const ChromeUtils = { importESModule(path) { if (path.endsWith('Timer.sys.mjs')) return clock; if (path.endsWith('Downloads.sys.mjs')) return { Downloads: { getPreferredDownloadsDirectory: async () => '/home/' + secret + '/Downloads' } }; throw Error(secret); } };
+  // The report folder contains a UTC timestamp. A real clock can accidentally spell a fixture PID.
+  class FixtureDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [Date.UTC(2020, 0, 1) + time])); }
+    static now() { return Date.UTC(2020, 0, 1) + time; }
+  }
   const context = vm.createContext({ Services, ChromeUtils, Cc, Ci: { nsIFile: {}, nsIZipWriter: {}, nsIClipboardHelper: {} }, IOUtils,
-    PathUtils: { join: (...parts) => parts.join('/') }, console: { info: (...args) => logs.push(args) }, Date, Math });
+    PathUtils: { join: (...parts) => parts.join('/') }, console: { info: (...args) => logs.push(args) }, Date: FixtureDate, Math });
   const result = vm.runInContext(source, context); await flush();
   return { entries, profiler, trace, queue, files, archives, observers, mutations, result, advance, flush, prefReads, jump: duration => { time += duration; },
     get copied() { return copied; }, get styleReads() { return styleReads; }, logs,

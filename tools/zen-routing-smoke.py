@@ -592,6 +592,7 @@ def check_collapsed_loaded(m):
       const selected=gBrowser.selectedTab, root=group('Root'), child=group('Child'), deep=group('Grandchild');
       const compact=gZenCompactModeManager.preference;
       const expanded=Services.prefs.getBoolPref('zen.view.sidebar-expanded');
+      const limitPref='zzgroup.collapse-loaded-limit', hadLimit=Services.prefs.prefHasUserValue(limitPref), limit=Services.prefs.getIntPref(limitPref,3);
       const keepLast=Services.prefs.getBoolPref('zzgroup.collapse-keep-last-used',false);
       Services.prefs.setBoolPref('zzgroup.collapse-keep-last-used',true);
       const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);
@@ -671,6 +672,8 @@ def check_collapsed_loaded(m):
               collapsed:t.closest('tab-group[collapsed],zen-folder[collapsed]')?.label}))});
         }
         // Native-folder collapse crosses a plain subgroup containing loaded and retained unloaded rows.
+        // This case asserts every eligible row is present. Exercise the capped setting separately.
+        Services.prefs.setIntPref(limitPref,0);
         folder.groupContainer.appendChild(leaf);folder.collapsed=true;leaf.collapsed=true;await pause(150);
         checks.collapsedMixedLoaded=visible(leafTabs[1]) && visible(leafTabs[2]) && hidden(leafTabs[0]) &&
           visible(leaf.labelContainerElement) && folderTabs.every(visible);
@@ -725,6 +728,7 @@ def check_collapsed_loaded(m):
         for(const tab of fixtures)if(tab.isConnected)gBrowser.removeTab(tab);
         for(const g of [folder,sub,leaf])if(g.isConnected)g.remove();
         Services.prefs.setBoolPref('zzgroup.enabled',true);
+        if(hadLimit)Services.prefs.setIntPref(limitPref,limit);else Services.prefs.clearUserPref(limitPref);
         Services.prefs.setBoolPref('zzgroup.collapse-keep-last-used',keepLast);
         Services.prefs.setBoolPref('zen.view.sidebar-expanded',expanded);
         gZenCompactModeManager.preference=compact;

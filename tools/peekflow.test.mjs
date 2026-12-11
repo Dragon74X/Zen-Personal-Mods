@@ -381,6 +381,9 @@ test("Same-page anchors, links acting as buttons and downloads are controls, not
   assert.equal(child.pageLink(doc, a("https://site.example/file.zip", { download: "" })), null, "download");
   assert.equal(child.pageLink(doc, a("https://site.example/x", { role: "button" })), null, "role=button");
   assert.equal(child.pageLink(doc, a("javascript:void(0)")), null);
+  assert.equal(child.pageLink(doc, a("https://other.example/x", { target: "named" })), null);
+  assert.equal(child.pageLink(doc, a("https://other.example/x"), "named"), null);
+  assert.equal(child.pageLink(doc, a("https://other.example/x"), "_blank"), "https://other.example/x");
 });
 
 test("A press meant for a video never reaches something else that came with the reload", () => {

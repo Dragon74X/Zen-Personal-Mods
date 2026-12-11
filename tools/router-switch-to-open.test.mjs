@@ -8,11 +8,17 @@ const childSource = (await readFile(new URL("../tab-router/links-child.sys.mjs",
 const router = await readFile(new URL("../tab-router/tab-router.uc.js", import.meta.url), "utf8");
 const groupflow = await readFile(new URL("../groupflow/groupflow.uc.js", import.meta.url), "utf8");
 
+const linkPlatform = {
+  Cc: { "@mozilla.org/referrer-info;1": { createInstance: () => ({ initWithElement() {} }) } },
+  Ci: { nsIReferrerInfo: {} },
+  ChromeUtils: { importESModule: () => ({ E10SUtils: { serializeReferrerInfo: () => "fixture-referrer" } }) },
+};
+
 function child(open = ["0|example.com/b"], pageTabs = [], prefs = {}) {
   const sent = [];
-  const ctx = vm.createContext({ URL, URLSearchParams,
+  const ctx = vm.createContext({ ...linkPlatform, URL, URLSearchParams,
     Services: { cpmm: { sharedData: { get: key => new Set(key === "zzrouter:page-tabs" ? pageTabs : open) } },
-      appinfo: { OS: "WINNT" }, prefs: { getStringPref: (name, fallback) => prefs[name] ?? fallback } },
+      appinfo: { OS: "WINNT" }, prefs: { getBoolPref: (_, fallback) => fallback, getStringPref: (name, fallback) => prefs[name] ?? fallback } },
     JSWindowActorChild: class { sendAsyncMessage(name, data) { sent.push(JSON.parse(JSON.stringify([name, data]))); } } });
   vm.runInContext(childSource + "\nthis.Child = ZzRouterLinksChild; this.pageKey = pageKey;", ctx);
   const actor = new ctx.Child();
@@ -33,7 +39,7 @@ test("A real click on a link to an open page is cancelled and switched; everythi
   const { sent, click } = child();
   let e = click("https://www.example.com/b/?utm_source=x#top");
   assert.ok(e.prevented && e.stopped, "the same page, ignoring www., a trailing slash, tracking and the anchor");
-  assert.deepEqual(sent.pop(), ["ZzRouter:SwitchTo", { href: "https://www.example.com/b/?utm_source=x#top", newTab: false }]);
+  assert.deepEqual(sent.pop(), ["ZzRouter:SwitchTo", { href: "https://www.example.com/b/?utm_source=x#top", newTab: false, background: false, referrerInfo: "fixture-referrer" }]);
   e = click("https://example.com/b", { ctrlKey: true });
   assert.equal(sent.pop()[1].newTab, true, "a Ctrl-click is a new-tab click");
   for (const [why, href, extra] of [
@@ -166,7 +172,7 @@ test("A link clicked in a folder's own page opens in its own tab; elsewhere it n
   const { sent, click } = child([], [7]);
   let e = click("https://example.com/next");
   assert.ok(e.prevented);
-  assert.deepEqual(sent.pop(), ["ZzRouter:OpenFromPage", { href: "https://example.com/next" }]);
+  assert.deepEqual(sent.pop(), ["ZzRouter:OpenFromPage", { href: "https://example.com/next", newTab: false, background: false, referrerInfo: "fixture-referrer" }]);
   e = click("https://example.com/a#part");
   assert.ok(!e.prevented, "an anchor on the page itself stays");
   e = click("https://example.com/next", { altKey: true });
@@ -867,7 +873,7 @@ test("Private and normal windows never see each other's open pages: lookups and 
   assert.equal(fromPrivate.openTabFor(0, "shared-page").id, "p2", "a private window finds its own copy, never the normal one");
   assert.equal(fromPrivate.kindOf(priv) + "|" + fromNormal.kindOf(normal), "p|", "published keys carry the window kind");
   // The page side reads the kind from its own browsing context.
-  const child = (childSource => { const sent = [], ctx = vm.createContext({ URL, URLSearchParams,
+  const child = (childSource => { const sent = [], ctx = vm.createContext({ ...linkPlatform, URL, URLSearchParams,
       Services: { cpmm: { sharedData: { get: k => new Set(k === "zzrouter:page-tabs" ? [] : ["p0|example.com/b", "p*|example.com/b"]) } }, appinfo: { OS: "WINNT" }, prefs: { getStringPref: (n, d) => d } },
       JSWindowActorChild: class { sendAsyncMessage(name, data) { sent.push(name); } } });
     vm.runInContext(childSource + "\nthis.Child = ZzRouterLinksChild;", ctx); return { ctx, sent }; })(childSource);
@@ -880,4 +886,47 @@ test("Private and normal windows never see each other's open pages: lookups and 
     actor.handleEvent(e); return e.prevented; };
   assert.equal(click(false), false, "a normal page's link does not match a page open only in a private window");
   assert.equal(click(true), true, "a private page's link does");
+});
+
+test("Named windows and IPC teardown retain Firefox's native click", () => {
+  const { actor, sent, click } = child();
+  assert.equal(click("https://example.com/b", { link: { target: "report" } }).prevented, false);
+  actor.document.querySelector = () => ({ target: "report" });
+  assert.equal(click("https://example.com/b").prevented, false);
+  delete actor.document.querySelector;
+  actor.sendAsyncMessage = () => { throw new Error("actor was destroyed"); };
+  const event = click("https://example.com/b");
+  assert.equal(event.prevented || event.stopped, false);
+  assert.deepEqual(sent, []);
+});
+
+test("A failed or stale first-request switch never cancels the request or closes its tab", async () => {
+  const start = router.indexOf("  const passedTabs = new WeakSet();");
+  const end = router.indexOf("\n  }\n", router.indexOf("  function switchFirstRequest(", start)) + 4;
+  for (const outcome of ["closed", "refused", "throw", "retired", "new request", "switched"]) {
+    let callback, lookups = 0, closed = 0;
+    const tab = { isConnected: true, hasAttribute: () => false, linkedBrowser: { currentURI: { spec: "about:blank" }, browsingContext: {} } };
+    const channel = { URI: { spec: "https://example.com/story" }, cancel() { assert.fail("the native request must remain usable"); } };
+    const ctx = vm.createContext({ retired: false, switchOn: () => true, pageKey: u => u, contextOf: () => 0, takeCopy: () => false,
+      openTargetFor() { return ++lookups === 2 && outcome === "closed" ? null : { tab: {} }; },
+      goTo: async () => { if (outcome === "throw") throw new Error("closed during switch"); return outcome === "switched"; },
+      setTimeout: fn => { callback = fn; }, cameFrom() {}, note() {},
+      gBrowser: { selectedTab: {}, removeTab(t) { assert.equal(t, tab); ++closed; } } });
+    vm.runInContext(router.slice(start, end) + "\nthis.first=switchFirstRequest;this.pending=pendingSwitches;", ctx);
+    ctx.first(tab, channel);
+    if (outcome === "retired") ctx.retired = true;
+    if (outcome === "new request") ctx.pending.delete(tab);
+    await callback();
+    assert.equal(closed, outcome === "switched" ? 1 : 0, outcome);
+  }
+});
+
+
+test("Application hash routes remain distinct and ordinary document anchors still share a page", () => {
+  const { pageKey } = child();
+  const home = "https://example.com/app";
+  assert.notEqual(pageKey(home + "#/inbox"), pageKey(home + "#/settings"));
+  assert.notEqual(pageKey(home + "#!/inbox"), pageKey(home + "#!/settings"));
+  assert.notEqual(pageKey(home), pageKey(home + "#/inbox"));
+  assert.equal(pageKey(home), pageKey(home + "#heading"));
 });

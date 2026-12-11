@@ -1,0 +1,13 @@
+--- a/src/zen/browser-toolbar/ZenBrowserToolbar.sys.mjs
++++ b/src/zen/browser-toolbar/ZenBrowserToolbar.sys.mjs
+@@ -160,6 +160,10 @@
+   /** Re-evaluates every toolbar after the window's toolbar layout changed. */
+   refresh() {
+     for (const tab of this.window.gBrowser.tabs) {
++      // Reading navigation state instantiates a discarded tab's lazy browser.
++      if (!tab.linkedPanel) {
++        continue;
++      }
+       const entry = this.#entries.get(tab.linkedBrowser);
+       if (entry) {
+         this.#update(tab.linkedBrowser, entry);

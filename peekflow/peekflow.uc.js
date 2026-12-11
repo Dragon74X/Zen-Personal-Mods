@@ -175,7 +175,7 @@
   // (page-child.sys.mjs), so its last view works like the page: a link under
   // the pointer is followed, anything else you do is done again on the page
   // once it is back. The page side is untrusted: its answer is checked.
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.0", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.1", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -202,7 +202,9 @@
       if (typeof link?.href !== "string" || link.href.length > 2048 || !/^https?:\/\//i.test(link.href) || !Array.isArray(link.rects)) continue;
       const rects = link.rects.slice(0, 6).filter(r => Array.isArray(r) && r.length === 4 &&
         r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3]);
-      if (rects.length) out.push({ href: link.href, rects, blank: link.blank === true, noreferrer: link.noreferrer === true, cursor: goodCursor(link.cursor) });
+      if (rects.length) out.push({ href: link.href, rects, blank: link.blank === true, noreferrer: link.noreferrer === true,
+        ...(Number.isInteger(link.policy) && link.policy >= 0 && link.policy <= 8 && { policy: link.policy }),
+        cursor: goodCursor(link.cursor) });
     }
     return out;
   }
@@ -920,8 +922,8 @@
     preview?.el.removeAttribute("zzpeek-over-link");
     try { window.XULBrowserWindow?.setOverLink(""); } catch {}
   }
-  const referrerFor = page => {
-    try { return new (Components.Constructor("@mozilla.org/referrer-info;1", "nsIReferrerInfo", "init"))(Ci.nsIReferrerInfo.EMPTY, true, page); } catch { return null; }
+  const referrerFor = (page, policy) => {
+    try { return new (Components.Constructor("@mozilla.org/referrer-info;1", "nsIReferrerInfo", "init"))(policy ?? Ci.nsIReferrerInfo.EMPTY, true, page); } catch { return null; }
   };
   // A link on the picture works as on the page, by Firefox's default
   // referrer policy and from the page's own origin:
@@ -930,13 +932,18 @@
   //  - the middle button, Ctrl or Cmd, or a link that opens its own tab: a new
   //    tab next to this one (in its folder), which stays unloaded;
   //  - otherwise this tab goes straight to the link.
-  function follow(link, newTab) {
-    const tab = preview.tab;
+  async function follow(link, newTab) {
+    const source = preview, tab = source.tab;
     let uri;
     try { uri = Services.io.newURI(link.href); } catch { load(); return; }
     if (uri.scheme !== "https" && uri.scheme !== "http") { load(); return; }
     const userContextId = tab.userContextId || 0;
-    try { if (window.TabRouter?.switchIfOpen?.(link.href, userContextId, tab)) { endPreview(); return; } } catch {}
+    try {
+      const router = window.TabRouter;
+      const selected = await (router?.selectOpenPage ?? router?.switchIfOpen)?.(link.href, userContextId, tab);
+      if (selected) { if (preview === source) endPreview(); return; }
+    } catch {}
+    if (preview !== source || !tab.isConnected || tab.closing) return;
     let page = null;
     try { page = tab.linkedBrowser.currentURI; } catch {}
     const attrs = { userContextId, privateBrowsingId: privateWindow ? 1 : 0 };
@@ -946,8 +953,8 @@
         ? Services.scriptSecurityManager.createContentPrincipal(page, attrs) : Services.scriptSecurityManager.createNullPrincipal(attrs);
     } catch { load(); return; }
     // A link marked noreferrer, or a page that asked to send none, sends none.
-    const quiet = link.noreferrer || preview.view?.policy === "no-referrer";
-    const referrerInfo = page && !quiet ? referrerFor(page) : null;
+    const quiet = link.noreferrer || (link.policy == null && preview.view?.policy === "no-referrer");
+    const referrerInfo = page && !quiet ? referrerFor(page, link.policy) : null;
     if (newTab || link.blank) {
       const background = newTab ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)
         : Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false);

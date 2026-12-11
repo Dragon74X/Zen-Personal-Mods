@@ -321,7 +321,7 @@ with tempfile.TemporaryDirectory(prefix='mediaflow-controls-') as d:
             paints=[]
             for name in ['popout','close','back','play','forward','mute']:
                 info=m.script("const b=document.querySelector('.zzmf-pip-"+name+"'),s=getComputedStyle(b);return {rect:b.getBoundingClientRect().toJSON(),image:s.backgroundImage,size:s.backgroundSize,owned:b.hasAttribute('zzicon-motion-host')};")
-                assert not info['owned'] and 'chrome://' in info['image'] and '/morph/' not in info['image'],info
+                assert not info['owned'] and ('chrome://' in info['image'] or name == 'popout' and 'resource://content-accessible/media/' in info['image']) and '/morph/' not in info['image'],info
                 before=m.shot();m.script("document.querySelector('.zzmf-pip-"+name+"').style.backgroundImage='none';return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))));");after=m.shot()
                 r=info['rect'];factor=before.width/m.script('return innerWidth;');crop=tuple(round(r[k]*factor) for k in ['left','top','right','bottom'])
                 amount=max(ImageStat.Stat(ImageChops.difference(before,after).crop(crop)).mean)

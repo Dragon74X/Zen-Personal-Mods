@@ -16,7 +16,7 @@
   const LOG_PREFIX = "[Mediaflow]";
   // Gecko caches actor modules across unregister/re-register. Bump with actor
   // changes so Sine updates load replacement code without a browser restart.
-  const ACTOR_VERSION = "2.8.17";
+  const ACTOR_VERSION = "2.8.18";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -63,6 +63,8 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const motionMs = ms => reducedMotion.matches ? 0 : ms;
 
+  const pipIcon = document.querySelector("#picture-in-picture-button > .urlbar-icon");
+  const nativePipImage = pipIcon && getComputedStyle(pipIcon).listStyleImage;
   const styleEl = document.createElement("style");
   styleEl.textContent = `
     @media (prefers-reduced-motion: reduce) {
@@ -208,7 +210,7 @@
       .zzmf-pip-controls :is(button, input):focus-visible { outline-color: CanvasText; }
     }
     .zzmf-pip-close { top: 4px; right: 4px; --zzmf-icon: url("chrome://browser/skin/zen-icons/close.svg"); }
-    .zzmf-pip-popout { top: 4px; left: 4px; --zzmf-icon: url("chrome://global/skin/media/picture-in-picture-open.svg"); }
+    .zzmf-pip-popout { top: 4px; left: 4px; --zzmf-icon: var(--zzmf-popout-image); }
     .zzmf-pip-back, .zzmf-pip-play, .zzmf-pip-forward { top: calc(50% - 14px); }
     .zzmf-pip-play { left: calc(50% - 17px); width: 34px; height: 34px; top: calc(50% - 19px); background-size: 20px;
       --zzmf-icon: url("chrome://browser/skin/zen-icons/media-pause.svg"); }
@@ -265,6 +267,12 @@
 
   const pipContainer = document.createElement("div");
   pipContainer.id = "zen-sidebar-pip-container";
+  // The native URL bar follows Firefox's resource moves. Keep a visible
+  // fallback for windows where a custom toolbar removes its icon.
+  const fallbackPipImage = Services.vc.compare(Services.appinfo.platformVersion, "162.0a1") >= 0
+    ? 'url("resource://content-accessible/media/picture-in-picture-open.svg")'
+    : 'url("chrome://global/skin/media/picture-in-picture-open.svg")';
+  pipContainer.style.setProperty("--zzmf-popout-image", nativePipImage && nativePipImage !== "none" ? nativePipImage : fallbackPipImage);
   const canvasEl = document.createElement("canvas");
   const canvasCtx = canvasEl.getContext("2d", {
     alpha: false,

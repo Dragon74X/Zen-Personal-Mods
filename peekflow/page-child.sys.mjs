@@ -101,8 +101,11 @@ export class ZzPeekPageChild extends JSWindowActorChild {
   }
   // A link to another page. Same-page anchors (href="#..."), links acting as
   // buttons and downloads are controls: pressed on the page, not followed.
-  pageLink(doc, el) {
+  pageLink(doc, el, baseTarget = "") {
     if (el.localName !== "a" || el.hasAttribute("download") || (el.getAttribute("role") || "").toLowerCase() === "button") return null;
+    const target = (el.getAttribute("target") || baseTarget || "_self").toLowerCase();
+    if (!["_self", "_top", "_parent", "_blank"].includes(target) ||
+        el.hasAttribute("ping") || el.relList?.contains("opener")) return null;
     const href = el.href;
     if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return null;
     const raw = el.getAttribute("href") || "";
@@ -114,17 +117,21 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     const v = this.view();
     if (!v) return { links: [], items: [] };
     const { win, doc, W, H } = v, links = [], items = [];
+    const baseTarget = doc.querySelector("base[target]")?.target || "";
     let media = 0;
     for (const el of doc.querySelectorAll(ITEM_SELECTOR)) {
       if (links.length >= MAX_LINKS && items.length >= MAX_ITEMS) break;
-      const tag = el.localName, href = this.pageLink(doc, el);
+      const tag = el.localName, href = this.pageLink(doc, el, baseTarget);
       if (href) {
         if (links.length >= MAX_LINKS || href.length > MAX_HREF) continue;
         const rects = [];
         for (const r of el.getClientRects()) { const b = this.box(r, W, H); if (b) rects.push(b); if (rects.length >= MAX_RECTS) break; }
         if (!rects.length || !this.onTop(doc, el, rects[0], W, H)) continue;
-        links.push({ href, rects, blank: (el.getAttribute("target") || "").toLowerCase() === "_blank",
-          noreferrer: /\bnoreferrer\b/i.test(el.getAttribute("rel") || ""), cursor: win.getComputedStyle(el).cursor });
+        const info = Cc["@mozilla.org/referrer-info;1"].createInstance(Ci.nsIReferrerInfo);
+        info.initWithElement(el);
+        links.push({ href, rects, blank: (el.getAttribute("target") || baseTarget).toLowerCase() === "_blank",
+          policy: info.referrerPolicy, noreferrer: !info.sendReferrer || el.relList.contains("noreferrer"),
+          cursor: win.getComputedStyle(el).cursor });
         continue;
       }
       if (items.length >= MAX_ITEMS) continue;

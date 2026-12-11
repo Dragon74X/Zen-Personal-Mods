@@ -13,8 +13,10 @@ export function pageKey(url) {
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
     const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k));
     const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
+    // Hash-based applications put the destination path after #/ or #!/.
+    const route = /^#!?\//.test(u.hash) ? u.hash : "";
     return u.hostname.toLowerCase().replace(/^www\./, "") + (u.port ? ":" + u.port : "") +
-      (u.pathname.replace(/\/+$/, "") || "") + search;
+      (u.pathname.replace(/\/+$/, "") || "") + search + route;
   } catch { return null; }
 }
 
@@ -108,6 +110,11 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     const link = event.composedPath().find(node =>
       (node?.localName === "a" || node?.localName === "area") && typeof node.href === "string" && node.href);
     if (!link || link.hasAttribute("download")) return;
+    if (this.document.sandboxFlags || this.browsingContext.sandboxFlags) return;
+    const target = (link.target || this.document.querySelector?.("base[target]")?.target || "_self").toLowerCase();
+    // Named frames/windows and explicit opener relationships belong to Firefox.
+    if (!["_self", "_blank", "_top", "_parent"].includes(target) ||
+        link.relList?.contains("opener") || link.hasAttribute("ping")) return;
     const href = link.href, key = pageKey(href);
     if (!key || key === pageKey(this.document.documentURI)) return;   // same page, #anchor or not a web page
     const attrs = this.browsingContext.originAttributes || {};
@@ -115,21 +122,25 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     // ever matches a page open in the same kind of window.
     const ctx = (attrs.privateBrowsingId ? "p" : "") + (attrs.userContextId || 0);
     const any = (attrs.privateBrowsingId ? "p" : "") + "*";
-    const newTab = event.ctrlKey || event.metaKey || link.target === "_blank";
+    const newTab = event.ctrlKey || event.metaKey || target === "_blank";
     let open = null, pageTabs = null;
     try { open = Services.cpmm.sharedData.get(OPEN_PAGES); pageTabs = Services.cpmm.sharedData.get(PAGE_TABS); } catch {}
     // Open in this container, or in any other.
-    if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`${any}|${key}`)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this.sendAsyncMessage("ZzRouter:SwitchTo", { href, newTab });
-      return;
-    }
-    // A folder's own page stays on it: the link opens in its own tab.
-    if (!newTab && pageTabs?.has?.(this.browsingContext.browserId)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this.sendAsyncMessage("ZzRouter:OpenFromPage", { href });
-    }
+    let name;
+    if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`${any}|${key}`)) name = "ZzRouter:SwitchTo";
+    else if (!newTab && pageTabs?.has?.(this.browsingContext.browserId)) name = "ZzRouter:OpenFromPage";
+    else return;
+    try {
+      const referrer = Cc["@mozilla.org/referrer-info;1"].createInstance(Ci.nsIReferrerInfo);
+      referrer.initWithElement(link);
+      const { E10SUtils } = ChromeUtils.importESModule("resource://gre/modules/E10SUtils.sys.mjs");
+      this.sendAsyncMessage(name, { href, newTab,
+        ...(this.document.policyContainer && { policyContainer: E10SUtils.serializePolicyContainer(this.document.policyContainer) }),
+        referrerInfo: E10SUtils.serializeReferrerInfo(referrer),
+        background: newTab && (event.ctrlKey || event.metaKey ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)
+          : Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false)) });
+    } catch { return; }   // Actor teardown leaves the original event with Firefox.
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 }

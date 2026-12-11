@@ -348,7 +348,7 @@ def check_sidebar_hover(m):
                     state=m.script("return {box:document.getElementById('tabbrowser-tabbox').getBoundingClientRect().toJSON(),filter:document.getElementById('tabbrowser-tabbox').style.filter};")
                     assert state['box']==geometry['box'],(name,visible,state,geometry)
                     # Only WebRender-native primitives: an feImage mask fell back to software.
-                    assert m.script("return [...document.querySelectorAll('#zzg-strip > *')].every(e=>['feFlood','feGaussianBlur','feComposite','feMerge'].includes(e.localName));"),name
+                    assert m.script("return [...document.querySelectorAll('#zzg-strip > *')].every(e=>['feFlood','feGaussianBlur','feComposite','feMerge','feOffset','feComponentTransfer'].includes(e.localName));"),name
                     assert (state['filter'].startswith((previous+' ') if previous else '') and 'zzg-strip' in state['filter']) if visible else state['filter']==previous,(name,visible,state)
                     assert m.script("const e=document.querySelector('#card, .main-content');const s=getComputedStyle(e);return {box:e.getBoundingClientRect().toJSON(),radius:s.borderRadius,shape:s.cornerShape};",context='content')==card,(name,'card changed')
                     after=m.shot();scale=after.width/m.script('return window.innerWidth;')

@@ -50,7 +50,7 @@ test("Nothing is touched with the setting off, with no replacement, or where Fir
 });
 
 test("Tab Router puts its new-tab handler on Zen's manager and takes it off again", () => {
-  assert.match(router, /if \(typeof nativeHandleNewTab === "function"\) uiManager\.handleNewTab = handleNewTab;/);
+  assert.match(router, /if \(typeof nativeHandleNewTab === "function" && Services\.vc\.compare\(Services\.appinfo\.platformVersion, "162\.0a1"\) < 0\)\s*uiManager\.handleNewTab = handleNewTab;/);
   assert.match(router, /if \(uiManager\?\.handleNewTab === handleNewTab\) \{\s*delete uiManager\.handleNewTab;/);
 });
 

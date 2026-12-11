@@ -2449,7 +2449,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.46.0", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.1", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   // Remembered by address: publishing rereads every open tab's address on
   // each change, and most are the same as last time. Memory only; emptied
@@ -2604,31 +2604,40 @@
     if (!tab || !from || tab === from || from.closing || tab.ownerGlobal !== from.ownerGlobal) return;
     try { tab.dispatchEvent(new CustomEvent("ZzRouterSwitchedTo", { bubbles: true, detail: { from } })); } catch {}
   }
-  function goTo(target) {
-    if (target.tab) { switchTo(target.tab); return target.tab.label; }
+  function goTo(target, requestedKey) {
+    if (target.tab) return switchTo(target.tab, requestedKey);
     const { win, group, page, key, ctx } = target.folder;
     const tabs = folderTabs(group), own = tabs.find(t => t.getAttribute("zzgf-page-of") === group.id);
     const stray = own && contextOf(own) !== ctx && !tabs.some(t => t !== own && contextOf(t) === contextOf(own));
     if (own && !stray) {
       const tab = liveTwin(own);
-      switchTo(tab);
+      const selected = switchTo(tab);
       if (!tab.hasAttribute("pending") && pageKey(tab.linkedBrowser?.currentURI?.spec || "") !== key) {
         try { tab.linkedBrowser.fixupAndLoadURIString(page, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); }
-        catch (e) { note(`folder page load failed: ${e}`); }
+        catch (e) { note(`folder page load failed: ${e}`); return false; }
       }
-      return group.label;
+      return selected;
     }
-    try {
-      if (!win.Groupflow?.openFolderPage?.(group)) (win.TabRouter?.openPage || openPage)(page, group, ctx);
-    } catch (e) { note(`folder page failed: ${e}`); }
-    return group.label;
+    if (win.Groupflow?.ensureFolderPage) {
+      const tab = win.Groupflow.ensureFolderPage(group);
+      return tab ? switchTo(liveTwin(tab)) : false;
+    }
+    if (win.Groupflow?.openFolderPage?.(group)) {
+      const opened = folderTabs(group).find(t => t.getAttribute("zzgf-page-of") === group.id);
+      if (opened && opened !== own) return switchTo(liveTwin(opened));
+      const selected = win.gBrowser?.selectedTab;
+      return !!selected && pageKey(tabURL(selected)) === key;
+    }
+    const opened = (win.TabRouter?.openPage || openPage)(page, group, ctx);
+    return opened ? switchTo(opened) : false;
   }
   // The window you are in is the active one, not necessarily the one this
   // runs in (a folder's page opens through its own window's Tab Router; a
   // Library window's bookmark through a browser window): like Firefox's own
   // opener, any other window holding the tab is raised.
-  function switchTo(tab) {
+  function switchTo(tab, requestedKey) {
     const win = tab.ownerDocument?.defaultView || window, here = Services.focus.activeWindow;
+    if (tab.closing || tab.isConnected === false || win.closed) return false;
     if (win !== here) win.focus();
     const switching = win.gZenWorkspaces?.switchTabIfNeeded ? win.gZenWorkspaces.switchTabIfNeeded(tab)
       : (win.gBrowser.selectedTab = tab);
@@ -2636,6 +2645,10 @@
       win.TabRouter?.markArrival?.(tab, switching);
       here.TabRouter?.markDeparture?.();
     }
+    const selected = () => !win.closed && !tab.closing && tab.isConnected !== false && win.gBrowser.selectedTab === tab &&
+      (!requestedKey || pageKey(tabURL(tab)) === requestedKey);
+    if (selected()) return true;
+    return Promise.resolve(switching).then(selected, () => false);
   }
   // A window that has to show another page first is still painting it as
   // the switch resolves: wait for its tab switch to finish (bounded), then a
@@ -2875,17 +2888,18 @@
     publishTimer = null;
     if (retired) return;
     const open = new Set(), pageTabs = new Set();
+    const switchingEnabled = switchOn();
     for (const tab of allWindowTabs(true)) {
       if (!eligibleTab(tab)) continue;
       // Groupflow's folder pages: links clicked there open in their own tab.
       if (tab.hasAttribute("zzgf-page-tab") && tab.linkedBrowser?.browserId) pageTabs.add(tab.linkedBrowser.browserId);
-      if (!switchOn()) continue;
+      if (!switchingEnabled) continue;
       const key = pageKey(tabURL(tab)), kind = kindOf(tab.ownerGlobal);
       // By container, and in any container ("*") of the same kind of window:
       // a link switches to the page whichever container it is open in.
       if (key) open.add(`${kind}${contextOf(tab)}|${key}`).add(`${kind}*|${key}`);
     }
-    if (switchOn()) for (const f of folderPages(true)) {
+    if (switchingEnabled) for (const f of folderPages(true)) {
       const kind = kindOf(f.win);
       open.add(`${kind}${f.ctx}|${f.key}`).add(`${kind}*|${f.key}`);
     }
@@ -2919,7 +2933,7 @@
   }
   // Messages come from a page process, which is untrusted: the container is
   // the sending tab's own, never one the message names.
-  function linkMessage(name, data, browser, principal) {
+  function linkMessage(name, data, browser, principal, nativeParams) {
     const from = gBrowser.getTabForBrowser(browser);
     if (!from || typeof data?.href !== "string") return;
     let uri;
@@ -2934,16 +2948,16 @@
       if (!from.hasAttribute("zzgf-page-tab")) return;
       openInto = from.group || null; pageLinkOpening = true;
       try {
-        window.openLinkIn(data.href, "tab", { triggeringPrincipal, userContextId: ctx, openerBrowser: browser, relatedToCurrent: true, inBackground: false });
+        window.openLinkIn(data.href, "tab", { ...nativeParams, triggeringPrincipal, userContextId: ctx, openerBrowser: browser, relatedToCurrent: true, inBackground: false });
       } finally { openInto = null; pageLinkOpening = false; }
-      return;
+      return true;
     }
-    if (name !== "ZzRouter:SwitchTo") return;
-    const target = switchOn() && openTargetFor(ctx, pageKey(data.href), from);
-    if (target) { cameFrom(target, from); note(`switched to open "${goTo(target)}"`); return; }
-    // Closed in the meantime: do what the click would have done.
-    if (data.newTab) window.openLinkIn(data.href, "tab", { triggeringPrincipal, userContextId: ctx, inBackground: false, relatedToCurrent: true });
-    else browser?.loadURI(uri, { triggeringPrincipal });
+    if (name !== "ZzRouter:SwitchTo") return false;
+    const key = pageKey(data.href);
+    const target = switchOn() && openTargetFor(ctx, key, from);
+    if (!target) return false;
+    cameFrom(target, from);
+    return goTo(target, key);
   }
   // New tabs opened through Firefox's link openers -- openLinkIn,
   // openTrustedLinkIn and openWebLinkIn -- by a click (middle- and Ctrl-clicks
@@ -2960,7 +2974,7 @@
     const e = window.event;
     return !!e && (/^(?:click|auxclick|mouseup)$/.test(e.type) ? e.button === 1 || e.ctrlKey || e.metaKey : e.type === "command" && (e.ctrlKey || e.metaKey));
   };
-  function switchIfOpen(url, ctx = 0, except = null) {
+  function selectOpenPage(url, ctx = 0, except = null) {
     if (!switchOn() || typeof url !== "string") return false;
     const key = pageKey(url);
     if (!key) return false;
@@ -2968,8 +2982,12 @@
     const target = openTargetFor(ctx, key, except);
     if (!target) return false;
     cameFrom(target, except);
-    note(`switched to open "${goTo(target)}"`);
-    return true;
+    return goTo(target, key);
+  }
+  // Older callers require a synchronous answer. Only claim an immediate selection.
+  function switchIfOpen(url, ctx = 0, except = null) {
+    const selected = selectOpenPage(url, ctx, except);
+    return !selected?.then && !!selected;
   }
   // Where a new tab for this address belongs, worked out before it exists:
   // the container Zen's route asks for, and the deepest folder of its path
@@ -3014,6 +3032,7 @@
   }
   const OPENERS = ["openLinkIn", "openTrustedLinkIn", "openWebLinkIn"];
   const nativeOpeners = new Map(OPENERS.map(name => [name, window[name]]));
+  let replayingOpen = false;
   const wrapOpener = name => function (url, where, params = {}) {
     let plan = null, passing = false;
     try {
@@ -3023,7 +3042,22 @@
         // Open Link in New Tab passes NaN for "this tab's container".
         const ctx = Number.isInteger(params?.userContextId) && params.userContextId >= 0 ? params.userContextId
           : opener ? contextOf(opener) : gBrowser.selectedTab ? contextOf(gBrowser.selectedTab) : 0;
-        if (pageLinkOpening || linkClicking || clickedOpen()) { if (switchIfOpen(href, ctx, opener)) return null; }
+        if (!replayingOpen && (pageLinkOpening || linkClicking || clickedOpen())) {
+          const source = params.openerBrowser;
+          const documentAtClick = source?.browsingContext?.currentWindowGlobal;
+          const onMiss = () => {
+            if (window.closed || (source && (!source.isConnected || source.browsingContext?.currentWindowGlobal !== documentAtClick))) return;
+            // Outside the original click stack this is an explicit native open.
+            replayingOpen = true;
+            try { window[name].call(this, url, where, params); } finally { replayingOpen = false; }
+          };
+          const selected = selectOpenPage(href, ctx, opener);
+          if (selected?.then) {
+            selected.then(ok => { if (!ok) onMiss(); }, onMiss);
+            return null;
+          }
+          if (selected) return null;
+        }
         else passing = switchOn();          // a tab you asked for: its first load is let through, whatever container it lands in
         if (!copyNext && typeof href === "string") plan = planNewTab(href, ctx, opener);
         if (plan?.ctx != null) params = { ...params, userContextId: plan.ctx };
@@ -3038,7 +3072,7 @@
   const openLinkIn = wrappedOpeners.get("openLinkIn");
   // A folder's own page (Groupflow): switch to it if it is open anywhere,
   // bring a loose copy in the folder's space into the folder, or open it there.
-  function openPage(url, group, ctx = 0) {
+  function openPage(url, group, ctx = 0, select = true) {
     const key = pageKey(url);
     if (!key || !group?.isConnected) return null;
     const ws = group.closest("zen-workspace")?.id || group.getAttribute("zen-workspace-id");
@@ -3056,7 +3090,7 @@
       } catch (e) { note(`folder page failed: ${e}`); return null; }
       if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
     }
-    if (tab) switchTo(tab);
+    if (tab && select) switchTo(tab);
     return tab;
   }
   // One shared patch on Firefox's click handler, for all windows; each call
@@ -3124,8 +3158,8 @@
     // can carry the address of a page loaded in another window: go there.
     const own = from === window && gBrowser.getTabForBrowser(browser), live = own && liveTwin(own);
     if (live && live !== own && live.linkedBrowser?.currentURI?.spec === browser.currentURI?.spec) {
-      switchTo(live);
-      return Promise.resolve();
+      return Promise.resolve(switchTo(live)).then(selected =>
+        selected ? undefined : nativeSwitchIfNeeded.apply(this, arguments));
     }
     const switching = nativeSwitchIfNeeded.apply(this, arguments);
     const tab = from && from !== window && gBrowser.getTabForBrowser(browser);
@@ -3164,6 +3198,7 @@
   // A tab let through once (a copy, a folder's own page) stays let through
   // for the rest of its first load, redirects included.
   const passedTabs = new WeakSet();
+  const pendingSwitches = new WeakMap();
   function switchFirstRequest(tab, channel) {
     if (!switchOn() || tab.hasAttribute("zen-glance-tab")) return false;
     // A folder's page tab is the folder's: never switched away or closed.
@@ -3173,15 +3208,27 @@
     if (takeCopy(ctx, key)) { passedTabs.add(tab); return false; }
     const target = openTargetFor(ctx, key, tab);
     if (!target) return false;
-    channel.cancel(Components.results.NS_BINDING_ABORTED);
-    setTimeout(() => {
-      let label = "";
-      cameFrom(target, tab.owner || tab.openerTab);
-      try { label = goTo(target); } catch (e) { note(`switch failed: ${e}`); }
-      try { if (tab.isConnected && !tab.closing) gBrowser.removeTab(tab, { animate: false }); } catch {}
-      note(`switched a new tab to open "${label}"`);
+    if (tab.linkedBrowser.browsingContext?.name) return false;
+    const browser = tab.linkedBrowser;
+    pendingSwitches.set(tab, channel);
+    const stillOpening = () => pendingSwitches.get(tab) === channel && !retired && tab.isConnected && !tab.closing && tab.linkedBrowser === browser &&
+      (browser.currentURI?.spec === "about:blank" || pageKey(browser.currentURI?.spec) === key);
+    setTimeout(async () => {
+      try {
+        if (!stillOpening() || !switchOn()) return;
+        // The target can disappear between the HTTP observer and the UI turn.
+        const current = openTargetFor(ctx, key, tab);
+        if (!current) return;
+        cameFrom(current, tab.owner || tab.openerTab);
+        const destination = current.tab?.ownerDocument?.defaultView || current.folder?.win;
+        if (await goTo(current, key) && stillOpening() &&
+            (gBrowser.selectedTab !== tab || (destination && destination !== window && Services.focus.activeWindow === destination)))
+          gBrowser.removeTab(tab, { animate: false });
+      } catch (e) { note(`switch failed: ${e}`); }
+      finally { if (pendingSwitches.get(tab) === channel) pendingSwitches.delete(tab); }
     }, 0);
-    return true;
+    // Keep the original request and its ordinary container routing alive.
+    return false;
   }
   // Every window shares one registration. Another version's -- an older copy
   // live-updated while other windows stayed open -- is replaced, or its
@@ -3244,7 +3291,9 @@
       const browser = context?.embedderElement;
       if (!browser) return;
       const tab = gBrowser.getTabForBrowser(browser);
-      if (!tab || window.SessionStore.isTabRestoring(tab)) return;
+      if (!tab) return;
+      pendingSwitches.delete(tab);
+      if (window.SessionStore.isTabRestoring(tab)) return;
       const original = channel.originalURI?.spec ?? channel.URI.spec;
       // A 302 clears isInitialDocument before a real page commits. Follow
       // only the request chain we saw start in this tab's initial document.
@@ -3255,7 +3304,7 @@
       if (channel.requestMethod !== "GET" || info.isFormSubmission) {
         initialPosts.add(tab); return;
       }
-      if (!initialPosts.has(tab) && switchFirstRequest(tab, channel)) return;
+      if (!initialPosts.has(tab)) switchFirstRequest(tab, channel);
       // A folder's page tab opens in the folder's container; replacing it
       // would leave the folder an unloaded page.
       if (tab.hasAttribute("zzgf-page-of")) return;
@@ -3643,7 +3692,8 @@
     patchClicks();
     patchSwitchToTab();
     if (typeof nativeSwitchIfNeeded === "function") workspaces.switchIfNeeded = switchIfNeeded;
-    if (typeof nativeHandleNewTab === "function") uiManager.handleNewTab = handleNewTab;
+    if (typeof nativeHandleNewTab === "function" && Services.vc.compare(Services.appinfo.platformVersion, "162.0a1") < 0)
+      uiManager.handleNewTab = handleNewTab;
     // What changes the open pages: addresses (the progress listener), tabs
     // coming and going, a Glance becoming a tab (it is only selected), and
     // folder pages and their tabs, which Groupflow announces whenever its
@@ -3660,7 +3710,7 @@
     for (const ev of groupEvents) window.addEventListener(ev, bustGroups, true);
 
     window.TabRouter = {
-      linkMessage, republishOpen: () => publishSoon(), liveCacheKeys, switchIfOpen, copyWhile, contentClick, openPage, tabURL, markArrival, markDeparture,
+      confirmsLinkSelection: true, linkMessage, republishOpen: () => publishSoon(), liveCacheKeys, selectOpenPage, switchIfOpen, copyWhile, contentClick, openPage, tabURL, markArrival, markDeparture,
       sortAll: () => sweepAll("manual"),
       setPlacementLock,
       pictureCounts: () => ({ creators: creatorMap().size, icons: iconMap().size, inFlight: inFlight.size, refreshOperations }),

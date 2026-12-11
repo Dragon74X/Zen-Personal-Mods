@@ -276,3 +276,14 @@ test("Closing a folder's last tab lands on the folder's page, not a tab elsewher
   b.closing = true;
   assert.equal(f.gBrowser._findTabToBlurTo(a), page, "the last one: the folder's page");
 });
+
+
+test("An unavailable replacement preserves the folder's existing page tab", () => {
+  const group = node({}, { id: "keep", group: null });
+  group.setAttribute("data-zzrouter-page", "https://example.com/");
+  const old = tabAt("https://example.com/", { group, attrs: { usercontextid: "1", "zzgf-page-of": "keep" } });
+  const other = tabAt("https://example.com/article", { group, attrs: { usercontextid: "2" } });
+  const f = folderPages([old, other], [group], { openPage: () => null }, () => assert.fail("existing page closed"));
+  assert.equal(f.groupflow.openFolderPage(group), false);
+  assert.equal(old.getAttribute("zzgf-page-of"), "keep");
+});

@@ -56,11 +56,8 @@
      of their own, since their see-through fills already show it. Sidebar >
      Customise Zen's blur changes it here and on Zen's panel together; the
      overlays take its recipe at a strength of their own (--zzg-ov-glass).
-     The underlay is Zen's too (its urlbar's): the page is laid on black or
-     white first, so a translucent page still blurs rather than vanishing. */
-  --zzg-underlay: var(--zen-backdrop-underlay, light-dark(
-    url("chrome://browser/content/zen-styles/zen-backdrop-filters.svg#underlay-light"),
-    url("chrome://browser/content/zen-styles/zen-backdrop-filters.svg#underlay-dark")));
+     Zen before 1.26 supplies its SVG underlay. Newer versions use CSS blur. */
+  --zzg-underlay: var(--zen-backdrop-underlay, );
   --zzg-blur-size: 42px;
   /* The recipe without the underlay: what the sidebar's panel uses. */
   --zzg-acrylic-flat: blur(42px) saturate(110%) brightness(0.25) contrast(100%);

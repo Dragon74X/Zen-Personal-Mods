@@ -111,7 +111,7 @@ def pixels(m, rect, scale):
     }
 
 
-def blur_effect(m, rect, scale, save=None):
+def blur_effect(m, rect, scale, save=None, *, headless=False):
     """Put Zen's 42px backdrop blur back on the card's background child (a
     synthetic user sheet; every other layer unchanged) and compare the card's
     pixels. The same kind of blur over the Library's side labels is the control
@@ -120,14 +120,16 @@ def blur_effect(m, rect, scale, save=None):
     when there is one."""
     sheet = 'data:text/css,' + quote('zen-library .zen-library-space > .zen-library-space-background'
                                      '.zen-browser-generic-background.zen-toolbar-background{backdrop-filter:blur(42px)!important}')
-    try:
-        from PIL import ImageGrab
-        ImageGrab.grab()
-        ox, oy = m.script('return [mozInnerScreenX, mozInnerScreenY];')
-        capture, source = ImageGrab.grab, 'X screen'
-    except Exception:
-        ox = oy = 0
-        capture, source = m.shot, 'Marionette chrome screenshot'
+    ox = oy = 0
+    capture, source = m.shot, 'Marionette chrome screenshot'
+    if not headless:
+        try:
+            from PIL import ImageGrab
+            ImageGrab.grab()
+            ox, oy = m.script('return [mozInnerScreenX, mozInnerScreenY];')
+            capture, source = ImageGrab.grab, 'X screen'
+        except (ImportError, OSError):
+            pass
     at = lambda l, t, r, b: tuple(round(v) for v in ((ox + l) * scale, (oy + t) * scale, (ox + r) * scale, (oy + b) * scale))
     box = at(rect['left'] + 2, rect['top'] + 2, rect['right'] - 2, rect['bottom'] - 2)
     control = at(8, 190, 102, 250)
@@ -238,7 +240,7 @@ def run(args):
                         report['cases'][f'{mode}/{name}'] = state
                     set_prefs(m, defaults)
                     if mode == 'compact':
-                        report['compactBlur'] = blur_effect(m, m.script(MEASURE)['rect'], scale, out if args.shots else None)
+                        report['compactBlur'] = blur_effect(m, m.script(MEASURE)['rect'], scale, out if args.shots else None, headless=args.headless)
                 # Accessibility fallback in compact mode, which has the most layers.
                 for a11y in ['reduced-transparency', 'contrast']:
                     m.script("Services.prefs.setIntPref('ui.prefersReducedTransparency'," + str(int(a11y == 'reduced-transparency')) + ");"

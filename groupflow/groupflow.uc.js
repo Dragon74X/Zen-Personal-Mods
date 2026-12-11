@@ -1094,36 +1094,37 @@
     // Opening tabs is Tab Router's: it switches to the page if it is open
     // anywhere (changing space as needed), brings a loose copy in this space
     // into the folder, or opens it there. Without Tab Router, it opens here.
-    function open(group) {
+    function open(group, select = true) {
       const page = pageOf(group);
       if (!page) return false;
       const ctx = folderContext(group);
       let tab = pageTab(group, page);
-      // A stray page tab closes for real, not unloaded as a page tab.
-      if (strayPage(group, tab)) {
-        unmark(tab);
-        tab.removeAttribute("zzgf-page-tab");
-        gBrowser.removeTab(tab, { animate: false });
-        tab = null;
-      }
-      if (tab) { gBrowser.selectedTab = tab; soon(); return true; }
+      const stray = strayPage(group, tab) ? tab : null;
+      if (stray) tab = null;
+      if (tab) { if (select) gBrowser.selectedTab = tab; soon(); return tab; }
       const router = window.TabRouter?.openPage;
-      if (router) tab = router(page, group, ctx);
+      if (router) tab = router(page, group, ctx, select);
       else {
         try {
           tab = gBrowser.addTab(page, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
             userContextId: ctx, tabGroup: group });
         } catch (error) { console.error("[Groupflow] Cannot open folder page:", error); return false; }
         if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
-        if (tab) gBrowser.selectedTab = tab;
+        if (tab && select) gBrowser.selectedTab = tab;
       }
       if (!tab) return false;
       if (tab.group === group) {
         if (pageKey(urlOf(tab)) !== pageKey(page)) tab.zzgfFreshPage = true;
         mark(tab, group);
+        // Keep the old page and its history until a replacement exists in this folder.
+        if (stray && stray !== tab) {
+          unmark(stray);
+          stray.removeAttribute("zzgf-page-tab");
+          gBrowser.removeTab(stray, { animate: false });
+        }
       }
       soon();
-      return true;
+      return tab;
     }
     // The folder's icon is its page: clicking it switches to the page, or
     // folds the folder when you are already on it. The name and the rest of
@@ -1144,8 +1145,8 @@
       if (!onIcon) return false;
       const tab = pageTab(group);
       if (tab?.selected && !strayPage(group, tab)) return false;   // on the page: fold as usual
+      if (!open(group)) return false;
       event.preventDefault(); event.stopImmediatePropagation();
-      open(group);
       return true;
     }
     pageHeaderClick = headerClick;
@@ -1289,7 +1290,7 @@
     const prefs = { observe: soon };
     Services.prefs.addObserver(PREFIX + "folder-pages", prefs);
     refresh();
-    if (window.Groupflow) Object.assign(window.Groupflow, { folderPage: g => pageOf(g), openFolderPage: g => open(g), setFolderPage: setPage, pageKey });
+    if (window.Groupflow) Object.assign(window.Groupflow, { folderPage: g => pageOf(g), openFolderPage: g => !!open(g), ensureFolderPage: g => open(g, false), setFolderPage: setPage, pageKey });
     return () => {
       retired = true;
       cancelAnimationFrame(frame);
@@ -2057,7 +2058,15 @@
     // peer), never membership or a folder's last-used tab, so only those
     // rows are updated.
     const observer = new MutationObserver(records => {
-      const relevant = records.filter(record => record.target.matches(tabSelector));
+      // Firefox also writes aria-hidden on selection, regrouping and splits.
+      // Restore only retained rows it just hid, using the existing visibility decision.
+      for (const { attributeName, target } of records) {
+        if (attributeName !== "aria-hidden" || target.getAttribute("aria-hidden") !== "true" ||
+            !target.closest(collapsedSelector)) continue;
+        const rows = target.matches(tabSelector) ? [target] : target.matches("tab-split-view-wrapper") ? target.tabs : null;
+        if (rows && [...rows].some(tab => tab.hasAttribute(marker) && tab.visible)) target.removeAttribute("aria-hidden");
+      }
+      const relevant = records.filter(record => record.attributeName !== "aria-hidden" && record.target.matches(tabSelector));
       if (!relevant.length) return;
       for (const record of relevant) {
         const tab = record.target;
@@ -2071,7 +2080,7 @@
       changed({ type: "rows" });
     });
     observer.observe(gBrowser.tabContainer, { subtree: true, attributes: true,
-      attributeFilter: ["pending", "discarded", "hidden", "multiselected", "zzgf-idle-hidden"] });
+      attributeFilter: ["pending", "discarded", "hidden", "multiselected", "zzgf-idle-hidden", "aria-hidden"] });
 
     // Firefox unfolds a collapsed group whenever a tab is inserted into it
     // (bug 1997096); Zen unfolds one when a tab joins it without an active

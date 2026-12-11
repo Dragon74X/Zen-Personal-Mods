@@ -207,7 +207,7 @@ a subdomain's, or the channel, game, author or section page the folder is for.
 A folder named by one of your own rules has none. From a folder's menu, **Use
 selected tab as folder page** sets any folder's page and **Clear folder page**
 removes it; a cleared folder stays cleared. **Folders open their own page**
-(on) turns the whole behaviour off. "Same page" ignores `#anchors`, tracking
+(on) turns the whole behaviour off. Application paths such as `#/inbox` and `#!/settings` identify distinct destinations. "Same page" ignores `#anchors`, tracking
 parameters (`utm_*`, `fbclid`, `si`, …), `www.` and a trailing slash.
 
 ## Moving the window from under the tabs

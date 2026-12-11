@@ -1000,8 +1000,10 @@
       if (u.protocol !== "https:" && u.protocol !== "http:") return null;
       const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k));
       const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
+      // Hash-based applications put the destination path after #/ or #!/.
+      const route = /^#!?\//.test(u.hash) ? u.hash : "";
       return u.hostname.toLowerCase().replace(/^www\./, "") + (u.port ? ":" + u.port : "") +
-        (u.pathname.replace(/\/+$/, "") || "") + search;
+        (u.pathname.replace(/\/+$/, "") || "") + search + route;
     } catch { return null; }
   }
   function startFolderPages() {

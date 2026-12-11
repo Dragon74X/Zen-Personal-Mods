@@ -920,3 +920,13 @@ test("A failed or stale first-request switch never cancels the request or closes
     assert.equal(closed, outcome === "switched" ? 1 : 0, outcome);
   }
 });
+
+
+test("Application hash routes remain distinct and ordinary document anchors still share a page", () => {
+  const { pageKey } = child();
+  const home = "https://example.com/app";
+  assert.notEqual(pageKey(home + "#/inbox"), pageKey(home + "#/settings"));
+  assert.notEqual(pageKey(home + "#!/inbox"), pageKey(home + "#!/settings"));
+  assert.notEqual(pageKey(home), pageKey(home + "#/inbox"));
+  assert.equal(pageKey(home), pageKey(home + "#heading"));
+});

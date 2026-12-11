@@ -88,6 +88,12 @@ def check(m, url):
     click("#same")
     wait_for(lambda: m.script("return gBrowser.selectedTab===destTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source'"), "select existing tab")
     reset()
+    m.script("window.routeTab=openTestTab('/app#/inbox');return true;")
+    wait_for(lambda: m.script("return routeTab.linkedBrowser.currentURI.spec.endsWith('#/inbox') && !routeTab.hasAttribute('busy')"), "open other application route")
+    reset()
+    click("#route")
+    wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/app#/settings' && routeTab.linkedBrowser.currentURI.spec.endsWith('#/inbox')"), "distinct application hash routes must navigate")
+    reset()
     # Zen's API resolves without selecting when a concurrent workspace switch holds its lock.
     m.script("window.nativeSelect=gZenWorkspaces.switchTabIfNeeded;gZenWorkspaces.switchTabIfNeeded=async()=>{};return true")
     click("#same")
@@ -116,7 +122,7 @@ def check(m, url):
     time.sleep(.2)
     click("#new")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/fresh'"), "removed folder mark must fall back to source navigation")
-    return ["sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page"]
+    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page"]
 
 
 def main():
@@ -127,8 +133,8 @@ def main():
         folder = Path(tmp)
         pages = folder / "pages"
         pages.mkdir()
-        for page in ("dest", "fresh", "source"):
-            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a><iframe name="inner"></iframe>')
+        for page in ("dest", "fresh", "source", "app"):
+            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a> <a id="route" target="_self" href="/app#/settings">Settings</a><iframe name="inner"></iframe>')
         class Pages(SimpleHTTPRequestHandler):
             def end_headers(self):
                 self.send_header("Referrer-Policy", "origin")

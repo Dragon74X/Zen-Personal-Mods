@@ -137,7 +137,7 @@ before. Clicks holding the keys Zen uses for its own link actions are left to
 Zen: Glance, split view and, from Zen 1.25, Little Zen (Shift, Alt and
 Ctrl+Alt by default on new installs; whatever is set in Zen's settings). On
 Zen 1.25 a plain Alt-click therefore opens split view; Alt with a middle-click
-or **Duplicate Tab** still makes a copy. The same page ignores `#anchors`, tracking parameters (`utm_*`,
+or **Duplicate Tab** still makes a copy. Application paths such as `#/inbox` and `#!/settings` identify distinct destinations. The same page ignores `#anchors`, tracking parameters (`utm_*`,
 `fbclid`, `si`, …), `www.` and a trailing slash; one open in the link's own
 container is preferred, else one in any other. The page side is a small window actor
 (`links-child.sys.mjs`) that reacts to clicks only; the list of open pages it

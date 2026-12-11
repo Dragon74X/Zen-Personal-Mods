@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -1390,12 +1391,14 @@ def main():
             if args.sine_update:
                 # Never point an updater test at a source checkout via a link.
                 if mod_id == 'zz-download-prompt':
-                    import shutil
                     target.mkdir()
                     shutil.copyfile(theme.parent/'sine-update-guard.sys.mjs',target/'sine-update-guard.sys.mjs')
                 continue
             if not target.exists():
-                target.symlink_to(theme.parent, target_is_directory=True)
+                if sys.platform == "win32":
+                    shutil.copytree(theme.parent, target)
+                else:
+                    target.symlink_to(theme.parent, target_is_directory=True)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -1404,11 +1407,11 @@ def main():
                  "zen.welcome-screen.enabled": False, "browser.tabs.allow_transparent_browser": True}
         (profile / "user.js").write_text("\n".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});" for k, v in prefs.items()))
         with (profile / "browser.log").open("w") as log:
-            win_update = args.sine_update and sys.platform == "win32"
+            windows = sys.platform == "win32"
             # This one process runs against our new temporary profile only.
             # Current Gecko requires both the switch and the environment opt-in.
-            native_env = {**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS":"1"} if args.sine_update else None
-            process = subprocess.Popen([str(args.zen.resolve()), *(["-wait-for-browser"] if win_update else []), "--headless", "--no-remote", "--profile", directory,
+            native_env = {**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"}
+            process = subprocess.Popen([str(args.zen.resolve()), *(["-wait-for-browser"] if windows else []), "--headless", "--no-remote", "--profile", directory,
                                         "--marionette", "--remote-allow-system-access", "about:blank"], stdout=log, stderr=log, env=native_env)
             m = None
             try:
@@ -1427,7 +1430,7 @@ def main():
                 result = check_sine_update(m, root, args.sine_update) if args.sine_update else check_native_popups(m, root) if args.popup_accessibility else check_probe_fixture(m, root) if args.probe_fixture else check_probe_loader(m, root) if args.probe_loader else check_native_integration(m, root) if args.native_integration else check_actions(m, root) if args.actions else check_library_hover(m, root, args.arc) if args.library_hover else check(m, root, args.arc, args.transparent)
                 print(json.dumps(result, indent=2))
             finally:
-                if win_update and m:
+                if windows and m:
                     try:
                         m.call("Marionette:Quit",{"flags":["eForceQuit"]})
                         process.wait(timeout=10)

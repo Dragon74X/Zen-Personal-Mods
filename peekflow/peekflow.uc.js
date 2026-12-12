@@ -175,7 +175,7 @@
   // (page-child.sys.mjs), so its last view works like the page: a link under
   // the pointer is followed, anything else you do is done again on the page
   // once it is back. The page side is untrusted: its answer is checked.
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.1", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.2", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -955,9 +955,12 @@
     // A link marked noreferrer, or a page that asked to send none, sends none.
     const quiet = link.noreferrer || (link.policy == null && preview.view?.policy === "no-referrer");
     const referrerInfo = page && !quiet ? referrerFor(page, link.policy) : null;
-    if (newTab || link.blank) {
+    // Keep the saved folder page intact just as a click on its loaded tab does.
+    const folderLink = tab.hasAttribute("zzgf-page-tab") && window.Groupflow?.pageKey &&
+      window.Groupflow.pageKey(page?.spec) !== window.Groupflow.pageKey(link.href);
+    if (newTab || link.blank || folderLink) {
       const background = newTab ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)
-        : Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false);
+        : link.blank && Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false);
       openBeside(tab, link.href, { triggeringPrincipal, referrerInfo, userContextId }, background);
       return;
     }

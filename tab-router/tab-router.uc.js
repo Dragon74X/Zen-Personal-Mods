@@ -2449,7 +2449,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.46.1", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.2", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   // Remembered by address: publishing rereads every open tab's address on
   // each change, and most are the same as last time. Memory only; emptied
@@ -2918,7 +2918,14 @@
       Services.ppmm.sharedData.flush();
     } catch {}
   }
-  const publishSoon = () => { if (!retired && publishTimer === null) publishTimer = setTimeout(publishOpen, 250); };
+  function publishSoon(event) {
+    if (retired) return;
+    // Batch marks from a single folder refresh, ahead of the next user click.
+    if (event?.type === "GroupflowPageTabs") {
+      clearTimeout(publishTimer);
+      publishTimer = setTimeout(publishOpen, 0);
+    } else if (publishTimer === null) publishTimer = setTimeout(publishOpen, 250);
+  }
   // A deliberate copy (an Alt-clicked link, a folder's own page) is let
   // through when its new tab's first request comes within ten seconds.
   const COPY_MS = 10000;
@@ -2948,10 +2955,10 @@
       // to it, under the folder (Zen would open it outside), through the
       // same checks as any new tab.
       if (!from.hasAttribute("zzgf-page-tab")) return;
-      openInto = from.group || null; pageLinkOpening = true;
+      pageLinkOpening = true;
       try {
         window.openLinkIn(data.href, "tab", { ...nativeParams, triggeringPrincipal, userContextId: ctx, openerBrowser: browser, relatedToCurrent: true, inBackground: false });
-      } finally { openInto = null; pageLinkOpening = false; }
+      } finally { pageLinkOpening = false; }
       return true;
     }
     if (name !== "ZzRouter:SwitchTo") return false;
@@ -3020,7 +3027,7 @@
       return plan;
     } catch (e) { note(`new tab plan failed: ${e}`); return null; }
   }
-  let placing = null, openInto = null, passOpened = false;
+  let placing = null, passOpened = false;
   function placeOpened(event) {
     const tab = event.target, plan = placing;
     if (passOpened) passedTabs.add(tab);
@@ -3036,10 +3043,12 @@
   const nativeOpeners = new Map(OPENERS.map(name => [name, window[name]]));
   let replayingOpen = false;
   const wrapOpener = name => function (url, where, params = {}) {
-    let plan = null, passing = false;
+    let plan = null, passing = false, openInto = null;
     try {
       if ((where === "tab" || where === "tabshifted") && !params?.private) {
         const opener = params?.openerBrowser ? gBrowser.getTabForBrowser(params.openerBrowser) : null;
+        // Derive placement again on asynchronous fallback, outside the original click.
+        if (opener?.hasAttribute("zzgf-page-tab")) openInto = opener.group;
         const href = typeof url === "string" ? url : url?.spec;
         // Open Link in New Tab passes NaN for "this tab's container".
         const ctx = Number.isInteger(params?.userContextId) && params.userContextId >= 0 ? params.userContextId

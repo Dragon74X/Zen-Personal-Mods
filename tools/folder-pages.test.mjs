@@ -24,7 +24,8 @@ function folderPages(tabs, groups, TabRouter = null, removeTab = () => {}, brows
   const ctx = vm.createContext({ URL, URLSearchParams, console, PREFIX: "zzgroup.", bool: (_k, d) => d,
     readGroupData: () => null, writeGroupData() {}, isCopy: () => false,
     SessionStore: { getCustomTabValue: () => "", setCustomTabValue() {}, deleteCustomTabValue() {} },
-    Services: { prefs: { addObserver() {}, removeObserver() {} } }, CustomEvent: class { constructor(type) { this.type = type; } },
+    Services: { prefs: { addObserver() {}, removeObserver() {} }, io: { newURI: spec => ({ spec }) },
+      scriptSecurityManager: { getSystemPrincipal: () => "system" } }, CustomEvent: class { constructor(type) { this.type = type; } },
     requestAnimationFrame: fn => frames.push(fn), cancelAnimationFrame() {},
     document: { querySelectorAll: () => groups },
     gBrowser: { ...browser, tabs, removeTab, addTabsProgressListener: listener => { progress = listener; },
@@ -95,6 +96,23 @@ test("A folder's page tab is hidden from the moment it is marked, and stays its 
   assert.equal(page.getAttribute("zzgf-page-of"), "g1", "the site moving on does not release it");
   assert.ok(page.hasAttribute("zzgf-page-tab"), "and it never shows as a row");
   assert.equal(f.groupflow.folderPage(group), "https://www.example.com/", "and the folder keeps its page");
+});
+
+test("A login redirect cannot replace the start URL and the selected folder icon returns home", () => {
+  const home = "https://example.com/start";
+  const group = node({ "data-zzrouter-page": home }, { id: "login" });
+  const tabs = [], page = tabAt("about:blank", { group, selected: true });
+  const f = folderPages(tabs, [group], { openPage() { tabs.push(page); return page; } });
+  assert.equal(f.groupflow.openFolderPage(group), true);
+  page.linkedBrowser.currentURI.spec = "https://login.example.com/signin";
+  f.progress.onLocationChange(page.linkedBrowser, { isTopLevel: true }, null, page.linkedBrowser.currentURI);
+  f.settle();
+  assert.equal(f.groupflow.folderPage(group), home);
+  const loads = [];
+  page.linkedBrowser.loadURI = uri => { loads.push(uri.spec); page.linkedBrowser.currentURI = uri; };
+  assert.equal(f.headerClick(iconClick(group)), true);
+  assert.equal(f.headerClick(iconClick(group)), false);
+  assert.deepEqual(loads, [home]);
 });
 
 test("A Favorite showing a folder's page never stands for the folder", () => {

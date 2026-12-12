@@ -29,7 +29,9 @@ export class ZzRouterLinksParent extends JSWindowActorParent {
       if (await win.TabRouter?.linkMessage?.(name, data, browser, triggeringPrincipal, params)) return;
     } catch (error) { console.error("[Tab Router] link switch failed:", error); }
     if (!browser.isConnected || win.closed || context.currentWindowGlobal !== source) return;
-    if (data.newTab) win.openLinkIn(uri.spec, "tab", params);
+    // A stale target or refused workspace switch must not replace a folder's home.
+    const folderPage = win.gBrowser.getTabForBrowser(browser)?.hasAttribute("zzgf-page-tab");
+    if (data.newTab || folderPage) win.openLinkIn(uri.spec, "tab", params);
     else browser.loadURI(uri, params);
   }
 }

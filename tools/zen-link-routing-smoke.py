@@ -116,13 +116,43 @@ def check(m, url):
     wait_for(lambda: m.script("return document.querySelector('iframe').contentWindow.location.pathname==='/dest'", "content"), "named target must navigate its frame")
     assert m.script("return gBrowser.selectedTab===sourceTab")
     reset()
+    m.script((ROOT / "groupflow/groupflow.uc.js").read_text() + "\nreturn true;")
+    wait_for(lambda: m.script("return !!window.Groupflow?.setFolderPage"), "start folder pages")
+    m.script("""window.homeGroup=gBrowser.addTabGroup([sourceTab],{label:'Home',insertBefore:sourceTab});
+      Groupflow.setFolderPage(homeGroup,fixture+'/source');return true;""")
+    wait_for(lambda: m.script("return Services.ppmm.sharedData.get('zzrouter:page-tabs').has(sourceTab.linkedBrowser.browserId)"), "publish folder")
+
+    def child_click(selector, path):
+        m.script("window.beforeTabs=new Set(gBrowser.tabs);return true")
+        click(selector)
+        wait_for(lambda: m.script("return gBrowser.selectedTab.linkedBrowser.currentURI.spec") == url + path, "open " + path)
+        result = m.script("""return {home:sourceTab.linkedBrowser.currentURI.spec===fixture+'/source',
+          saved:Groupflow.folderPage(homeGroup)===fixture+'/source', child:gBrowser.selectedTab.group===homeGroup &&
+          !beforeTabs.has(gBrowser.selectedTab), count:gBrowser.tabs.filter(t=>!beforeTabs.has(t)).length}""")
+        assert result == {"home": True, "saved": True, "child": True, "count": 1}, (selector, result)
+        m.script("""const child=gBrowser.selectedTab;Groupflow.openFolderPage(homeGroup);
+          gBrowser.removeTab(child,{animate:false});return true;""")
+        wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source'"), "return to folder home")
+
+    child_click("#new", "/fresh")
+    child_click("#tracked", "/tracked")
+    m.script("gZenWorkspaces.switchTabIfNeeded=async()=>{};return true")
+    child_click("#same", "/dest")
+    m.script("""gZenWorkspaces.switchTabIfNeeded=nativeSelect;
+      sourceTab.linkedBrowser.loadURI(Services.io.newURI(fixture+'/app'), {
+        triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;""")
+    wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/app' && !sourceTab.hasAttribute('busy')"), "navigate away")
+    assert m.script("return Groupflow.openFolderPage(homeGroup)")
+    wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source' && !sourceTab.hasAttribute('busy')"), "recover original folder page")
+    m.script("Groupflow.setFolderPage(homeGroup,'');return true")
+    reset()
     # Advertise a stale folder page as happens between a tab losing its mark and the next publication.
     m.script("""Services.ppmm.sharedData.set('zzrouter:page-tabs',new Set([sourceTab.linkedBrowser.browserId]));
       Services.ppmm.sharedData.flush(); return true;""")
     time.sleep(.2)
     click("#new")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/fresh'"), "removed folder mark must fall back to source navigation")
-    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page"]
+    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"]
 
 
 def main():
@@ -133,8 +163,8 @@ def main():
         folder = Path(tmp)
         pages = folder / "pages"
         pages.mkdir()
-        for page in ("dest", "fresh", "source", "app"):
-            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a> <a id="route" target="_self" href="/app#/settings">Settings</a><iframe name="inner"></iframe>')
+        for page in ("dest", "fresh", "source", "app", "tracked"):
+            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a> <a id="route" target="_self" href="/app#/settings">Settings</a><a target="_self" id="tracked" href="/tracked" ping="/stats">Tracked</a><iframe name="inner"></iframe>')
         class Pages(SimpleHTTPRequestHandler):
             def end_headers(self):
                 self.send_header("Referrer-Policy", "origin")
@@ -149,6 +179,7 @@ def main():
             profile = folder / "profile"
             shutil.copytree(ROOT / "tab-router", profile / "chrome/sine-mods/zz-tab-router")
             shutil.copytree(ROOT / "peekflow", profile / "chrome/sine-mods/zz-peekflow")
+            shutil.copytree(ROOT / "groupflow", profile / "chrome/sine-mods/zz-groupflow")
             (profile / "chrome/chrome.manifest").write_text("")
             with socket.socket() as s:
                 s.bind(("127.0.0.1", 0))

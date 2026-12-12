@@ -114,7 +114,8 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     const target = (link.target || this.document.querySelector?.("base[target]")?.target || "_self").toLowerCase();
     // Named frames/windows and explicit opener relationships belong to Firefox.
     if (!["_self", "_blank", "_top", "_parent"].includes(target) ||
-        link.relList?.contains("opener") || link.hasAttribute("ping")) return;
+        link.relList?.contains("opener") ||
+        (link.hasAttribute("ping") && Services.prefs.getBoolPref("browser.send_pings", false))) return;
     const href = link.href, key = pageKey(href);
     if (!key || key === pageKey(this.document.documentURI)) return;   // same page, #anchor or not a web page
     const attrs = this.browsingContext.originAttributes || {};

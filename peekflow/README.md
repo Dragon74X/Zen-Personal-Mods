@@ -56,7 +56,7 @@ their time (only the top page, only what is visible and not covered).
   Firefox's default referrer policy:
   - already open in another tab: Tab Router switches there (as for a click on
     the page) and this tab stays unloaded;
-  - with the middle button, Ctrl or Cmd, or a link that opens its own tab: a
+  - from a folder's own page, with the middle button, Ctrl or Cmd, or a link that opens its own tab: a
     new tab right after this one, in its folder, and this tab stays unloaded;
   - otherwise this tab goes straight to the link. Its old page is not loaded
     first; it stays one step back, so Back returns to it.

@@ -987,8 +987,8 @@
   // a creator subfolder that creator's page, a Nexus game folder that game's
   // page. Clicking the folder's icon opens that page, or switches to it when it
   // is already open; clicking its name or anywhere else on the header folds. The
-  // page's own tab row is hidden and its header shows it instead. A page tab
-  // that navigates elsewhere becomes an ordinary tab in the folder again.
+  // page's own tab row is hidden and its header shows it instead. Navigation
+  // inside the tab never reassigns the folder's saved starting address.
   const PAGE_KEY = "groupflowPages", PAGE_OF = "zzgfPageOf";
   let pageHeaderClick = null;
   // Same page: address without #anchor, tracking parameters, www. or a
@@ -1019,7 +1019,7 @@
     const save = () => { if (saved !== null) writeGroupData(PAGE_KEY, pages); };
     function pageOf(group) {
       if (!enabled() || !live(group)) return null;
-      if (group.id in pages) return pages[group.id] || null;
+      if (group.id in pages) return pageKey(pages[group.id]) ? pages[group.id] : null;
       const routed = group.getAttribute("data-zzrouter-page");
       if (routed && pageKey(routed)) { pages[group.id] = routed; save(); return routed; }
       return null;
@@ -1093,6 +1093,10 @@
       if (pageTabsChanged) window.dispatchEvent(new CustomEvent("GroupflowPageTabs"));
     }
     const soon = () => { if (!retired) frame ||= requestAnimationFrame(refresh); };
+    function awayFromHome(tab, page) {
+      const url = urlOf(tab);
+      return url && url !== "about:blank" && pageKey(url) !== pageKey(page);
+    }
     // Opening tabs is Tab Router's: it switches to the page if it is open
     // anywhere (changing space as needed), brings a loose copy in this space
     // into the folder, or opens it there. Without Tab Router, it opens here.
@@ -1103,7 +1107,19 @@
       let tab = pageTab(group, page);
       const stray = strayPage(group, tab) ? tab : null;
       if (stray) tab = null;
-      if (tab) { if (select) gBrowser.selectedTab = tab; soon(); return tab; }
+      if (tab) {
+        const restore = select && awayFromHome(tab, page);
+        if (select) gBrowser.selectedTab = tab;
+        if (restore) {
+          try {
+            tab.linkedBrowser.loadURI(Services.io.newURI(page), {
+              triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+            });
+          } catch (error) { console.error("[Groupflow] Cannot restore folder page:", error); return false; }
+        }
+        soon();
+        return tab;
+      }
       const router = window.TabRouter?.openPage;
       if (router) tab = router(page, group, ctx, select);
       else {
@@ -1116,7 +1132,6 @@
       }
       if (!tab) return false;
       if (tab.group === group) {
-        if (pageKey(urlOf(tab)) !== pageKey(page)) tab.zzgfFreshPage = true;
         mark(tab, group);
         // Keep the old page and its history until a replacement exists in this folder.
         if (stray && stray !== tab) {
@@ -1146,29 +1161,18 @@
         event.clientX >= icon.left && event.clientX <= icon.right && event.clientY >= icon.top && event.clientY <= icon.bottom);
       if (!onIcon) return false;
       const tab = pageTab(group);
-      if (tab?.selected && !strayPage(group, tab)) return false;   // on the page: fold as usual
+      if (tab?.selected && !strayPage(group, tab) && !awayFromHome(tab, pageOf(group))) return false;
       if (!open(group)) return false;
       event.preventDefault(); event.stopImmediatePropagation();
       return true;
     }
     pageHeaderClick = headerClick;
-    // A redirect on first load fixes the page's address. Later moves (a
-    // site's own in-page navigation, redirects, back/forward) keep the tab as
-    // the folder's page, so it never pops out as a row; links clicked in it
-    // open in their own tab (Tab Router).
+    // Discover members arriving at a folder's page. Neither an initial login
+    // redirect nor a later in-page navigation can change its saved address.
     const progress = {
-      onLocationChange(browser, webProgress, _request, location) {
+      onLocationChange(browser, webProgress) {
         if (!webProgress?.isTopLevel || retired) return;
-        const tab = gBrowser.getTabForBrowser(browser), owner = tab?.getAttribute("zzgf-page-of");
-        if (!owner) { if (tab?.group) soon(); return; }     // a folder member may now show its page
-        if (location?.spec === "about:blank") return;
-        const group = tab.group?.id === owner ? tab.group : null, page = group && pageOf(group);
-        if (!page) { soon(); return; }
-        if (tab.zzgfFreshPage) {
-          delete tab.zzgfFreshPage;
-          if (pageKey(location.spec) !== pageKey(page)) { pages[group.id] = location.spec; save(); }
-        }
-        soon();
+        if (gBrowser.getTabForBrowser(browser)?.group) soon();
       },
     };
     function setPage(group, url) {

@@ -180,9 +180,9 @@ on it; when you are already on it, the same click folds and unfolds the folder.
 Clicking the folder's **name**, or anywhere else on its header, folds and unfolds
 it. The page's own tab row is hidden and the header keeps
 its usual look. Links you click inside the page open in their own tab in the
-folder (Tab Router), so the page tab stays on its page; a page tab that moves on
-by other means (a form, a script) becomes an ordinary tab in the folder again
-and the next icon click opens the page afresh.
+folder (Tab Router). If a form, script or redirect takes the page elsewhere,
+the folder keeps its saved address. Click the icon to return there in the same
+tab. Clicking the icon while already home folds the folder.
 
 Closing a page tab -- with a shortcut, the tab menu or Close Other Tabs --
 unloads it instead, as a Favorite does, so a folder is never emptied or lost

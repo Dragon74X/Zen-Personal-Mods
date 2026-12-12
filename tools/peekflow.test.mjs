@@ -371,6 +371,29 @@ test("Typed keys reach the focused field as text, Backspace deletes, other keys 
   assert.ok(events.includes("input:insertText") && events.includes("input:deleteContentBackward") && events.includes("keydown:ArrowDown"), events.join(" "));
 });
 
+test("A saved folder preview opens a child in its group and keeps the home tab unloaded", async () => {
+  const start = source.indexOf("  async function follow(");
+  const code = source.slice(start, source.indexOf("  // Wheel and window-level", start));
+  const group = {}, tab = { group, isConnected: true, userContextId: 3, hasAttribute: k => k === "zzgf-page-tab",
+    linkedBrowser: { currentURI: { scheme: "https", spec: "https://example.org/" } } };
+  const added = [], gBrowser = { tabs: [tab], addTab(href, options) { added.push({ href, options }); return {}; } };
+  let loads = 0;
+  const ctx = vm.createContext({ preview: { tab }, gBrowser, privateWindow: false, load: () => loads++,
+    Services: { io: { newURI: spec => ({ scheme: "https", spec }) }, scriptSecurityManager: { createContentPrincipal: () => ({}) } },
+    window: { Groupflow: { pageKey: url => url }, TabRouter: { selectOpenPage: async () => false } } });
+  const follow = vm.runInContext(code + "\nfollow", ctx);
+  const link = { href: "https://example.org/detail", noreferrer: true, blank: false };
+  await follow(link, false);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].options.tabGroup, group);
+  assert.equal(added[0].options.userContextId, 3);
+  assert.equal(gBrowser.selectedTab.openerTab, tab);
+  assert.equal(loads, 0);
+  tab.hasAttribute = () => false;
+  await follow(link, false);
+  assert.equal(loads, 1);
+});
+
 test("Same-page anchors, links acting as buttons and downloads are controls, not links to follow", () => {
   const doc = { documentURI: "https://site.example/page" };
   const child = childWith(doc);

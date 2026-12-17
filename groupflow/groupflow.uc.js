@@ -1208,12 +1208,19 @@
         live(tab.group) && !removing.has(tab.group) && ![...ancestorsOfGroup(tab.group)].some(g => removing.has(g));
     }
     function* ancestorsOfGroup(group) { for (let g = group?.group; g; g = g.group) yield g; }
-    function unloadPage(tab) {
+    async function unloadPage(tab) {
       if (tab.selected) {
         const next = gBrowser._findTabToBlurTo(tab) || gBrowser.visibleTabs.find(t => t !== tab && !t.closing);
         if (next) gBrowser.selectedTab = next;
       }
-      if (!tab.selected && !tab.hasAttribute("pending")) { try { gBrowser.discardBrowser(tab); } catch {} }
+      if (!tab.selected && !tab.hasAttribute("pending")) {
+        const browser = tab.linkedBrowser, group = tab.group;
+        try {
+          if (gBrowser.prepareDiscardBrowser) await gBrowser.prepareDiscardBrowser(tab);
+          if (keepAsPage(tab) && tab.group === group && tab.linkedBrowser === browser &&
+              !tab.selected && !tab.hasAttribute("pending")) gBrowser.discardBrowser(tab);
+        } catch (error) { console.error("[Groupflow] Cannot unload folder page:", error); }
+      }
       soon();
     }
     // A folder that holds nothing else -- no other tab, loaded or not, only
@@ -1501,7 +1508,9 @@
             soon();
           };
           if (typeof gBrowser.prepareDiscardBrowser !== "function") { discard(); continue; }
-          Promise.resolve(gBrowser.prepareDiscardBrowser(tab)).catch(() => {}).then(discard);
+          Promise.resolve(gBrowser.prepareDiscardBrowser(tab)).then(discard, error => {
+            console.error("[Groupflow] Cannot prepare idle tab:", error);
+          });
         }
         soon();
       },
@@ -1612,7 +1621,7 @@
       if (tab.hasAttribute("zzgf-unseen") !== on) {
         tab.toggleAttribute("zzgf-unseen", on);
         // A twin in another window: that window keeps its own folder dots.
-        const w = tab.ownerGlobal;
+        const w = tab.ownerDocument?.defaultView;
         if (w && w !== window) { try { w.dispatchEvent(new w.Event("ZzgfUnseenChanged")); } catch {} } else dotsSoon();
       }
       setValue(tab, UNSEEN_VALUE, on);
@@ -1916,6 +1925,10 @@
     const tabSelector = ".tabbrowser-tab:not(zen-library *)";
     const marker = "zzgf-visible";
     const lastTabs = new WeakMap();
+    // Background tabs can all inherit the same lastSeenActive. Keep their
+    // opening order until Zen records a selection or restores a saved tab.
+    const opened = new WeakMap();
+    let openOrder = 0;
     const open = tab => tab.isOpen && !tab.hasAttribute("zen-empty-tab");
     let queued = false, retired = false, membershipDirty = true, allDirty = true;
     let members = new Map();
@@ -1998,14 +2011,23 @@
         const byFolder = new Map();
         for (const tab of shown) {
           const folder = tab.closest(collapsedSelector);
-          if (!folder) continue;
-          if (!byFolder.has(folder)) byFolder.set(folder, []);
-          byFolder.get(folder).push(tab);
+          if (!folder || tab.hasAttribute("zzgf-page-tab")) continue;
+          if (!byFolder.has(folder)) byFolder.set(folder, new Map());
+          const rows = byFolder.get(folder);
+          const key = tab.splitview || (tab.group.hasAttribute("split-view-group") ? tab.group : tab);
+          if (!rows.has(key)) rows.set(key, { tabs: [], forced: false, time: 0, order: 0 });
+          const row = rows.get(key), added = opened.get(tab);
+          row.tabs.push(tab);
+          row.forced ||= kept(tab);
+          row.time = Math.max(row.time, seenAt(tab), added?.time ?? 0);
+          row.order = Math.max(row.order, added?.order ?? 0);
         }
-        for (const list of byFolder.values()) {
-          if (list.length <= limit) continue;
-          const forced = list.filter(kept), rest = list.filter(tab => !kept(tab)).sort((a, b) => seenAt(b) - seenAt(a));
-          for (const tab of rest.slice(Math.max(0, limit - forced.length))) shown.delete(tab);
+        for (const rows of byFolder.values()) {
+          if (rows.size <= limit) continue;
+          const rest = [...rows.values()].filter(row => !row.forced);
+          const slots = Math.max(0, limit - (rows.size - rest.length));
+          rest.sort((a, b) => b.time - a.time || b.order - a.order);
+          for (const row of rest.slice(slots)) for (const tab of row.tabs) shown.delete(tab);
         }
       }
       for (const tab of shown) {
@@ -2028,6 +2050,8 @@
     }
     function changed(event) {
       if (isCopy(event?.target)) return;
+      if (event?.type === "TabOpen") opened.set(event.target, { time: Date.now(), order: ++openOrder });
+      if (event?.type === "TabSelect" || event?.type === "SSTabRestoring" || event?.type === "SSTabRestored") opened.delete(event.target);
       if (event?.type === "TabSelect") {
         for (const tab of [event.target, event.detail?.previousTab]) {
           if (!tab) continue;
@@ -2086,7 +2110,7 @@
       changed({ type: "rows" });
     });
     observer.observe(gBrowser.tabContainer, { subtree: true, attributes: true,
-      attributeFilter: ["pending", "discarded", "hidden", "multiselected", "zzgf-idle-hidden", "aria-hidden"] });
+      attributeFilter: ["pending", "discarded", "hidden", "multiselected", "zzgf-idle-hidden", "zzgf-page-tab", "aria-hidden"] });
 
     // Firefox unfolds a collapsed group whenever a tab is inserted into it
     // (bug 1997096); Zen unfolds one when a tab joins it without an active

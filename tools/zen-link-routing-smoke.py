@@ -27,6 +27,120 @@ def wait_for(check, description, timeout=12):
     raise AssertionError(description)
 
 
+def private_folder_checks(m):
+    """Exercise real discarded tabs and folded rows in a separate private window."""
+    result = m.script("""return (async()=>{
+      const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const wait=async (predicate,label)=>{
+        for(let n=0;n<250;n++){if(predicate())return;await pause(30);}
+        throw Error(label);
+      };
+      const open=async()=>{
+        const w=OpenBrowserWindow({private:true});
+        await wait(()=>w.gBrowserInit?.delayedStartupFinished,"private startup");
+        await w.gZenStartup.promiseInitialized;
+        for(const mod of ["groupflow","tab-router"])
+          Services.scriptloader.loadSubScript("chrome://sine/content/zz-"+mod+"/"+mod+".uc.js",w);
+        await wait(()=>w.TabRouter && w.Groupflow,"private mods");
+        return w;
+      };
+      const w=await open(), gb=w.gBrowser, result={};
+      let second;
+      const url=i=>fixture+"/app?private="+i;
+      const add=i=>gb.addTab(url(i),{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+      try {
+        Services.prefs.setIntPref("zzgroup.folder-order",0);
+        Services.prefs.setIntPref("zzgroup.collapse-loaded-limit",3);
+        const tabs=Array.from({length:6},(_,i)=>add(i));
+        gb.selectedTab=tabs[0];
+        const group=gb.addTabGroup(tabs.slice(1),{label:"Private rows",insertBefore:tabs[1]});
+        await wait(()=>tabs.every((t,i)=>t.linkedBrowser.currentURI.spec===url(i) && !t.hasAttribute("busy")),"load private tabs");
+        group.collapsed=true;
+        await wait(()=>group.collapsed && group.tabs.filter(t=>t.visible).length===3,"fold private rows");
+        result.newestRows=group.collapsed && group.tabs.length===5 && tabs[5].visible && tabs[4].visible &&
+          group.tabs.filter(t=>t.visible).length===3;
+        const hidden=group.tabs.find(t=>!t.visible);
+        if(!hidden) throw Error("expected a folded row");
+        result.foldedSwitch=await w.TabRouter.selectOpenPage(w.TabRouter.tabURL(hidden),0,tabs[0]);
+        await pause(100);
+        result.foldedSelection=gb.selectedTab===hidden && hidden.visible && group.collapsed;
+        gb.selectedTab=tabs[0];
+        result.privateIsolation=!(await TabRouter.selectOpenPage(url(5),0,sourceTab)) &&
+          !(await w.TabRouter.selectOpenPage(fixture+"/dest",0,tabs[0]));
+        Services.prefs.setBoolPref("zzrouter.switch-to-open",false);
+        const dup=add(1);
+        await wait(()=>dup.linkedBrowser.currentURI.spec===url(1) && !dup.hasAttribute("busy"),"intentional copy");
+        group.addTabs([dup]);
+        Services.prefs.setBoolPref("zzrouter.switch-to-open",true);
+        await gb.prepareDiscardBrowser(tabs[1]);
+        gb.discardBrowser(tabs[1]);
+        await wait(()=>tabs[1].hasAttribute("pending"),"discard first copy");
+        result.liveFirst=await w.TabRouter.selectOpenPage(url(1),0,tabs[0]) && gb.selectedTab===dup &&
+          tabs[1].hasAttribute("pending");
+        gb.selectedTab=tabs[0];
+        gb.removeTab(dup,{animate:false});
+        await wait(()=>!dup.isConnected,"close copy");
+        result.restoreAccepted=await w.TabRouter.selectOpenPage(url(1),0,tabs[0]);
+        await wait(()=>gb.selectedTab===tabs[1] && !tabs[1].hasAttribute("pending") &&
+          tabs[1].linkedBrowser.currentURI.spec===url(1) && !tabs[1].hasAttribute("busy"),"restore only remaining copy");
+        result.restoredOnce=group.tabs.length===5 && tabs.every(t=>t.isConnected);
+        w.Groupflow.setFolderPage(group,url(1));
+        gb.removeTab(tabs[1],{animate:false});
+        await wait(()=>tabs[1].hasAttribute("pending"),"unload folder page");
+        w.Groupflow.openFolderPage(group);
+        await wait(()=>gb.selectedTab===tabs[1] && !tabs[1].hasAttribute("pending") &&
+          tabs[1].linkedBrowser.currentURI.spec===url(1),"restore folder page");
+        result.homeRestored=group.tabs.length===5 && w.Groupflow.folderPage(group)===url(1);
+        w.Groupflow.setFolderPage(group,"");
+        second=await open();
+        await wait(()=>Services.focus.activeWindow===second,"focus second private window");
+        const focus=w.focus;
+        try {
+          w.focus=()=>{};
+          result.refusedFocus=!(await second.TabRouter.selectOpenPage(url(1),0,second.gBrowser.selectedTab));
+        } finally { w.focus=focus; }
+        result.otherWindow=await second.TabRouter.selectOpenPage(url(5),0,second.gBrowser.selectedTab);
+        await wait(()=>Services.focus.activeWindow===w && gb.selectedTab===tabs[5],"raise private destination");
+        const key=path=>new URL(fixture).host+path;
+        await wait(()=>{
+          const pages=Services.ppmm.sharedData.get("zzrouter:open-pages");
+          return pages?.has("p*|"+key("/app?private=5")) && pages.has("*|"+key("/dest")) &&
+            !pages.has("*|"+key("/app?private=5")) && !pages.has("p*|"+key("/dest"));
+        },"separate published private and normal links");
+        result.privateKeys=true;
+        window.privateTest=w;
+        w.testTarget=tabs[5];
+        w.testSource=tabs[0];
+        w.testCount=gb.tabs.length;
+        return result;
+      } finally {
+        Services.prefs.clearUserPref("zzgroup.folder-order");
+        Services.prefs.clearUserPref("zzgroup.collapse-loaded-limit");
+        Services.prefs.setBoolPref("zzrouter.switch-to-open",true);
+        second?.close();
+        if (!window.privateTest) w.close();
+      }
+    })();""")
+    assert all(result.values()), result
+    # Click a real private link with a same-URL private destination already open.
+    address = m.script("return fixture+'/app?private=0'")
+    m.call("Marionette:SetContext", {"value": "content"})
+    for handle in m.call("WebDriver:GetWindowHandles"):
+        m.call("WebDriver:SwitchToWindow", {"handle": handle})
+        if m.script("return document.URL", "content") == address:
+            break
+    else:
+        raise AssertionError("private source missing")
+    m.script("document.getElementById('same').href='/app?private=5';return true", "content")
+    el = m.call("WebDriver:FindElement", {"using": "css selector", "value": "#same"})
+    m.call("WebDriver:ElementClick", {"id": next(iter(el["value"].values()))})
+    wait_for(lambda: m.script("""return gBrowser.selectedTab===window.testTarget &&
+      window.testSource.linkedBrowser.currentURI.spec.endsWith('?private=0') &&
+      gBrowser.tabs.length===window.testCount"""), "private click reuses the same tab")
+    result["privateClick"] = True
+    return list(result)
+
+
 def check(m, url):
     m.script("return gZenStartup.promiseInitialized.then(()=>true)")
     m.script("window.fixture=" + json.dumps(url) + """; window.openTestTab = path =>
@@ -152,7 +266,7 @@ def check(m, url):
     time.sleep(.2)
     click("#new")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/fresh'"), "removed folder mark must fall back to source navigation")
-    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"]
+    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
 
 
 def main():

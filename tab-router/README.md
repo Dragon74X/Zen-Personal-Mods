@@ -87,7 +87,10 @@ switch the same way. A new tab you ask for by a command always opens: **Open
 Link in New Tab** (or in a container tab), **Open in New Tab** on a bookmark or
 history entry, and the address bar's Alt+Enter. Tabs in every space of every window
 count, in whichever container the page is open (the link's own first); Zen
-changes space as needed.
+changes space as needed. Within the matching container, the router prefers
+a loaded tab over a discarded copy. It waits for the destination window to
+activate before accepting a cross-window switch. Private windows only reuse
+pages in private windows, and regular windows only reuse regular pages.
 
 When a switch lands you in another window -- one of these, or the address
 bar's **Switch to Tab** -- that window comes forward and, once it shows the

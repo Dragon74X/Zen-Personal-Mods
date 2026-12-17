@@ -2449,7 +2449,7 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.46.2", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.3", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   // Remembered by address: publishing rereads every open tab's address on
   // each change, and most are the same as last time. Memory only; emptied
@@ -2483,14 +2483,17 @@
   function tabURL(tab) {
     let url = "";
     try { url = tab.linkedBrowser?.currentURI?.spec || ""; } catch {}
-    if ((!url || url === "about:blank") && tab.hasAttribute?.("pending")) {
+    // Selection clears pending before the restored document commits. During
+    // that gap the session entry still identifies the page being restored.
+    if ((!url || url === "about:blank") && (tab.hasAttribute?.("pending") ||
+        (tab.ownerDocument?.defaultView || window).SessionStore?.isTabRestoring?.(tab))) {
       let saved = lazyURLs.get(tab);
       if (saved === undefined) {
         try {
-          const state = JSON.parse(window.SessionStore.getTabState(tab));
+          const state = JSON.parse((tab.ownerDocument?.defaultView || window).SessionStore.getTabState(tab));
           saved = state.entries?.[(state.index || state.entries.length) - 1]?.url || "";
         } catch { saved = ""; }
-        lazyURLs.set(tab, saved);
+        if (saved) lazyURLs.set(tab, saved);
       }
       url = saved || url;
     }
@@ -2546,15 +2549,17 @@
   }
   // ctx null: in any container.
   function openTabFor(ctx, key, except = null, accept = null) {
+    let fallback = null;
     for (const tab of allWindowTabs()) {
       if (tab === except || !eligibleTab(tab) || (ctx !== null && contextOf(tab) !== ctx) || (accept && !accept(tab))) continue;
       if (pageKey(tabURL(tab)) !== key) continue;
       const live = liveTwin(tab);
       // A copy whose page has moved on in the other window no longer shows it.
-      if (live === tab) return tab;
-      if (live !== except && pageKey(tabURL(live)) === key) return live;
+      if (live !== tab && (live === except || pageKey(tabURL(live)) !== key)) continue;
+      if (!unloaded(live)) return live;
+      fallback ??= live;
     }
-    return null;
+    return fallback;
   }
   // Groupflow's folder pages count as open even before their tab exists: a
   // folder showing the page wins over any other copy (a Favorite, a loose
@@ -2603,7 +2608,7 @@
   // they came from). It is told before the switch, so nothing jumps after.
   function cameFrom(target, from) {
     const tab = target?.tab;
-    if (!tab || !from || tab === from || from.closing || tab.ownerGlobal !== from.ownerGlobal) return;
+    if (!tab || !from || tab === from || from.closing || tab.ownerDocument !== from.ownerDocument) return;
     try { tab.dispatchEvent(new CustomEvent("ZzRouterSwitchedTo", { bubbles: true, detail: { from } })); } catch {}
   }
   function goTo(target, requestedKey) {
@@ -2640,7 +2645,10 @@
   function switchTo(tab, requestedKey) {
     const win = tab.ownerDocument?.defaultView || window, here = Services.focus.activeWindow;
     if (tab.closing || tab.isConnected === false || win.closed) return false;
-    if (win !== here) win.focus();
+    if (win !== here) {
+      if (win.windowState === win.STATE_MINIMIZED && win.restore) win.restore();
+      win.focus();
+    }
     const switching = win.gZenWorkspaces?.switchTabIfNeeded ? win.gZenWorkspaces.switchTabIfNeeded(tab)
       : (win.gBrowser.selectedTab = tab);
     if (here && win !== here) {
@@ -2648,9 +2656,24 @@
       here.TabRouter?.markDeparture?.();
     }
     const selected = () => !win.closed && !tab.closing && tab.isConnected !== false && win.gBrowser.selectedTab === tab &&
+      (win === window || Services.focus.activeWindow === win) &&
       (!requestedKey || pageKey(tabURL(tab)) === requestedKey);
     if (selected()) return true;
-    return Promise.resolve(switching).then(selected, () => false);
+    return Promise.resolve(switching).then(() => {
+      if (win === window || win.closed || Services.focus.activeWindow === win || !win.addEventListener) return selected();
+      // Window activation can arrive after the workspace selection promise.
+      return new Promise(resolve => {
+        const finish = () => {
+          clearTimeout(timer);
+          win.removeEventListener("activate", finish);
+          win.removeEventListener("unload", finish);
+          resolve(selected());
+        };
+        const timer = setTimeout(finish, 500);
+        win.addEventListener("activate", finish);
+        win.addEventListener("unload", finish);
+      });
+    }, () => false);
   }
   // A window that has to show another page first is still painting it as
   // the switch resolves: wait for its tab switch to finish (bounded), then a
@@ -2896,7 +2919,7 @@
       // Groupflow's folder pages: links clicked there open in their own tab.
       if (tab.hasAttribute("zzgf-page-tab") && tab.linkedBrowser?.browserId) pageTabs.add(tab.linkedBrowser.browserId);
       if (!switchingEnabled) continue;
-      const key = pageKey(tabURL(tab)), kind = kindOf(tab.ownerGlobal);
+      const key = pageKey(tabURL(tab)), kind = kindOf(tab.ownerDocument.defaultView);
       // By container, and in any container ("*") of the same kind of window:
       // a link switches to the page whichever container it is open in.
       if (key) open.add(`${kind}${contextOf(tab)}|${key}`).add(`${kind}*|${key}`);
@@ -3233,7 +3256,7 @@
         cameFrom(current, tab.owner || tab.openerTab);
         const destination = current.tab?.ownerDocument?.defaultView || current.folder?.win;
         if (await goTo(current, key) && stillOpening() &&
-            (gBrowser.selectedTab !== tab || (destination && destination !== window && Services.focus.activeWindow === destination)))
+            (destination && destination !== window ? Services.focus.activeWindow === destination : gBrowser.selectedTab !== tab))
           gBrowser.removeTab(tab, { animate: false });
       } catch (e) { note(`switch failed: ${e}`); }
       finally { if (pendingSwitches.get(tab) === channel) pendingSwitches.delete(tab); }
@@ -3699,6 +3722,7 @@
     learnSearchHomes();
     loadCovers();
     window.addEventListener("SSTabRestoring", forgetLazy, true);
+    window.addEventListener("SSTabRestored", forgetLazy, true);
     gBrowser.tabContainer.addEventListener("TabSelect", tabSwitchCue);
     patchClicks();
     patchSwitchToTab();
@@ -4008,6 +4032,7 @@
       window.removeEventListener("TabOpen", placeOpened, true);
       for (const ev of backfillEvents) window.removeEventListener(ev, backfillSoon, true);
       window.removeEventListener("SSTabRestoring", forgetLazy, true);
+      window.removeEventListener("SSTabRestored", forgetLazy, true);
       gBrowser.tabContainer.removeEventListener("TabSelect", tabSwitchCue);
       following?.end(false);
       clearTimeout(backfillTimer); backfillTimer = null;

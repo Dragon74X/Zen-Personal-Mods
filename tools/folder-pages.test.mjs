@@ -261,6 +261,22 @@ test("Closing the page you are on closes its folder when the folder holds nothin
   assert.equal(s.removedGroups.length, 0, "closing it alone in the background only unloads");
 });
 
+test("Reselecting a folder home while its session is being saved prevents a late discard", async () => {
+  const group = node({ "data-zzrouter-page": "https://example.org/" }, { id: "home" });
+  const page = tabAt("https://example.org/", { group, selected: false });
+  const saved = Promise.withResolvers();
+  let discarded = 0;
+  const f = folderPages([page], [group], null, () => {}, {
+    prepareDiscardBrowser: () => saved.promise, discardBrowser: () => discarded++,
+  });
+  f.settle();
+  f.gBrowser.removeTab(page);
+  page.selected = true;
+  saved.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(discarded, 0);
+});
+
 test("Closing several tabs at once closes a folder they empty, page and all; a folder keeping a tab keeps its page", () => {
   const top = node({ "data-zzrouter-page": "https://youtube.com/" }, { id: "yt" });
   const busy = node({ "data-zzrouter-page": "https://other.example/" }, { id: "busy" });

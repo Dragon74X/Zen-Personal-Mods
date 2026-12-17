@@ -61,7 +61,7 @@ Zen does not recreate plain groups containing only subgroups on its own.
 Clicking a top-level group/folder header keeps the parent open and alternates
 between collapsing and expanding the subgroups/subfolders directly under it;
 theirs keep their own state until you click them. Collapsing hides unloaded
-tabs and keeps the selected tab and all loaded tabs visible. **Keep each folder's last-used tab when collapsed**
+tabs and keeps the selected tab and recent loaded tabs visible. **Keep each folder's last-used tab when collapsed**
 (on for new/unset configurations) also keeps the tab last used in each folder/subfolder, even when unloaded. Existing false values remain unchanged.
 A tab showing in a collapsed folder keeps showing when it unloads; collapsing
 the folder again decides afresh which tabs it keeps.
@@ -69,7 +69,10 @@ the folder again decides afresh which tabs it keeps.
 of those a collapsed folder keeps: with more loaded, the most recently used stay
 and the rest fold away with the unloaded ones (still open, back when you expand
 the folder). The selected tab and the last-used tab always show and count
-towards it. Each tab answers to the collapsed folder nearest it.
+towards it. Newly opened background tabs take the most recent available slots,
+even when Zen gives multiple tabs the same activity time. A split view uses one
+slot. The folder's own page uses the header and takes no row slot. Each tab
+answers to the collapsed folder nearest it.
 Nested headers and groups without subfolders still toggle individually.
 A collapsed group or folder stays folded when a tab opens in it or is moved
 into it (Firefox, and Zen's folder code, otherwise unfold it); the new tab shows

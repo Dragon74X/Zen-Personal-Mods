@@ -2185,3 +2185,26 @@ test("Groupflow: a collapsed folder keeps at most a set number of loaded tabs, t
   assert.deepEqual(shown().filter(s => s !== 1).length, 1, "and counts towards the limit");
   cleanup();
 });
+
+test("Collapsed folders count split rows once, exclude the home header and keep fresh background tabs", async () => {
+  const e = await collapsedVisibilityEnv(), root = new e.Group(), split = new e.Group(root);
+  root.collapsed = true;
+  split.setAttribute("split-view-group", "true");
+  const home = new e.Tab(root, 50), left = new e.Tab(split, 40), right = new e.Tab(split, 39);
+  home.setAttribute("zzgf-page-tab", "");
+  home.setAttribute("selected", "true");
+  const stale = new e.Tab(root, 30);
+  const cleanup = e.h.startCollapsedVisibility();
+  const recent = Array.from({length: 2}, () => new e.Tab(root, 10));
+  for (const target of recent) e.w.fire("TabOpen", { type: "TabOpen", target });
+  e.flush();
+  assert.deepEqual([left, right, stale, ...recent].map(t => t.visible), [true, true, false, true, true]);
+  e.prefs.set("zzgroup.collapse-loaded-limit", 1);
+  e.notify("zzgroup.collapse-loaded-limit");
+  e.flush();
+  assert.deepEqual(recent.map(t => t.visible), [false, true]);
+  e.w.fire("SSTabRestoring", { type: "SSTabRestoring", target: recent[1] });
+  e.flush();
+  assert.deepEqual(recent.map(t => t.visible), [true, false]);
+  cleanup();
+});

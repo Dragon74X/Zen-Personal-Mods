@@ -184,6 +184,14 @@ already warms up loaded tabs on hover and prepares the connection for unloaded
 ones; fully loading them would undo what unloading saves and fetch pages you
 only pointed at. The last view covers the same need without that cost.
 
+## Zen integrations
+
+Since Zen 1.27b, pointing at a pinned or Essential tab that has an integration
+(calendar, mail, pages, pull request status) opens Zen's integrations panel in
+place of the tab preview. Peekflow yields: it does not replace or move that
+panel, and the preview you get on other tabs is unchanged. This is covered by a
+Node test with fakes only. It was not run against a signed-in integration.
+
 ## October 2026 update
 
 Concurrent thumbnail requests for the same document revision share one capture. Navigation, closure, and retirement invalidate stale results; available native thumbnails are reused. Optional capture work yields to foreground activity.

@@ -23,9 +23,11 @@ function folderPages(tabs, groups, TabRouter = null, removeTab = () => {}, brows
   let progress = null;
   const ctx = vm.createContext({ URL, URLSearchParams, console, PREFIX: "zzgroup.", bool: (_k, d) => d,
     readGroupData: () => null, writeGroupData() {}, isCopy: () => false,
-    SessionStore: { getCustomTabValue: () => "", setCustomTabValue() {}, deleteCustomTabValue() {} },
+    SessionStore: { getCustomTabValue: () => "", setCustomTabValue() {}, deleteCustomTabValue() {},
+      getTabState: t => t.state ?? "{}", setTabState: (t, state) => { t.state = state; } },
+    ChromeUtils: { importESModule: () => ({ E10SUtils: { serializePrincipal: () => "principal" } }) },
     Services: { prefs: { addObserver() {}, removeObserver() {} }, io: { newURI: spec => ({ spec }) },
-      scriptSecurityManager: { getSystemPrincipal: () => "system" } }, CustomEvent: class { constructor(type) { this.type = type; } },
+      scriptSecurityManager: { getSystemPrincipal: () => "system", createContentPrincipal: () => ({}) } }, CustomEvent: class { constructor(type) { this.type = type; } },
     requestAnimationFrame: fn => frames.push(fn), cancelAnimationFrame() {},
     document: { querySelectorAll: () => groups },
     gBrowser: { ...browser, tabs, removeTab, addTabsProgressListener: listener => { progress = listener; },
@@ -209,7 +211,7 @@ test("A folder whose page is also a Favorite opens its own tab; the Favorite is 
     Services: { scriptSecurityManager: { getSystemPrincipal: () => ({}) } },
     gBrowser: { addTab(url) { const t = { id: "new", url, group }; added.push(t); return t; } },
   });
-  vm.runInContext(`function* allWindowTabs() { yield* tabs; }\n${fn("openTabFor")}\n${fn("allowCopy")}\n${fn("openPage")}\nthis.openPage = openPage;`, ctx);
+  vm.runInContext(`function* allWindowTabs() { yield* tabs; }\nconst firstKeys = new WeakMap();\n${fn("keyOf")}\n${fn("openTabFor")}\n${fn("allowCopy")}\n${fn("openPage")}\nthis.openPage = openPage;`, ctx);
   const opened = ctx.openPage("https://nexusmods.com", group, 0);
   assert.equal(opened.id, "new", "a new tab in the folder, not the Favorite");
   assert.deepEqual(switched, ["new"]);
@@ -320,4 +322,23 @@ test("An unavailable replacement preserves the folder's existing page tab", () =
   const f = folderPages([old, other], [group], { openPage: () => null }, () => assert.fail("existing page closed"));
   assert.equal(f.groupflow.openFolderPage(group), false);
   assert.equal(old.getAttribute("zzgf-page-of"), "keep");
+});
+
+test("An unloaded folder page left on another address goes home with one load, not two", () => {
+  const home = "https://example.com/start";
+  const group = node({ "data-zzrouter-page": home }, { id: "away" });
+  const page = tabAt("about:blank", { group, attrs: { pending: "", "zzgf-page-of": "away" }, selected: false,
+    state: JSON.stringify({ index: 2, entries: [{ url: home }, { url: "https://example.com/elsewhere" }] }) });
+  const forgotten = [];
+  const current = t => { const s = JSON.parse(t.state); return s.entries[s.index - 1].url; };
+  const tabs = [page];
+  const f = folderPages(tabs, [group], { tabURL: t => current(t), forgetURL: t => forgotten.push(t) });
+  const loads = [];
+  page.linkedBrowser.loadURI = uri => loads.push(uri.spec);
+  assert.ok(f.groupflow.openFolderPage(group));
+  assert.equal(f.gBrowser.selectedTab, page);
+  assert.equal(current(page), home, "selecting it restores home, the last entry of its saved history");
+  assert.deepEqual(loads, [], "nothing loaded over the restore");
+  assert.equal(JSON.parse(page.state).entries.length, 3, "its history is kept");
+  assert.deepEqual(forgotten, [page], "Tab Router drops the address it had read");
 });

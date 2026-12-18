@@ -266,7 +266,23 @@ def check(m, url):
     time.sleep(.2)
     click("#new")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/fresh'"), "removed folder mark must fall back to source navigation")
-    return ["distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
+    # One page however it was written: query order, and two tabs opened in the same breath.
+    result = m.script("""return (async()=>{
+      const pause=ms=>new Promise(r=>setTimeout(r,ms));
+      const ready=t=>t.linkedBrowser.currentURI.spec.startsWith(fixture) && !t.hasAttribute('busy');
+      const settle=async f=>{for(let n=0;n<100&&!f();n++) await pause(50);};
+      const ordered=openTestTab('/app?a=1&b=2'); await settle(()=>ready(ordered)); await pause(300);
+      const swapped=await TabRouter.selectOpenPage(fixture+'/app?b=2&a=1',0,sourceTab) && gBrowser.selectedTab===ordered;
+      const pair=[openTestTab('/tracked?same=1'),openTestTab('/tracked?same=1')];
+      await settle(()=>pair.filter(t=>t.isConnected).length===1); await pause(500);
+      const left=pair.filter(t=>t.isConnected);
+      const out={queryOrder:swapped, sameBreath:left.length===1};
+      gBrowser.selectedTab=sourceTab;
+      for(const t of [ordered,...left]) gBrowser.removeTab(t,{animate:false});
+      return out;
+    })();""")
+    assert all(result.values()), result
+    return ["query order", "same breath", "distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
 
 
 def main():

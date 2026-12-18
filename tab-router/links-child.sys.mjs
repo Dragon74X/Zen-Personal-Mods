@@ -4,6 +4,7 @@
 // never pass through here. Holding Alt opens a copy as usual.
 const OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
+const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
 
 // Same page: address without #anchor, tracking parameters, www. or a
 // trailing slash. Groupflow's folder pages use the same rule.
@@ -11,12 +12,16 @@ export function pageKey(url) {
   try {
     const u = new URL(url);
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-    const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k));
+    let host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^(www|m)\./, ""), path = u.pathname.replace(/%[0-9a-f]{2}/gi, e => e.toUpperCase());
+    let drop = TRACKING;
+    // One video, however its link was written: youtu.be/ID, /watch?v=ID with a start time.
+    if (host === "youtu.be") { host = "youtube.com"; const id = path.slice(1); path = "/watch"; if (id) u.searchParams.set("v", id); }
+    if (host === "youtube.com" || host === "music.youtube.com") drop = YOUTUBE_NOISE;
+    const query = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a, x], [b, y]) => a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0);
     const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
     // Hash-based applications put the destination path after #/ or #!/.
     const route = /^#!?\//.test(u.hash) ? u.hash : "";
-    return u.hostname.toLowerCase().replace(/^www\./, "") + (u.port ? ":" + u.port : "") +
-      (u.pathname.replace(/\/+$/, "") || "") + search + route;
+    return host + (u.port ? ":" + u.port : "") + (path.replace(/\/+$/, "") || "") + search + route;
   } catch { return null; }
 }
 

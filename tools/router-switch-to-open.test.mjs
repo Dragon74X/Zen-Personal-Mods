@@ -243,7 +243,7 @@ test("A folder's page tab is never switched away on its first load, redirects in
   const i = router.indexOf("  const passedTabs = new WeakSet();");
   const body = router.slice(i, router.indexOf("\n  }\n", router.indexOf("  function switchFirstRequest(", i)) + 4);
   const copies = new Map(), cancelled = [], favorite = { id: "fav" };
-  const ctx = vm.createContext({ switchOn: () => true, contextOf: () => 0, pageKey: u => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""),
+  const ctx = vm.createContext({ switchOn: () => true, contextOf: () => 0, firstKeys: new WeakMap(), pageKey: u => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""),
     takeCopy: (c, key) => { const at = copies.get(`${c}|${key}`); copies.delete(`${c}|${key}`); return !!at; },
     openTargetFor: () => ({ tab: favorite }), goTo: () => "", note: () => {}, setTimeout: fn => fn(), Components: { results: {} },
     gBrowser: { removeTab: () => { throw new Error("the folder's tab must not be closed"); } } });
@@ -335,7 +335,7 @@ test("An unloaded copy of a synced tab stands for the copy whose page is loaded 
     allWindowTabs: function* () { yield* A.gBrowser.tabs; yield* B.gBrowser.tabs; },
     eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false, isPrivateWin: () => false });
   const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
-  vm.runInContext(`${line("  const windowTabs =")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
+  vm.runInContext(`${line("  const windowTabs =")}${line("  const firstKeys =")}${fn("keyOf")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "b"), liveB, "the window showing the page, not A's unloaded copy");
   assert.equal(ctx.openTabFor(0, "b", liveB), null, "the tab asking is never its own answer");
   liveB.url = "c";
@@ -368,7 +368,7 @@ test("Pages open in any space of any window count, and a blank copy stands for t
   const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } }, privateWindow: false,
     ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: () => false } }) },
     eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
-  vm.runInContext(`${gen}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
+  vm.runInContext(`${gen}${line("  const firstKeys =")}${fn("keyOf")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.liveTwin = liveTwin;`, ctx);
   assert.equal(ctx.openTabFor(0, "page"), otherSpaceB, "a page in a space B is not showing is still open");
   assert.equal(ctx.liveTwin(blankA), otherSpaceB, "A's blank copy (a folder's page tab, say) stands for B's");
   assert.equal(ctx.liveTwin(hub), hub, "a copy showing its page is itself");
@@ -864,7 +864,7 @@ test("Private and normal windows never see each other's open pages: lookups and 
     const ctx = vm.createContext({ window: here, Services: { wm: { getEnumerator: () => [normal, priv] } }, privateWindow: isPrivate,
       ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: w => w.priv } }) },
       eligibleTab: () => true, contextOf: () => 0, tabURL: t => t.url, pageKey: u => u, littleWindow: () => false });
-    vm.runInContext(`${gen}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.kindOf = kindOf;`, ctx);
+    vm.runInContext(`${gen}${line("  const firstKeys =")}${fn("keyOf")}${line("  const unloaded =")}${fn("liveTwin")}\n${fn("openTabFor")}\nthis.openTabFor = openTabFor; this.kindOf = kindOf;`, ctx);
     return ctx;
   };
   const fromNormal = run(normal, false), fromPrivate = run(priv, true);
@@ -929,4 +929,37 @@ test("Application hash routes remain distinct and ordinary document anchors stil
   assert.notEqual(pageKey(home + "#!/inbox"), pageKey(home + "#!/settings"));
   assert.notEqual(pageKey(home), pageKey(home + "#/inbox"));
   assert.equal(pageKey(home), pageKey(home + "#heading"));
+});
+
+test("One page is one key, however its address was written", () => {
+  const key = child().pageKey;
+  const same = [
+    ["https://a.example/x?a=1&b=2", "https://a.example/x?b=2&a=1"],
+    ["https://a.example/a%2fb", "https://a.example/a%2Fb"],
+    ["https://a.example./x", "https://WWW.a.example/x/"],
+    ["https://m.a.example/x", "https://a.example/x"],
+    ["https://youtu.be/ID", "https://www.youtube.com/watch?v=ID"],
+    ["https://youtu.be/ID?t=30", "https://m.youtube.com/watch?v=ID&t=30&feature=shared&si=q"],
+    ["https://www.youtube.com/watch?v=ID&list=L&start=9", "https://youtube.com/watch?list=L&v=ID"],
+  ];
+  for (const [a, b] of same) assert.equal(key(a), key(b), `${a} == ${b}`);
+  const apart = [
+    ["https://a.example/x?a=1", "https://a.example/x?a=2"],
+    ["https://www.youtube.com/watch?v=A", "https://www.youtube.com/watch?v=B"],
+    ["https://www.youtube.com/watch?v=A&list=L", "https://www.youtube.com/watch?v=A"],
+    ["https://a.example/x?t=30", "https://a.example/x"],      // only YouTube's start time is noise
+    ["https://a.example/A", "https://a.example/a"],
+  ];
+  for (const [a, b] of apart) assert.notEqual(key(a), key(b), `${a} != ${b}`);
+});
+
+test("A tab still loading its first page counts as open for a second tab opened in the same breath", () => {
+  const src = router.slice(router.indexOf("  const firstKeys = new WeakMap();"), router.indexOf("  const unloaded ="));
+  const ctx = vm.createContext({ tabURL: t => t.url, pageKey: u => u });
+  vm.runInContext(src + "\nthis.keyOf = keyOf; this.firstKeys = firstKeys;", ctx);
+  const loading = { url: "about:blank", hasAttribute: n => n === "busy" };
+  assert.equal(ctx.keyOf(loading), null, "nothing recorded yet");
+  ctx.firstKeys.set(loading, "a.example/x");
+  assert.equal(ctx.keyOf(loading), "a.example/x");
+  assert.equal(ctx.keyOf({ url: "https://b.example/", hasAttribute: () => false }), "https://b.example/");
 });

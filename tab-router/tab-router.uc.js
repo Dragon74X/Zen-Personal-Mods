@@ -2449,8 +2449,9 @@
   // page side (links-child.sys.mjs) only acts on real link clicks, so back
   // and forward, reloads, forms, redirects and script navigation never
   // switch; Alt-click, Duplicate Tab and session restore always make copies.
-  const LINKS_VERSION = "1.46.3", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.4", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
+  const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   // Remembered by address: publishing rereads every open tab's address on
   // each change, and most are the same as last time. Memory only; emptied
   // when the last private window closes.
@@ -2468,12 +2469,16 @@
     try {
       const u = new URL(url);
       if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-      const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k));
+      let host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^(www|m)\./, ""), path = u.pathname.replace(/%[0-9a-f]{2}/gi, e => e.toUpperCase());
+      let drop = TRACKING;
+      // One video, however its link was written: youtu.be/ID, /watch?v=ID with a start time.
+      if (host === "youtu.be") { host = "youtube.com"; const id = path.slice(1); path = "/watch"; if (id) u.searchParams.set("v", id); }
+      if (host === "youtube.com" || host === "music.youtube.com") drop = YOUTUBE_NOISE;
+      const query = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a, x], [b, y]) => a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0);
       const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
       // Hash-based applications put the destination path after #/ or #!/.
       const route = /^#!?\//.test(u.hash) ? u.hash : "";
-      return u.hostname.toLowerCase().replace(/^www\./, "") + (u.port ? ":" + u.port : "") +
-        (u.pathname.replace(/\/+$/, "") || "") + search + route;
+      return host + (u.port ? ":" + u.port : "") + (path.replace(/\/+$/, "") || "") + search + route;
     } catch { return null; }
   }
   const switchOn = () => bool("switch-to-open", true);
@@ -2500,6 +2505,8 @@
     return url;
   }
   const forgetLazy = event => lazyURLs.delete(event.target);
+  // For a caller that rewrites an unloaded tab's saved history (Groupflow's folder page).
+  const forgetURL = tab => { lazyURLs.delete(tab); };
   const eligibleTab = tab => tab && !tab.closing && tab.linkedBrowser && !tab.hasAttribute("zen-glance-tab") &&
     !tab.hasAttribute("zen-empty-tab");
   // Zen 1.24's gBrowser.tabs holds only the space on show (and the
@@ -2537,6 +2544,16 @@
   // page's address. Picking such a copy pulls the page out of the window
   // showing it, so a copy whose page is loaded in another window stands for
   // that window's.
+  // A tab still loading its first page reports about:blank until it commits;
+  // the address its first request asked for stands in, so a second tab opened
+  // in the same breath for the same page finds it (ponytail: memory only, one
+  // entry per tab, dropped when its load stops or commits).
+  const firstKeys = new WeakMap();
+  function keyOf(tab) {
+    const url = tabURL(tab);
+    if (url && url !== "about:blank") return pageKey(url);
+    return firstKeys.get(tab) ?? null;
+  }
   const unloaded = t => t.hasAttribute("pending") || (t.linkedBrowser?.currentURI?.spec || "about:blank") === "about:blank";
   function liveTwin(tab) {
     if (!tab?.id || !unloaded(tab)) return tab;
@@ -2552,10 +2569,10 @@
     let fallback = null;
     for (const tab of allWindowTabs()) {
       if (tab === except || !eligibleTab(tab) || (ctx !== null && contextOf(tab) !== ctx) || (accept && !accept(tab))) continue;
-      if (pageKey(tabURL(tab)) !== key) continue;
+      if (keyOf(tab) !== key) continue;
       const live = liveTwin(tab);
       // A copy whose page has moved on in the other window no longer shows it.
-      if (live !== tab && (live === except || pageKey(tabURL(live)) !== key)) continue;
+      if (live !== tab && (live === except || keyOf(live) !== key)) continue;
       if (!unloaded(live)) return live;
       fallback ??= live;
     }
@@ -2657,7 +2674,7 @@
     }
     const selected = () => !win.closed && !tab.closing && tab.isConnected !== false && win.gBrowser.selectedTab === tab &&
       (win === window || Services.focus.activeWindow === win) &&
-      (!requestedKey || pageKey(tabURL(tab)) === requestedKey);
+      (!requestedKey || keyOf(tab) === requestedKey);
     if (selected()) return true;
     return Promise.resolve(switching).then(() => {
       if (win === window || win.closed || Services.focus.activeWindow === win || !win.addEventListener) return selected();
@@ -3239,9 +3256,9 @@
     if (tab.hasAttribute("zzgf-page-of") || passedTabs.has(tab)) return false;
     const key = pageKey(channel.URI.spec), ctx = contextOf(tab);
     if (!key) return false;
-    if (takeCopy(ctx, key)) { passedTabs.add(tab); return false; }
+    if (takeCopy(ctx, key)) { passedTabs.add(tab); firstKeys.set(tab, key); return false; }
     const target = openTargetFor(ctx, key, tab);
-    if (!target) return false;
+    if (!target) { firstKeys.set(tab, key); return false; }
     if (tab.linkedBrowser.browsingContext?.name) return false;
     const browser = tab.linkedBrowser;
     pendingSwitches.set(tab, channel);
@@ -3376,6 +3393,7 @@
       const tab = gBrowser.getTabForBrowser(browser);
       if (tab) {
         if (!tab.hasAttribute("busy")) initialNavigations.delete(tab);
+        firstKeys.delete(tab);
         queueRoute(tab, "loaded");
       }
     },
@@ -3388,7 +3406,7 @@
       // no-ops in placeInPath.
       const tab = gBrowser.getTabForBrowser(browser);
       if (tab) {
-        if (browser.currentURI?.spec !== "about:blank") initialNavigations.delete(tab);
+        if (browser.currentURI?.spec !== "about:blank") { initialNavigations.delete(tab); firstKeys.delete(tab); }
         for (const request of inFlight.values()) request?.waiters?.delete(tab);
         captureNexus(tab);
         updatePicture(tab, false);
@@ -3745,7 +3763,7 @@
     for (const ev of groupEvents) window.addEventListener(ev, bustGroups, true);
 
     window.TabRouter = {
-      confirmsLinkSelection: true, linkMessage, republishOpen: () => publishSoon(), liveCacheKeys, selectOpenPage, switchIfOpen, copyWhile, contentClick, openPage, tabURL, markArrival, markDeparture,
+      confirmsLinkSelection: true, linkMessage, republishOpen: () => publishSoon(), liveCacheKeys, selectOpenPage, switchIfOpen, copyWhile, contentClick, openPage, tabURL, forgetURL, markArrival, markDeparture,
       sortAll: () => sweepAll("manual"),
       setPlacementLock,
       pictureCounts: () => ({ creators: creatorMap().size, icons: iconMap().size, inFlight: inFlight.size, refreshOperations }),

@@ -994,16 +994,21 @@
   // Same page: address without #anchor, tracking parameters, www. or a
   // trailing slash. Tab Router's duplicate check uses the same rule.
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
+  const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   function pageKey(url) {
     try {
       const u = new URL(url);
       if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-      const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k));
+      let host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^(www|m)\./, ""), path = u.pathname.replace(/%[0-9a-f]{2}/gi, e => e.toUpperCase());
+      let drop = TRACKING;
+      // One video, however its link was written: youtu.be/ID, /watch?v=ID with a start time.
+      if (host === "youtu.be") { host = "youtube.com"; const id = path.slice(1); path = "/watch"; if (id) u.searchParams.set("v", id); }
+      if (host === "youtube.com" || host === "music.youtube.com") drop = YOUTUBE_NOISE;
+      const query = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a, x], [b, y]) => a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0);
       const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
       // Hash-based applications put the destination path after #/ or #!/.
       const route = /^#!?\//.test(u.hash) ? u.hash : "";
-      return u.hostname.toLowerCase().replace(/^www\./, "") + (u.port ? ":" + u.port : "") +
-        (u.pathname.replace(/\/+$/, "") || "") + search + route;
+      return host + (u.port ? ":" + u.port : "") + (path.replace(/\/+$/, "") || "") + search + route;
     } catch { return null; }
   }
   function startFolderPages() {
@@ -1093,6 +1098,20 @@
       if (pageTabsChanged) window.dispatchEvent(new CustomEvent("GroupflowPageTabs"));
     }
     const soon = () => { if (!retired) frame ||= requestAnimationFrame(refresh); };
+    function stageHome(tab, page) {
+      try {
+        const state = JSON.parse(SessionStore.getTabState(tab));
+        if (!Array.isArray(state.entries) || !state.entries.length) return false;
+        const { E10SUtils } = ChromeUtils.importESModule("resource://gre/modules/E10SUtils.sys.mjs");
+        const principal = Services.scriptSecurityManager.createContentPrincipal(Services.io.newURI(page), { userContextId: ctxOf(tab) });
+        state.entries.push({ url: page, triggeringPrincipal_base64: E10SUtils.serializePrincipal(principal) });
+        state.index = state.entries.length;
+        SessionStore.setTabState(tab, JSON.stringify(state));
+        window.TabRouter?.forgetURL?.(tab);
+        const saved = JSON.parse(SessionStore.getTabState(tab));
+        return tab.hasAttribute("pending") && pageKey(saved.entries?.[(saved.index || saved.entries.length) - 1]?.url) === pageKey(page);
+      } catch (error) { console.error("[Groupflow] Cannot stage folder page:", error); return false; }
+    }
     function awayFromHome(tab, page) {
       const url = urlOf(tab);
       return url && url !== "about:blank" && pageKey(url) !== pageKey(page);
@@ -1108,7 +1127,11 @@
       const stray = strayPage(group, tab) ? tab : null;
       if (stray) tab = null;
       if (tab) {
-        const restore = select && awayFromHome(tab, page);
+        let restore = select && awayFromHome(tab, page);
+        // An unloaded tab restores the address it was left on when selected,
+        // and loading home over it would fetch both. Put home last in its
+        // saved history first, so selecting it loads home once.
+        if (restore && tab.hasAttribute("pending") && stageHome(tab, page)) restore = false;
         if (select) gBrowser.selectedTab = tab;
         if (restore) {
           try {

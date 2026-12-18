@@ -31,6 +31,7 @@ the Zen 1.24.1b pass and the multi-window lag notes below.
 [Icon engine comparison and native Morph motion](docs/CIRCUIT-MORPH.md): retained artwork/windup, restored native ownership and runtime checks.
 [URL-bar hover audit](docs/AUDIT-2026-10-29-URLBAR.md): confirmed hit-target and binding fixes; workspace smoothness remains open.
 [Zen 1.24.1b pass](docs/AUDIT-2026-11-09-ZEN1241.md): Library cards, Favorites hover, close X, Library button size, saved header gradients; Firefox 160 risks.
+[Zen 1.27b pass](docs/AUDIT-2026-12-18-ZEN127.md): no breakage found on Linux; open risks are Windows visuals, Integrations tabs and split views in Essentials.
 [Multi-window lag](docs/PERF-2026-11-10-MULTIWINDOW.md): what closed windows leave behind (Zen, not the mods), Zen Turbo switch restyle, Groupflow rail glides, Glassflow redraw timing, Mediaflow caption clock.
 
 ## Regression checks

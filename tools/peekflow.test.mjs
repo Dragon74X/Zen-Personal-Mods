@@ -593,3 +593,27 @@ test("Glassflow and Groupflow paint the tab shown as selected and the tab under 
   assert.match(group, /\.tabbrowser-tab:not\(\[split-view\]\):is\(\[selected\]:not\(:where\(\[zzpeek-away\]\)\), \[visuallyselected\]\),[^{]+\{\s*position: sticky !important;/);
   assert.equal(/outline/.test(peek.slice(peek.indexOf("The tab whose last view shows"))), false, "no second marker beside the selected look");
 });
+
+// Zen 1.27b Integrations: hovering a pinned or Essential tab that has an
+// integration, Zen cancels the preview panel's popupshowing, so no preview
+// opens and TabPreviewUpdated never fires. Peekflow yields: it adds nothing of
+// its own there, and the next preview on another tab is unaffected.
+const pinnedWithIntegration = () => ({ selected: true, pinned: true, linkedBrowser: {},
+  hasAttribute: a => a === "zen-essential" || a === "zen-integrations-pill" });
+
+test("a preview Zen suppresses for an integration tab leaves nothing behind and the next preview works", async () => {
+  const e = environment(), w = e.add();
+  const integration = pinnedWithIntegration();
+  w.tabPanel.activate(integration);                 // Zen activates, then cancels popupshowing: no TabPreviewUpdated
+  assert.doesNotThrow(() => w.panel.fire("popuphidden"));
+  w.pending.shift().resolve(true);
+  await flush();
+  // Hovering an ordinary unloaded tab next: Zen fills the panel and fires its event.
+  const ordinary = { selected: false, linkedBrowser: {}, hasAttribute: a => a === "pending" };
+  w.tabPanel.activate(ordinary);
+  w.panel.fire("TabPreviewUpdated");
+  assert.equal(w.box.firstChild?.className === "zzpeek-shot" && w.box.firstChild.tag === "canvas", false,
+    "the integration tab's picture is not shown on another tab's preview");
+  e.set("zzpeek.show", false);
+  assert.equal(w.box.firstChild, null, "turning Peekflow off clears everything it added");
+});

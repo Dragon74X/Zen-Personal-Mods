@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Native Sine settings verification in disposable Zen profiles.
-
-MOZ_DISABLE_CONTENT_SANDBOX=1 python tools/zen-settings-smoke.py --zen ../zen/zen --sine ../Sine/src --output ../settings-evidence
-Uses unmodified upstream parsePref/loadMods and Firefox moz-toggle, not an HTML mock.
-"""
 import argparse
 import importlib.util
 import json
@@ -18,7 +13,6 @@ smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 MODS = ['download-prompt', 'glassflow', 'glassflow-library', 'groupflow', 'iconflow',
         'tab-router', 'tab-unloader', 'zen-turbo', 'mediaflow', 'peekflow']
-
 
 def check(m, root, sine, profile, output, restarted=False):
     m.script('return gZenStartup.promiseInitialized.then(()=>true);')
@@ -126,7 +120,6 @@ def check(m, root, sine, profile, output, restarted=False):
     result.update(extended(m, root, output))
     return result
 
-
 def extended(m, root, output):
     result = {}
     m.script("window.settingsExpectedRows=settingsWin.document.querySelectorAll('.zzsettings-row').length;window.settingsExpectedBooleans=settingsWin.document.querySelectorAll('.zzsettings-boolean').length;return true;")
@@ -212,7 +205,6 @@ def extended(m, root, output):
     result.update(checks)
     print('native accessible controls',m.script('return {count:settingsAccessibleCount,unnamed:settingsUnnamed};'),flush=True)
     result['retiredDialogCollected']=collected(m,'retiredSettings')
-    # Use the shipped Router validator in the browser; no copied grammar.
     m.script("Services.prefs.setBoolPref('zzrouter.enabled',false);return true;")
     m.script((root/'tab-router/tab-router.uc.js').read_text()+'\nreturn true;')
     result.update(m.script(r"""return (async()=>{
@@ -232,16 +224,13 @@ def extended(m, root, output):
     result.update(window_checks(m))
     return result
 
-
 def collected(m, name):
-    # Drain native deferred deletion/caches before testing reachability.
     m.script('return new Promise(resolve=>Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager).minimizeMemoryUsage(()=>resolve(true)));')
     for _ in range(20):
         m.script('Cu.forceGC();Cu.forceCC();Cu.forceGC();return true;')
         time.sleep(.15)
         if m.script('return !'+name+'.deref();'):return True
     return False
-
 
 def hover_checks(m, output):
     result={}
@@ -260,7 +249,6 @@ def hover_checks(m, output):
     result['helpHiddenAtRest']=not resting['open'] and 0<resting['height']<=1.1 and resting['clip']=='inset(50%)'
     print('resting help',resting,flush=True)
     for key in ['zzgroup-enabled','zzgroup-ui-page','zzgroup-header-tint']:
-        # The name and the rest of the row are left to their controls: only the "i" after the name shows help.
         point=m.script("""const row=settingsWin.document.getElementById("""+json.dumps(key)+""");row.scrollIntoView({block:'center'});
           const label=row.querySelector('.zzsettings-name')||row.querySelector('moz-toggle').labelEl,range=settingsWin.document.createRange();
           range.selectNodeContents(label);const last=[...range.getClientRects()].filter(r=>r.width).at(-1),b=label.getBoundingClientRect();
@@ -282,9 +270,7 @@ def hover_checks(m, output):
         pointer(1,1)
     time.sleep(.35)
     m.script("settingsWin.document.getElementById('zzgroup-header-tint-control').focus();return true;")
-    # Focusing a control leaves the help to its accessible description; it shows from the "i" only.
     result['focusQuiet']=m.script("return !settingsWin.document.querySelector('.zzsettings-tooltip:popover-open');")
-    # Escape closes open help before the dialog: open it from the "i" first.
     icon=m.script("""const row=settingsWin.document.getElementById('zzgroup-header-tint'),label=row.querySelector('.zzsettings-name'),range=settingsWin.document.createRange();
       range.selectNodeContents(label);const last=[...range.getClientRects()].filter(r=>r.width).at(-1);return {x:last.right+12,y:last.top+last.height/2};""")
     pointer(icon['x'],icon['y'])
@@ -298,20 +284,15 @@ def hover_checks(m, output):
     print('hover',result,flush=True);assert all(result.values()),result
     return result
 
-
 def layout_checks(m, output):
     result={}
-    # Test-only warnings (the disabled-sandbox bar) cover the bottom row in
-    # Zen 1.25+, so the hover would land on the bar instead of the help icon.
     m.script("for(const box of [window.gNotificationBox,gBrowser.getNotificationBox?.()])try{box?.removeAllNotifications(true);}catch{}return true;")
-    # Open the shortest settings page containing both checked and unchecked switches.
     m.script("""Services.prefs.setBoolPref('zzgroup.enabled',true);Services.prefs.setStringPref('zzgroup.ui.page','headers');
       settingsWin.document.querySelector('[mod-id="zz-groupflow"] dialog').showModal();return true;""")
     for mode in ['light','dark','forced','reduced','zoom','narrow']:
         m.script("return (async()=>{const {AddonManager}=ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');const theme=await AddonManager.getAddonByID('firefox-compact-"+('dark' if mode=='dark' else 'light')+"@mozilla.org');if(theme)await theme.enable();return !!theme;})();")
         m.script("Services.prefs.setIntPref('ui.systemUsesDarkTheme',"+str(int(mode=='dark'))+");Services.prefs.setIntPref('layout.css.prefers-color-scheme.content-override',"+str(0 if mode=='dark' else 1)+");Services.prefs.setIntPref('browser.display.document_color_use',"+str(2 if mode=='forced' else 0)+");Services.prefs.setIntPref('ui.prefersReducedMotion',"+str(int(mode=='reduced'))+");gBrowser.selectedBrowser.browsingContext.fullZoom="+str(2 if mode=='zoom' else 1)+";return true;")
         if mode=='narrow':
-            # Fit actual browser content to 320 CSS px; do not use an HTML preview.
             m.call('WebDriver:SetWindowRect',{'width':520,'height':950})
             time.sleep(.25)
             delta=m.script('return 320-settingsWin.innerWidth;')
@@ -335,7 +316,6 @@ def layout_checks(m, output):
         m.script("""const d=settingsWin.document,rows=[...d.querySelectorAll('dialog[open] .zzsettings-described')].filter(r=>r.getClientRects().length);
           window.edgeHelpRow=rows.at(-1);edgeHelpRow.scrollIntoView({block:'end'});d.activeElement?.blur();return true;""")
         time.sleep(.1)
-        # Help shows from the "i" after the name: hover it.
         icon=m.script("""const label=edgeHelpRow.querySelector('.zzsettings-name')||edgeHelpRow.querySelector('moz-toggle').labelEl,range=settingsWin.document.createRange();
           range.selectNodeContents(label);const last=[...range.getClientRects()].filter(r=>r.width).at(-1);return {x:last.right+12,y:last.top+last.height/2};""")
         m.call('Marionette:SetContext',{'value':'content'})
@@ -346,7 +326,6 @@ def layout_checks(m, output):
         result[mode+'HelpBounds']=m.script("""const w=settingsWin,t=w.document.querySelector('.zzsettings-tooltip:popover-open');if(!t)return false;
           const b=t.getBoundingClientRect();return b.left>=0&&b.top>=0&&b.right<=w.innerWidth&&b.bottom<=w.innerHeight&&t.scrollWidth<=t.clientWidth+2;""")
         if output:m.shot().save(output/f'native-settings-{mode}.png')
-        # Leave nothing hovered for the next mode's measurements.
         m.call('Marionette:SetContext',{'value':'content'})
         m.call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'edge-help','parameters':{'pointerType':'mouse'},
           'actions':[{'type':'pointerMove','duration':0,'x':1,'y':1}]}]})
@@ -356,7 +335,6 @@ def layout_checks(m, output):
     m.call('WebDriver:SetWindowRect',{'width':1366,'height':768})
     m.script("settingsWin.document.querySelector('dialog[open]').close();return true;")
     return result
-
 
 def window_checks(m):
     result=m.script(r"""return (async()=>{
@@ -380,7 +358,6 @@ def window_checks(m):
     result['closedDialogCollected']=closed_collected
     print('windows',result,flush=True);assert all(result.values()),result
     return result
-
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -414,6 +391,5 @@ def main():
                     except subprocess.TimeoutExpired:process.kill();process.wait()
         if args.output:(args.output/'results.json').write_text(json.dumps(reports,indent=2)+'\n')
         print('Native settings assertions:',sum(len(r) for r in reports),flush=True)
-
 
 if __name__=='__main__':main()

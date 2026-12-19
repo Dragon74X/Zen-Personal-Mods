@@ -1,5 +1,3 @@
-// Settings menus: rows Sine can show and hide correctly, and the page picker
-// on the large menus. Sine finds a conditional row by its id or property.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
@@ -40,7 +38,6 @@ for (const [mod, nav] of Object.entries(paged)) {
   });
 }
 
-// Hashes each stored setting's key, row type, value type, default and options; page pickers (*.ui.*) are left out.
 test("stored settings keep their keys, types, defaults and options", async () => {
   const { createHash } = await import("node:crypto");
   const rows = (await Promise.all(mods.map(async mod => (await read(mod)).filter(p => p.property && !/\.ui\./.test(p.property))

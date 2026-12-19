@@ -10,7 +10,6 @@ const abort=new AbortController(), records=new Map(), moving=new Set(), layouts=
 const geometry=/^(?:transform|translate|scale|rotate|(?:min-|max-)?(?:width|height)|(?:margin|padding|inset)(?:-.+)?|top|right|bottom|left|flex-basis|(?:row-|column-)?gap|border-.+-width|border-radius|corner-shape)$/,transform=/^(?:transform|translate|scale|rotate)$/;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),forced=matchMedia('(forced-colors: active)');
 let point=null, frame=null, dirty=false, retired=false;
-// Read when a pref changes, not on every pointer move.
 const followPref=()=>Services.prefs.getBoolPref('zzglass.edges.follow-pointer',false)&&!Services.prefs.getBoolPref('zzglass.instant-ui',false);
 let follow=followPref();
 const listen=(el,type,fn,opts={})=>el.addEventListener(type,fn,{...opts,signal:abort.signal});
@@ -27,7 +26,6 @@ function origin(el,returning=false){
  let a=kind==='tab'?s.getPropertyValue('--zzg-edge-angle'):kind==='group'?s.getPropertyValue('--zzgf-state-rim-dir'):kind==='header'?s.getPropertyValue('--zzgf-dir'):kind==='rail'?s.getPropertyValue('--zzgf-rimA'):'90deg';
  a=a.trim();const words={'to right':90,'to left':270,'to top':0,'to bottom':180};
  let value=words[a]??parseFloat(a);if(!Number.isFinite(value))value=90;
- // Gradients use 180deg for a top origin; inset shadows use 90deg.
  if(kind==='tab'||!['group','header','rail'].includes(kind))value+=90;
  return {angle:value,shadow:kind==='group'?value:value-90,kind,
   gradient:['group','header','rail'].includes(kind),
@@ -92,24 +90,18 @@ for(const type of ['resize','scroll','popupshown','popuphidden','TabMove','TabSe
 for(const type of ['transitionrun','transitionend','transitioncancel'])listen(window,type,e=>{
  if(!geometry.test(e.propertyName))return;
  const key=e.pseudoElement+':'+e.propertyName;
- // Retire transitions even if the pointer left before they finished.
  if(type!=='transitionrun'){const props=layouts.get(e.target);props?.delete(key);if(!props?.size)layouts.delete(e.target);}
- // A descendant's transform moves only itself, never an owner's box.
  const moves=transform.test(e.propertyName);
  if(!point||![...records.keys()].some(el=>e.target===el||e.target.contains(el)||!moves&&el.contains(e.target)))return;
  if(type==='transitionrun'){let props=layouts.get(e.target);if(!props)layouts.set(e.target,props=new Set());props.add(key);}
  layout();
 },{capture:true});
-// Layout/shape changes invalidate only while a pointer owns edges; no idle
-// geometry reads or recurring timer.
 const externalStyle=value=>(value||'').replace(/--zzg-follow-[^:;]+:[^;]*(?:;|$)/g,'').replace(/\s+/g,'');
 const watch=new MutationObserver(changes=>{
  if(!point)return;
  if(changes.some(c=>[...records.keys()].some(el=>c.target===el||c.target.contains(el)||el.contains(c.target))&&
   (c.attributeName!=='style'||externalStyle(c.oldValue)!==externalStyle(c.target.getAttribute('style')))))layout();
 });
-// Connected only while a pointer owns edges: with the feature off (the
-// default) or the pointer away, chrome's style writes are not observed.
 let watching=false;
 function watchOn(){if(watching||retired)return;watching=true;watch.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['style','hidden','collapsed','zen-sidebar-expanded','zen-compact-mode','class','selected','visuallyselected','pending']});}
 function watchOff(){if(!watching)return;watching=false;watch.disconnect();}

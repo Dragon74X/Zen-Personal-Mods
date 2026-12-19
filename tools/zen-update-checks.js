@@ -1,4 +1,3 @@
-// Disposable profile only; archive bytes and metadata are local fixtures.
 return (async () => {
   const check=(v,msg)=>{if(!v)throw Error(msg);}, wait=ms=>new Promise(r=>setTimeout(r,ms));
   const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await wait(30);}throw Error("Update fixture timed out: "+fn);};

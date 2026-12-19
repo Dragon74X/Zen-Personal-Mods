@@ -7,10 +7,6 @@ const css = await readFile(new URL("../glassflow/userChrome.css", import.meta.ur
 const animated = ["--zzg-a", "--zzg-b", "--zzg-dir", "--zzg-spread", "--zzg-edge-top", "--zzg-edge-ring", "--zzg-edge-angle",
   "--zzg-edge-width", "--zzg-ring-width", "--zzg-state-glow", "--zzg-sheen-level"];
 
-// Animating the state inputs on the tab restyled every element inside it on
-// each frame of a selection or hover change (measured on Zen 1.24.1b: 1008
-// against 664 elements styled per workspace switch). They animate on the only
-// element that paints them.
 test("Tab-state inputs animate on .tab-background, not on the tab", () => {
   const tab = [...css.matchAll(/\n:is\(#navigator-toolbox, \.zen-library-space-tabs\) \.tabbrowser-tab \{[^]*?\n\}/g)].map(m => m[0]).find(r => r.includes("--zzg-sheen-level: 0;"));
   assert.ok(tab, "base tab rule");
@@ -29,19 +25,16 @@ test("Tab-state inputs animate on .tab-background, not on the tab", () => {
 });
 
 test("A loading tab, and a folder whose own page loads, carry Blended Addressbar's glow bar as a light passing through", () => {
-  const at = css.indexOf("/* Blended Addressbar's \"glow\" loading bar");
+  const at = css.indexOf("\n.zzg-loadbar {");
   const block = css.slice(at, css.indexOf("@keyframes zzg-loadbar-breathe", at));
   assert.ok(at > 0, "drawn by Glassflow");
-  // Its own colour and glow strengths, with its defaults without it.
   assert.match(block, /--zzg-glow-color: var\(--blended-addressbar-dynamic-loadbar-color, var\(--zen-primary-color\)\);/);
   assert.match(block, /--zzg-glow-strong: var\(--blended-addressbar-loadbar-glow-strong-mix, 34%\);/);
-  // The head runs from beyond the left edge (0) to beyond the right, tail and all (1); the tab masks both.
   assert.match(block, /--zzg-head: calc\(-1 \* var\(--zzg-lead\)\s*\+ clamp\(0, \(var\(--zzg-load-p, 0\) - \.08\) \/ \.87, 1\) \* \(100% \+ var\(--zzg-lead\)\)\s*\+ max\(0, var\(--zzg-load-p, 0\) - \.95\) \* 20 \* \(var\(--zzg-tail\) \+ var\(--zzg-lead\)\)\);/,
     "from off the left edge as a load starts, across with it, and out past the right, tail and all, only once done");
   assert.match(block, /overflow: hidden;/);
   assert.match(block, /left: calc\(var\(--zzg-head\) - var\(--zzg-tail\)\);\s*width: var\(--zzg-tail\);/, "the line ends at the head");
   assert.match(block, /left: calc\(var\(--zzg-head\) - 150px\);\s*width: 300px;/, "the glow is centred on the head");
-  // Its layers (styles/loadbar.css, glow mode): the head's glow and core, a tail into a whitened head, breathing.
   assert.match(block, /radial-gradient\(ellipse 14px 7px at 150px 100%,/);
   assert.match(block, /radial-gradient\(ellipse 150px 32px at 150px 100%,/);
   assert.match(block, /transparent,\s*color-mix\(in srgb, var\(--zzg-glow-color\) 55%, transparent\) 35%,\s*var\(--zzg-glow-color\) 85%,\s*color-mix\(in srgb, var\(--zzg-glow-color\) 25%, white\)\);/);

@@ -1,4 +1,3 @@
-// Paste the complete expression into Zen's Browser Console. Auto-copies after 60s.
 (() => {
   const w=Services.wm.getMostRecentWindow('navigator:browser');
   if(!w)throw Error('No browser window');

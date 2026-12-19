@@ -1,5 +1,3 @@
-/* Peekflow: the last view of an unloaded tab, and the picture of the
-   current tab, sit where Firefox puts its live picture, at the same size. */
 #tab-preview-panel .tab-preview-thumbnail-container > .zzpeek-shot {
   display: block;
   width: 100%;
@@ -12,25 +10,20 @@
   opacity: 0.7;
 }
 
-/* Switching by last view: the page area shows the unloaded tab as you left
-   it until you click, scroll or type on it. */
 .zzpeek-switch {
   position: fixed;
-  z-index: 10;   /* the script lowers it inside Zen's page area */
+  z-index: 10;
   margin: 0 !important;
   overflow: hidden;
   background: Canvas;
   color: CanvasText;
-  cursor: default;   /* the page's own pointer over its links and controls (set by the script) */
+  cursor: default;
   opacity: 1;
   transition: opacity 180ms ease-out;
   &.zzpeek-gone { opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
-/* While the picture shows, the pages under it are hidden (a see-through
-   picture then shows the window behind them, as the page would) and ignore
-   the pointer, so a press finds the picture even where the page area is
-   stacked above it. */
+
 #tabbrowser-tabpanels[zzpeek-hide-pages] browser { opacity: 0 !important; }
 #tabbrowser-tabpanels[zzpeek-hide-pages],
 #tabbrowser-tabpanels[zzpeek-hide-pages] * { pointer-events: none !important; }
@@ -53,12 +46,7 @@
   pointer-events: none;
   @media (forced-colors: active) { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
 }
-/* The page as it was: the note fades after a moment and comes back while
-   the page loads. */
+
 .zzpeek-switch-label { animation: zzpeek-quiet 400ms ease-out 1600ms forwards; }
 @keyframes zzpeek-quiet { to { opacity: 0; } }
 .zzpeek-loading .zzpeek-switch-label { animation: none; opacity: 0.8; }
-/* The tab whose last view shows is the current tab in the list, with the
-   selected look: the script moves Firefox's own paint state to it
-   (visuallyselected), and Glassflow and Groupflow read zzpeek-previewing and
-   zzpeek-away. Nothing is drawn here. */

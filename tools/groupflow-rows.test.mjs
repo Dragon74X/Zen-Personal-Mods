@@ -1,10 +1,7 @@
-// Groupflow's capped folders count rows: a split view is one row.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load } from "./harness.mjs";
 
-// Rows as Zen lays them out: 40px tabs, and a split view whose hidden header
-// sits 2px above its two halves.
 function fixture() {
   const el = (name, top, height, extra = {}) => ({ name, top, height, previousElementSibling: null, parentElement: null,
     getBoundingClientRect() { return { top: this.top, bottom: this.top + this.height, height: this.height }; },

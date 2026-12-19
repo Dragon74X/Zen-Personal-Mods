@@ -1,5 +1,3 @@
-// Groupflow's folder order, unseen marks and wheel switching, run on the
-// production source with tab, folder and window fakes.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -102,7 +100,6 @@ test("Tabs you pick go to the top: a press on the tab then its selection; a sele
   const order = s.ctx.startTabOrder(); s.run();
   s.select(c); s.run();
   assert.equal(s.names(), "a b c", "keyboard or script selection: no move");
-  // The press handler is the toolbox's mousedown; call it through the module's listener list.
   const press = [];
   s.ctx.gNavToolbox.addEventListener = (type, fn) => press.push(fn);
   order.cleanup();
@@ -178,7 +175,6 @@ test("Nothing moves while Zen's Library is open (it mirrors the tabs); the folde
   s.ctx.startTabOrder(); s.run();
   s.library.isLibraryOpen = true;
   s.unload(a);
-  // Run what is due now; the retry stays queued while the Library is open.
   for (let i = 0; i < 5; i++) s.run.step();
   assert.equal(s.names(), "a b c");
   s.library.isLibraryOpen = false;

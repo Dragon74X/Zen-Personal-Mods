@@ -15,9 +15,9 @@ function setup() {
     set collapsed(value) { if (value) this.attrs.add("collapsed"); else this.attrs.delete("collapsed"); }
   }
   const changes = [];
-  const gBrowser = { addTab(group) { group.collapsed = false; return "tab"; } };       // Firefox, bug 1997096
+  const gBrowser = { addTab(group) { group.collapsed = false; return "tab"; } };
   const folders = {
-    animateSelect(group) { group.collapsed = false; return Promise.resolve(true); },   // Zen: every tab would show
+    animateSelect(group) { group.collapsed = false; return Promise.resolve(true); },
     on_TabGrouped(group) { group.collapsed = group.hasAttribute("has-active"); },
   };
   const ctx = vm.createContext({ customElements: { get: () => Group }, gBrowser, window: { gZenFolders: folders },

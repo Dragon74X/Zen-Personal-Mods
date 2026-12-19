@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""A real click on Peekflow's last view reaches it.
-
-python tools/zen-native-click.py --zen /path/to/zen
-
-Uses a temporary profile; never attaches to the user's browser. Loads
-Peekflow, unloads a tab, shows it by its last view, then clicks the picture
-through the operating system (windowUtils.sendNativeMouseEvent), so the
-platform's own hit-testing applies: on Windows a window drag region
-(-moz-window-dragging: drag, which Zen's single toolbar sets on the whole
-window) takes the press for moving the window and the page never sees it.
-Passes when the press reached the picture and the tab started loading.
-Needs a desktop session: not headless.
-"""
 import argparse
 import importlib.util
 import json
@@ -71,7 +58,6 @@ CHECK = r"""return (async()=>{
   };
 })()"""
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zen", type=Path, required=True)
@@ -79,7 +65,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix="zen-native-click-") as directory:
         profile = Path(directory)
         mod = json.loads((ROOT / "peekflow" / "theme.json").read_text())["id"]
-        # A copy, not a link: Windows needs extra rights for symbolic links.
         shutil.copytree(ROOT / "peekflow", profile / "sine-mods" / mod)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -133,7 +118,6 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-
 
 if __name__ == "__main__":
     main()

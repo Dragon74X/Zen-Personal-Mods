@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Native folder/container regression check in a disposable profile.
-
-python tools/zen-routing-smoke.py --zen /path/to/zen [--atg /path/to/Advanced-Tab-Groups]
-Requires the same Pillow dependency as zen-smoke.py. Never uses a real profile.
-"""
 import argparse
 import json
 import re
@@ -17,7 +12,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
 Marionette = runpy.run_path(str(Path(__file__).with_name("zen-smoke.py")))["Marionette"]
-
 
 class Page(BaseHTTPRequestHandler):
     posts = []
@@ -62,7 +56,6 @@ class Page(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-
 HELPERS = """
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const until = async fn => {
@@ -76,7 +69,6 @@ HELPERS = """
     await until(() => /^http:/.test(t.linkedBrowser.currentURI.spec) && !t.hasAttribute('busy') && t.getAttribute('image'));
   };
 """
-
 
 def check_native_routes(m, root):
     m.script("return (async()=>{" + HELPERS + """
@@ -105,14 +97,11 @@ def check_native_routes(m, root):
         ("nativeExternal", "/source", "external", "/native-external", 2),
         ("nativeExternalRedirect", "/source", "external-redirect", "/native-external-redirect", 2),
     ]:
-        # Select the content handle, not merely gBrowser.selectedTab: Marionette
-        # otherwise keeps addressing the original about:blank document.
         m.script("return (async()=>{ const suffix=" + json.dumps(source) + """;
           const tab=[...document.querySelectorAll('tab')].find(t=>t.linkedBrowser?.currentURI?.spec.endsWith(suffix));
           await gZenWorkspaces.changeWorkspace(gZenWorkspaces.getWorkspaceFromId(tab.getAttribute('zen-workspace-id')));
           gBrowser.selectedTab=tab;return true; })();""")
         if action.startswith("external"):
-            # Firefox's OS-link entry point, with a source tab in container 1.
             m.script("""
               const url=""" + ("fixtureURL+'/external-short'" if action == "external-redirect" else
                     "fixtureURL.replace('127.0.0.1','localhost')+" + json.dumps(path)) + """;
@@ -144,11 +133,9 @@ def check_native_routes(m, root):
         assert result == {"count": 1, "ctx": ctx, "workspace": True, "storage": True}, (name, result)
         results[name] = True
         if action == "opener":
-            # Reinject between link tests to exercise observer retirement.
             m.script((root / "tab-router/tab-router.uc.js").read_text() + "\nreturn true;")
     assert Page.posts == ["draft=keep+this"], Page.posts
     return results
-
 
 def check_rim_geometry(m):
     result=m.script("return (async()=>{" + HELPERS + """
@@ -186,7 +173,6 @@ def check_rim_geometry(m):
     assert not result['failures'], result
     result.pop('failures')
     return result
-
 
 def check_subfolder_styles(m):
     profiles = {
@@ -278,16 +264,12 @@ def check_subfolder_styles(m):
         opacity_keys = ('folderHeaderOpacity', 'folderLabelOpacity') if native else ('headerOpacity', 'labelOpacity')
         assert value['opacity'] == p['opacity'] and value['headerOpacity'] == baseline[opacity_keys[0]] and value['labelOpacity'] == baseline[opacity_keys[1]], (state, value)
         assert value['width'] > 0 and direction in value['paint'] and p['spread'] in value['paint'], (state, value)
-        assert value['blur'] == 'none', (state, value)   # folders blur nothing: Zen's panel does
+        assert value['blur'] == 'none', (state, value)
         rim_direction = {"inactive": "90deg", "hover": "270deg", "active": "0deg"}[state]
         assert value['rim'] and rim_direction in value['rim']['mask'] and p['rim-reach'] in value['rim']['mask'], (state, value)
 
     try:
-        # Defaults retain each folder's own palette across all three states.
-        # A saved multi-colour gradient is an image, not a tab accent colour.
         def normalize(image):
-            # Constant transparent layers allow interpolation. Compare the visible
-            # paint, accepting equivalent native CSS colour/direction serialization.
             image=re.sub(r'rgba\([^()]+, 0\)', 'transparent', image)
             image=re.sub(r'color\(srgb [^()]+ / 0\)', 'transparent', image)
             image=image.replace('to right','90deg').replace('to left','270deg').replace('to top','0deg').replace('to bottom','180deg')
@@ -442,18 +424,13 @@ def check_subfolder_styles(m):
           delete window.subfolderStyleFixture;return true;
         """)
 
-
 def check_sidebar_modes(m, atg):
     original = m.script("""return {compact:gZenCompactModeManager.preference,
       expanded:Services.prefs.getBoolPref('zen.view.sidebar-expanded'),
       height:Services.prefs.getStringPref('zzgroup.folder-height'),
       selected:gBrowser.selectedTab.id};""")
     try:
-        # Force overflowing contents on every launch: hover chips formerly
-        # covered the collapse target only after restored groups filled the list.
         m.script("Services.prefs.setStringPref('zzgroup.folder-height','120px');return true;")
-        # Compact auto-hide and the narrower icon-only sidebar are independent
-        # Zen modes. Drive both through Zen's own manager and pref observer.
         for compact, expanded in [(False, True), (True, True), (False, False), (True, False)]:
             m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
                 'parameters': {'pointerType': 'mouse'}, 'actions': [
@@ -480,8 +457,6 @@ def check_sidebar_modes(m, atg):
             })();""")
             assert all(x['width'] > 20 and x['height'] >= 30 and x['inside'] and x['labelFits'] and x['chipsFit'] for x in layout), (compact, expanded, layout)
             assert all(x['arrows'] == 0 for x in layout), ('Removed header arrows returned', compact, expanded, layout)
-            # Real pointer hit testing catches clipped headers and controls that
-            # synthetic .click() bypasses. A root press keeps the root visible.
             target = layout[0]
             for folded in (True, False):
                 m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
@@ -493,7 +468,6 @@ def check_sidebar_modes(m, atg):
                 })();""")
                 assert value == {'root': False, 'child': folded}, (compact, expanded, value)
             if not atg:
-                # The X stays on the favicon's resting slot; hover slides only the favicon.
                 assert m.script(HELPERS + """
                   const h=group('Root').labelContainerElement,icon=h.querySelector('.zzgf-icon');
                   const a=icon.getBoundingClientRect(),b=h.querySelector('.zzgf-close').getBoundingClientRect();
@@ -508,7 +482,6 @@ def check_sidebar_modes(m, atg):
           gZenCompactModeManager.preference=old.compact;
           document.getElementById('navigator-toolbox').removeAttribute('zen-user-show');
           gBrowser.selectedTab=document.getElementById(old.selected);return true;""")
-
 
 def check_close_glyph_motion(m, root):
     sheet = (root / "iconflow/icons.css").resolve().as_uri()
@@ -542,8 +515,6 @@ def check_close_glyph_motion(m, root):
             m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
                 'parameters': {'pointerType': 'mouse'}, 'actions': [
                     {'type': 'pointerMove', 'duration': 0, **xy['header']}, {'type': 'pause', 'duration': 250}]}]})
-            # Hover changes header controls and may move the close button. Use
-            # its settled bounds rather than the pre-hover position.
             xy = m.script("""const r=[...document.querySelectorAll('tab-group')].find(g=>g.label===""" + json.dumps(name) + """)
               .labelContainerElement.querySelector('.zzgf-close').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};""")
             m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
@@ -585,7 +556,6 @@ def check_close_glyph_motion(m, root):
           gZenCompactModeManager.preference=f.compact;Services.prefs.setBoolPref('zen.view.sidebar-expanded',f.expanded);
           delete window.closeMotionFixture;return true;
         """)
-
 
 def check_collapsed_loaded(m):
     result = m.script("return (async()=>{" + HELPERS + """
@@ -738,7 +708,6 @@ def check_collapsed_loaded(m):
     assert all(result.values()), result
     return result
 
-
 def check(m, root, atg, port, first):
     m.script("return gZenStartup.promiseInitialized.then(()=>true);")
     m.script("window.fixtureURL=" + json.dumps(f"http://127.0.0.1:{port}") + "; return true;")
@@ -768,9 +737,6 @@ def check(m, root, atg, port, first):
       for(const url of """ + json.dumps([p.resolve().as_uri() for p in sheets]) + """)
         ss.loadAndRegisterSheet(Services.io.newURI(url),ss.USER_SHEET);
       return true;""")
-    # Sine sorts scripts by loadOrder, preserving installation order on ties.
-    # Start with Groupflow installed first and inject after Zen is ready: this
-    # reproduced ATG undoing the fold when Groupflow had no explicit loadOrder.
     scripts = []
     for directory in [root / "groupflow"] + ([atg] if atg else []):
         for filename, options in json.loads((directory / "theme.json").read_text())["scripts"].items():
@@ -802,7 +768,6 @@ def check(m, root, atg, port, first):
         savedIcon:JSON.parse(SessionStore.getCustomWindowValue(window,'tabGroupIcons'))[child.id]==='🦊'};
     })();""")
     assert all(value is True for key, value in result.items() if key != "zen"), result
-    # Manual expansion survives a Sine-style reinjection.
     m.script("[...document.querySelectorAll('tab-group')].find(g=>g.label==='Child').collapsed=false; return true;")
     m.script(groupflow + "\nreturn true;")
     assert m.script("return ![...document.querySelectorAll('tab-group')].find(g=>g.label==='Child').collapsed;")
@@ -1016,9 +981,7 @@ def check(m, root, atg, port, first):
         })();"""))
         assert all(controls.values()), controls
         result.update(controls)
-        # Drive real pointer movement: .click() cannot detect a hidden hover control.
         for left in (False, True):
-            # Enter the sidebar before measuring: native hover changes its layout.
             m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'mouse',
                 'parameters': {'pointerType': 'mouse'}, 'actions': [
                     {'type': 'pointerMove', 'duration': 0, 'x': 20, 'y': 200}]}]})
@@ -1203,16 +1166,12 @@ def check(m, root, atg, port, first):
     })();""")
     assert result['channelAvatarRendered'], result
     result.update(check_subject_pictures(m, root, first))
-    # Leave the child open in the saved session: the next launch must fold it again.
     m.script("""Services.prefs.setBoolPref('zzrouter.enabled',false);
       const deep=[...document.querySelectorAll('tab-group')].find(g=>g.label==='Grandchild');
       gBrowser.selectedTab=deep.tabs[0]; return true;""")
     return result
 
-
 def check_subject_pictures(m, root, first):
-    # Exercise production functions with native tabs and controlled URL getters;
-    # no live YouTube/Nexus requests or external account state enter the fixture.
     source = (root / "tab-router/tab-router.uc.js").read_text()
     source = source.replace("  // ---- declared defaults", """
       window.subjectFixture={route,placeInPath,skip,updatePicture,captureNexus,creatorMap,iconMap,stampIcons,saveNexus,fetchAnon,saveIcons,saveCreators,refreshPictures,toIcon};
@@ -1499,8 +1458,6 @@ def check_subject_pictures(m, root, first):
       return checks;
     })();""")
     assert all(result.values()), result
-    # A live Groupflow update reloads explicit user icons from the same session
-    # store that also holds the recovered display-only associations.
     m.script((root / "groupflow/groupflow.uc.js").read_text() + "\nreturn true;")
     result['legacyCustomIconPreserved'] = m.script("return (async()=>{" + HELPERS + """
       const saved=JSON.parse(SessionStore.getCustomWindowValue(window,'routerLegacyPictureFixture'));
@@ -1516,7 +1473,6 @@ def check_subject_pictures(m, root, first):
     result.update(contract)
     m.script((root / "tab-router/tab-router.uc.js").read_text() + "\nreturn true;")
     return result
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1534,7 +1490,6 @@ def main():
                  "browser.aboutwelcome.enabled": False, "zen.welcome-screen.seen": True,
                  "zen.welcome-screen.enabled": False, "browser.startup.page": 3,
                  "zen.workspaces.continue-where-left-off": True,
-                 # Fixtures use the built-in container IDs; Zen 1.24 can omit them.
                  "zen.containers.create-default-identities": True,
                  "browser.tabs.groups.arc-style": True, "browser.tabs.groups.folder-look": True}
         for mod in ["groupflow", "tab-router"]:
@@ -1573,7 +1528,6 @@ def main():
                         except subprocess.TimeoutExpired:
                             process.kill(); process.wait()
     server.shutdown()
-
 
 if __name__ == "__main__":
     main()

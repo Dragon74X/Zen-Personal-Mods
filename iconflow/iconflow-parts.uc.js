@@ -2,23 +2,12 @@
 // @name           Iconflow parts
 // @description    Animates Zen's own icons (or New Icons') part by part.
 // ==/UserScript==
-//
-// Zen's own icons keep their artwork, whatever it is: Zen's, or New Icons'
-// when that mod is installed. Nothing is copied into this repository. In your
-// browser this reads each button's own icon, splits it into points, and
-// moves them so the motion has a lead and a follow-through: a back arrow's
-// head sets off first and its tail catches up, reload's arc whips round
-// behind its arrowhead, the downloads tray dips as the arrow lands. Every
-// point rides Circuit's spring on the Linger timing, and the frames are laid
-// out as a strip that Iconflow's frame counter plays, as it plays Circuit's.
 (function () {
-  // ---- engine (also loaded by the eye exam and the tests) ----------------
   const IconParts = (() => {
     const FRAMES = 96;
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
-    // Circuit's spring: builds up from rest, overshoots, falls back, settles on 1.
     function settle(t, overshoot = 0.2, swings = 2.8) {
       if (t <= 0) return 0;
       if (t >= 1) return 1;
@@ -27,22 +16,15 @@
       const x = u => 1 - Math.exp(-z * wn * u) * (Math.cos(wd * u) + z * wn / wd * Math.sin(wd * u));
       return x(t) + (1 - x(1)) * t ** 3;
     }
-    // Linger: speed ramps up over the first 12% (a short wind-up) and eases off
-    // over the last 40%, so the settle has time to read.
     const linger = (() => {
       const n = 400, w = [0], v = p => Math.min(1, p / 0.12) * (p > 0.6 ? 1 - 0.55 * (p - 0.6) / 0.4 : 1);
       for (let i = 1; i <= n; i++) w.push(w[i - 1] + v((i - 0.5) / n));
       return p => { const x = clamp(p) * n, i = Math.min(n - 1, Math.floor(x)); return (w[i] + (w[i + 1] - w[i]) * (x - i)) / w[n]; };
     })();
-    // A point that sets off `delay` late still lands with the rest.
-    // The follow-through is kept small (GIVE) and the overshoot a little firmer than
-    // Circuit's, so a shape keeps its form instead of stretching like jelly.
     const GIVE = 0.3;
     const ride = (tau, delay, lag) => settle(clamp((linger(tau) - delay * GIVE) / (1 - lag * GIVE)), 0.15);
-    // Out and back: a dip that lands, springs and is gone.
     const kick = u => u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u) ** 1.2 * 1.25;
 
-    // ---- paths: everything becomes absolute moves, lines and cubics ----
     function arcToCubics(p0, rx, ry, deg, large, sweep, p1) {
       if (p0[0] === p1[0] && p0[1] === p1[1]) return [];
       rx = Math.abs(rx); ry = Math.abs(ry);
@@ -146,7 +128,6 @@
       return d;
     }
 
-    // Points along each subpath, curves sampled, for measuring the artwork.
     function samples(subs) {
       const out = [];
       for (const s of subs) {
@@ -163,7 +144,6 @@
       return out;
     }
 
-    // ---- SVG elements -----------------------------------------------------
     const GEOMETRY = new Set(["d", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "x1", "y1", "x2", "y2", "points", "pathLength"]);
     const DRAWN = "path, line, polyline, polygon, rect, circle, ellipse";
     function outline(el) {
@@ -219,7 +199,6 @@
       const det = m[0] * m[3] - m[1] * m[2] || 1;
       return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
     };
-    // A presentation attribute or style, inherited from the nearest ancestor.
     const painted = (el, root, name) => {
       for (let e = el; e; e = e === root ? null : e.parentNode) {
         const v = e.getAttribute(name) ?? (e.getAttribute("style") || "").match(new RegExp("(?:^|;)\\s*" + name + "\\s*:\\s*([^;]+)"))?.[1];
@@ -228,11 +207,6 @@
       return null;
     };
 
-    // ---- the artwork, measured ---------------------------------------------
-    // Parts are what a choreography picks: each element of a filled icon
-    // (Zen draws the arrow and the tray, the ring and the hands, as separate
-    // paths, and a filled outline keeps its holes), or each stroke of a line
-    // icon (New Icons).
     function measure(items, vb) {
       const parts = [], pts = [];
       for (const it of items) {
@@ -260,7 +234,6 @@
       if (parts.length > 1) { by(q => -q.mid).top = true; by(q => q.mid).bottom = true; }
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const rmax = Math.max(...pts.map(p => Math.hypot(p.x - cx, p.y - cy))) || 1;
-      // The widest empty sector round the centre: where an arc opens.
       const angs = pts.filter(p => Math.hypot(p.x - cx, p.y - cy) > rmax * 0.55).map(p => Math.atan2(p.y - cy, p.x - cx)).sort((a, b) => a - b);
       let gap = { from: 0, to: 0, size: 0 };
       angs.forEach((ang, n) => {
@@ -269,7 +242,6 @@
       });
       const g = { vb, pts, parts, x0, x1, y0, y1, cx, cy, w: x1 - x0 || 1, h: y1 - y0 || 1, rmax, gap,
                   line: items.some(it => it.stroked) && !items.some(it => it.filled) };
-      // The centre of the parts a selector picks, for pivots and anchors.
       g.centre = pick => {
         const qs = parts.filter(q => pick(0.5, 0.5, q) > 0.5);
         if (!qs.length) return [cx, cy];
@@ -279,26 +251,15 @@
       return g;
     }
 
-    // ---- motion terms ------------------------------------------------------
-    // Each term moves a point by an amount scaled with `k` (shrunk if the move
-    // would leave the icon's box), weighted by a region or a part. nx, ny run
-    // 0..1 across the artwork's own bounds.
     const norm = (g, x, y) => [(x - g.x0) / g.w, (y - g.y0) / g.h];
     const rot = (x, y, px, py, a) => [px + (x - px) * Math.cos(a) - (y - py) * Math.sin(a) - x, py + (x - px) * Math.sin(a) + (y - py) * Math.cos(a) - y];
     const T = {
-      // Slides; the edge in front sets off first and the back catches up, so
-      // the shape stretches on the way and settles back to size.
       slide: (dx, dy, { lag = 0.3 } = {}) => g => {
         const len = Math.hypot(dx, dy) || 1, proj = (x, y) => (x * dx + y * dy) / len;
         const c = [[g.x0, g.y0], [g.x1, g.y0], [g.x0, g.y1], [g.x1, g.y1]].map(q => proj(...q));
         const hi = Math.max(...c), span = hi - Math.min(...c) || 1;
         return (x, y, tau, k) => { const v = ride(tau, lag * (hi - proj(x, y)) / span, lag); return [dx * k * v, dy * k * v]; };
       },
-      // Turns. lead "gap": the end of an open arc (an arrowhead) leads and the
-      // rest follows round; "radial": the middle leads and the tips trail,
-      // like arms whipping round; "none": all at once. `trail` is how far, in
-      // degrees, the back falls behind at most: the spring is quick, so a
-      // small delay is already a long way round.
       spin: (deg, { trail = 30, lead = "radial", about } = {}) => g => {
         const lag = Math.min(0.4, trail / (Math.abs(deg) * 5.4));
         const [px, py] = about ? g.centre(about) : [g.cx, g.cy], arc = 2 * Math.PI - g.gap.size || 2 * Math.PI;
@@ -309,11 +270,8 @@
           const ang = Math.atan2(y - py, x - px), back = deg > 0 ? head - ang : ang - head;
           return clamp((((back % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / arc);
         };
-        // Never shrunk to fit: a turn has to land where it started.
         return (x, y, tau) => rot(x, y, px, py, deg * Math.PI / 180 * ride(tau, lag * s(x, y), lag));
       },
-      // Grows (or shrinks) about the centre of what it moves; the middle leads
-      // and the rim follows, or the rim leads (rim: true).
       swell: (kx, ky = kx, { lag = 0.25, rim = false, about, from } = {}) => g => {
         const [ax, ay] = from ? from(g) : about ? g.centre(about) : [g.cx, g.cy];
         return (x, y, tau, k) => {
@@ -321,15 +279,11 @@
           return [(x - ax) * kx * k * v, (y - ay) * ky * k * v];
         };
       },
-      // Out and back: a hop or a dip that is over by the end, staggered
-      // across the artwork when `wave` is set.
       dip: (dx, dy, { at = 0, wave = 0 } = {}) => g => (x, y, tau, k) => {
         const v = kick((linger(tau) - at - wave * norm(g, x, y)[0]) / (1 - at - wave));
         return [dx * k * v, dy * k * v];
       },
     };
-    // What a term moves: regions fade over a soft edge, so a shape bends where
-    // a region ends instead of tearing; parts move whole.
     const R = {
       above: (e, s = 0.12) => (nx, ny) => smooth(e + s, e - s, ny),
       below: (e, s = 0.12) => (nx, ny) => smooth(e - s, e + s, ny),
@@ -337,7 +291,6 @@
       right: (e, s = 0.12) => nx => smooth(e - s, e + s, nx),
       band: (a, b, s = 0.1) => nx => smooth(a - s, a + s, nx) * smooth(b + s, b - s, nx),
       inner: (e = 0.55, s = 0.12) => (nx, ny) => smooth(e + s, e - s, Math.hypot(nx - 0.5, ny - 0.5) * 2),
-      // parts
       frame: (nx, ny, q) => +!!q.biggest,
       rest: (nx, ny, q) => +!q.biggest,
       top: (nx, ny, q) => +!!q.top,
@@ -350,16 +303,9 @@
     T.spin = (spin => (...a) => Object.assign(spin(...a), { turns: true }))(T.spin);
     const { slide, spin, swell, dip } = T;
 
-    // Each button's choreography: a list of terms, or { fill, line } when
-    // Zen's filled icons and line icons (New Icons) need their own.
-    // A clock running back: the arrow ring rewinds, and the hands turn about
-    // the dial's centre like a clock's, the minute hand (pointing up) a full
-    // turn back, the hour hand an hour.
     const rewind = [on(R.frame, spin(-360, { lead: "gap", trail: 40 })),
                     on(R.all(R.rest, R.above(0.5, 0.06)), spin(-360, { lead: "none", about: R.frame })),
                     on(R.all(R.rest, R.below(0.5, 0.06)), spin(-30, { lead: "none", about: R.frame }))];
-    // Closing, cancelling and removing turn counterclockwise (as the rewinds
-    // above do); opening and adding turn clockwise.
     const whip = [spin(-90, { trail: 35 })];
     const MOTION = {
       back: [slide(-2, 0)], forward: [slide(2, 0)], chevron: [slide(1.6, 0)], overflow: [slide(1.6, 0, { lag: 0.35 })],
@@ -372,7 +318,6 @@
       "zoom-in": [swell(0.22, 0.22, { lag: 0.3 })], "zoom-out": [swell(-0.25, 0, { lag: 0.3 })], minus: [swell(-0.3, 0, { lag: 0.3 })],
       menu: [dip(0, -1.6, { wave: 0.4 })], "app-menu": [swell(0.28, 0, { lag: 0.25 })],
       home: [slide(0, -1.4, { lag: 0.35 })], account: [slide(0, -1.4, { lag: 0.35 })], private: [slide(0, -1.2, { lag: 0.35 })],
-      // The arrow lands in the tray, and the tray gives a little.
       downloads: [on(R.top, slide(0, 1.4, { lag: 0.25 })), on(R.bottom, dip(0, 0.8, { at: 0.28 }))],
       "save-page": [on(R.rest, slide(0, 1.2, { lag: 0.25 })), on(R.frame, dip(0, 0.6, { at: 0.3 }))],
       "send-tab": [on(R.rest, slide(0, -1.4, { lag: 0.3 }))], "open-file": [on(R.rest, slide(0, -1.4, { lag: 0.3 }))],
@@ -398,21 +343,15 @@
       sidebar: { fill: [on(R.band(0.5, 0.8), slide(1.4, 0, { lag: 0.2 }))], line: [on(R.rest, slide(-1.6, 0, { lag: 0.2 }))] },
       compact: { fill: [on(R.rest, slide(1.2, 0)), on(R.all(R.frame, R.band(0.42, 0.66)), slide(1.2, 0, { lag: 0.2 }))],
                  line: [on(R.rest, slide(-1.6, 0, { lag: 0.2 }))] },
-      // The sliders' knobs run along their tracks and back.
       "site-data": { fill: [on((nx, ny) => R.left(0.5)(nx) * R.above(0.5)(nx, ny) * R.inner(0.7)(nx, ny), dip(2.4, 0)),
                             on((nx, ny) => R.right(0.5)(nx) * R.below(0.5)(nx, ny) * R.inner(0.7)(nx, ny), dip(-2.4, 0, { at: 0.08 }))],
                      line: [on(R.all(R.closed, R.above(0.5)), dip(4, 0)), on(R.all(R.closed, R.below(0.5)), dip(-4, 0, { at: 0.08 }))] },
-      // The lens and the page are one outline in Zen's art, so the whole icon
-      // lifts and tilts like a magnifier picked up, rather than bending.
       find: [spin(-10, { lead: "none" }), swell(0.1, 0.1, { lag: 0.1 })],
       logins: [spin(-16, { trail: 8 })],
       help: [spin(12, { trail: 6 })],
       encoding: [swell(0.14)],
     };
     const FALLBACK = [swell(0.12, 0.12, { rim: true })];
-    // Lines drawn in, where the art has none to move: Paste writes text onto
-    // its clipboard as Forget's history wipes away. Each returns the path
-    // data at time tau, in the artwork's own units and line weight.
     const ADD = {
       paste: g => tau => [0, 1, 2].map(i => {
         const e = settle(clamp((linger(tau) - 0.35 - i * 0.1) / 0.45), 0.15), y = g.y0 + g.h * (0.46 + i * 0.16);
@@ -421,8 +360,6 @@
       }).join(""),
     };
 
-    // Builds the frame strip for one icon: the artwork's SVG text in, an SVG
-    // FRAMES frames wide out. Throws on artwork it cannot read.
     function strip(svgText, key, frames = FRAMES) {
       const doc = new DOMParser().parseFromString(svgText, "image/svg+xml"), svg = doc.documentElement;
       if (svg.localName !== "svg") throw new Error("not an SVG");
@@ -451,9 +388,7 @@
         }
         return [x + dx, y + dy];
       };
-      // A choreography whose parts this artwork lacks moves nothing: pop instead.
       if (!g.pts.some(p => { const q = field(p.x, p.y, 0.4, 1, p.part); return Math.hypot(q[0] - p.x, q[1] - p.y) > 0.05; })) terms = build(FALLBACK);
-      // Shrink the moves until nothing leaves the box, overshoot included.
       const [vx, vy, W, H] = vb, pad = Math.max(...items.map(it => it.pad));
       let k = 1;
       for (let tries = 0; tries < 12; tries++) {
@@ -480,15 +415,12 @@
         for (const e of c.querySelectorAll(KEEP)) e.remove();
         return [...c.childNodes].map(e => ser.serializeToString(e)).join("");
       };
-      // A faint trail while a slide is fast, gone at rest. Not on turns, where
-      // a second copy reads as extra arms.
       const speed = tau => terms.some(t => t.turns) ? 0 : Math.max(...g.pts.map(p => {
         const a = field(p.x, p.y, tau, k, p.part), b = field(p.x, p.y, Math.max(0, tau - 0.045), k, p.part);
         return Math.hypot(a[0] - b[0], a[1] - b[1]);
       }));
       const keep = [...svg.attributes].filter(at => !["width", "height", "viewBox", "preserveAspectRatio", "x", "y", "xmlns"].includes(at.name))
         .map(at => ` ${at.name}="${at.value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`).join("");
-      // Added lines take the artwork's own paint and weight.
       const lined = items.find(it => it.line), add = ADD[key]?.(g);
       const ink = lined ? (painted(lined.el, svg, "stroke") || "context-fill") : (painted(items[0].el, svg, "fill") || "context-fill");
       const weight = lined ? lined.pad * 2 : 1.5;
@@ -504,22 +436,18 @@
 
     return { FRAMES, settle, linger, parsePath, writePath, strip, MOTION };
   })();
-  // ---- end engine ---------------------------------------------------------
 
-  if (typeof Services === "undefined") {   // the eye exam and the tests
+  if (typeof Services === "undefined") {
     globalThis.IconParts = IconParts;
     return;
   }
 
-  // ---- in the browser -------------------------------------------------------
-  // Sine can inject a second copy on a rebuild; retire the first.
   const INSTANCE_KEY = "__zziconPartsInstance";
   try { window[INSTANCE_KEY]?.retire?.(); } catch {}
   const instance = { retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
   const PREFIX = "zzicon.", S = Services.prefs;
-  // <targets> written by tools/iconflow-icons.py: each button's setting and icon elements.
   const TARGETS = {
     "back": { setting: "back", icons: ["#back-button .toolbarbutton-icon"] },
     "forward": { setting: "forward", icons: ["#forward-button .toolbarbutton-icon"] },
@@ -581,18 +509,12 @@
     "quit": { setting: "quit", icons: ["#appMenu-quit-button2 .toolbarbutton-icon"] },
     "minus": { setting: "minus", icons: [".tab-reset-button", ".tab-reset-pin-button image"] },
   };
-  // </targets>
   const int = (name, fallback = 0) => { try { return S.getIntPref(name, fallback); } catch { return fallback; } };
-  // Zen's own, animated: the set is Zen's own and the button follows it, or
-  // the button picks Zen's own, animated (6) itself. An unset set is the
-  // declared default, Circuit · Morph (4).
   const animated = key => {
     const b = int(PREFIX + "button." + TARGETS[key].setting);
     return (int(PREFIX + "set", 4) === 0 && b === 0) || b === 6;
   };
-  const strips = new Map();   // key + artwork -> strip URL (a promise)
-  // Gecko exposes theme paint to chrome/resource SVGs, not file/data SVGs.
-  // One temporary file per cached strip; no writes during hover or animation.
+  const strips = new Map();
   const resource = Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
   const cacheHost = "zz-iconflow-" + Services.uuid.generateUUID().toString().slice(1, -1);
   const cacheDir = PathUtils.join(PathUtils.tempDir, cacheHost);
@@ -614,13 +536,12 @@
       const comma = url.indexOf(","), head = url.slice(0, comma), body = url.slice(comma + 1);
       return head.includes(";base64") ? atob(body) : decodeURIComponent(body);
     }
-    // The browser's own artwork only: never a web address.
     if (!/^(chrome|resource|moz-extension|file):/i.test(url)) throw new Error("not local artwork");
     return (await fetch(url)).text();
   }
   const imageOf = el => {
     const cs = window.getComputedStyle(el);
-    if (cs.maskImage !== "none") return null; // Preserve mask artwork; CSS still moves the whole icon.
+    if (cs.maskImage !== "none") return null;
     for (const v of [cs.listStyleImage, cs.backgroundImage]) {
       const m = /^url\("(.+)"\)$/.exec(v || "");
       if (m) return m[1];
@@ -629,7 +550,6 @@
   };
   let retired = false;
   const undress = el => { el.removeAttribute("zzicon-own"); el.style.removeProperty("--zzicon-own"); delete el.zziconKey; delete el.zziconSource; };
-  // url: the button's own image, as scan() read it.
   async function dress(el, key, url) {
     if (retired) return;
     undress(el);
@@ -641,15 +561,10 @@
       .then(text => retired ? null : cacheStrip(IconParts.strip(text, key)))
       .catch(e => { console.warn("[Iconflow] could not animate", key, url.slice(0, 80), e); return null; }));
     const strip = await strips.get(id);
-    // Only the latest request for this element, from a live copy, applies:
-    // an older strip finishing late never replaces a newer one.
     if (retired || !strip || !el.isConnected || el.zziconKey !== key || el.zziconSource !== url) return;
     el.style.setProperty("--zzicon-own", `url("${strip}")`);
     el.setAttribute("zzicon-own", "");
   }
-  // State that swaps a button's icon: the star when a page is saved, the
-  // media card's play/pause and mute. Only those elements are watched, and the
-  // media toolbar, where Zen adds a card as playback starts.
   const watch = new MutationObserver(() => soon());
   function scan(force) {
     if (retired) return;
@@ -657,21 +572,17 @@
       watch.observe(el, { attributes: true, attributeFilter: ["starred", "muted", "class"] });
     const media = document.getElementById("zen-media-controls-toolbar");
     if (media) watch.observe(media, { childList: true });
-    const keys = new Map();   // icon element -> the first key that claims it
+    const keys = new Map();
     if (S.getBoolPref(PREFIX + "animate", true))
       for (const [key, { icons }] of Object.entries(TARGETS)) {
         if (!animated(key)) continue;
         for (const sel of icons) for (const el of document.querySelectorAll(sel)) if (!keys.has(el)) keys.set(el, key);
       }
     for (const el of document.querySelectorAll("[zzicon-own]")) if (!keys.has(el)) undress(el);
-    // Each button's own image, read with every strip taken off at once: one
-    // style flush for the scan, and no paint happens in between.
     const dressed = [...keys.keys()].filter(el => el.hasAttribute("zzicon-own"));
     for (const el of dressed) el.removeAttribute("zzicon-own");
     const sources = new Map([...keys.keys()].map(el => [el, imageOf(el)]));
     for (const el of dressed) el.setAttribute("zzicon-own", "");
-    // A changed key, or artwork changed under the same key (New Icons
-    // switched on or off), draws the strip again.
     for (const [el, key] of keys) if (force || el.zziconKey !== key || sources.get(el) !== el.zziconSource) dress(el, key, sources.get(el));
   }
   let timer = 0, forced = false;
@@ -681,11 +592,8 @@
     clearTimeout(timer);
     timer = setTimeout(() => { const f = forced; forced = false; try { scan(f); } catch (e) { console.error("[Iconflow] parts:", e); } }, 80);
   };
-  // Only the set, Animate icons and the per-button choices change what is dressed.
   const observer = { observe: (_subject, _topic, name) => { if (/^zzicon\.(?:set|animate|button\..+)$/.test(name)) soon(true); } };
   const events = [["TabOpen", gBrowser.tabContainer], ["popupshown", window], ["ViewShown", window], ["aftercustomization", window]];
-  // Of the popups only panels hold these icons; menus, tooltips and the tab
-  // hover preview (opened on every tab the pointer crosses) hold none.
   const onEvent = e => {
     if (e?.type === "popupshown" && (e.target?.localName !== "panel" || e.target.id === "tab-preview-panel")) return;
     soon();
@@ -710,5 +618,5 @@
     }).catch(console.error);
   };
   window.addEventListener("unload", () => instance.retire(), { once: true });
-  try { window.addUnloadListener?.(() => instance.retire()); } catch {}   // Sine disable or update
+  try { window.addUnloadListener?.(() => instance.retire()); } catch {}
 })();

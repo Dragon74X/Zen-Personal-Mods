@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""Groupflow on Zen 1.24.1b: Essentials from nested folders, restarts and a second window.
-
-python tools/zen1241-groupflow-smoke.py --zen /path/to/zen [--json out.json]
-
-Three launches of one disposable profile; never touches a real profile.
-1. A pinned tab in a nested Zen folder and an unpinned tab in a nested plain
-   group are added to Essentials through Zen's own context-menu command
-   (Zen 1.24.1b, gh-16418, offers it for grouped tabs).
-2. After a restart they stay Essentials, then Zen's Remove from Essentials
-   command takes them out.
-3. After another restart they stay outside every folder; a second synced window
-   loads Groupflow too, mirrors the nested folders and follows a third
-   Essentials move made in the first window.
-   A nested folder made in the first window (gh-16390 stamps nested folders
-   with the space id) keeps that space and its saved details in both windows.
-Every launch checks the folders, the saved nesting, Groupflow's counts, startup
-folding and collapse visibility. Saved-gradient headers are covered by
-zen-routing-smoke.py.
-
-Commands are dispatched directly (synthetic): this does not verify physical
-pointer input or rendered pixels.
-"""
 import argparse
 import json
 from pathlib import Path
@@ -34,7 +12,6 @@ from threading import Thread
 
 ROOT = Path(__file__).resolve().parent.parent
 Marionette = runpy.run_path(str(Path(__file__).with_name("zen-smoke.py")))["Marionette"]
-
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -53,9 +30,6 @@ class Page(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-
-# Fixture tabs carry a session-persisted name, so restored lazy tabs are found
-# without depending on their (possibly unloaded) document.
 HELPERS = """
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, what) => {
@@ -110,7 +84,6 @@ SETUP = """
   return true;
 """
 
-# Console errors from Groupflow (console.error) and uncaught script errors.
 ERRORS = """
   window.gfErrors = [];
   const storage = Cc['@mozilla.org/consoleAPI-storage;1'].getService(Ci.nsIConsoleAPIStorage);
@@ -150,9 +123,7 @@ STRUCTURE = """
 
 FAILURES = []
 
-
 def load_groupflow(m, windows="[window]"):
-    # Sine loads mod scripts with loadSubScript; a resource: alias serves the checkout.
     m.script("""
       const handler = Services.io.getProtocolHandler('resource').QueryInterface(Ci.nsIResProtocolHandler);
       handler.setSubstitution('zzgf-smoke', Services.io.newURI(""" + json.dumps((ROOT / "groupflow").as_uri() + "/") + """));
@@ -167,15 +138,12 @@ def load_groupflow(m, windows="[window]"):
       return true;
     })();""")
 
-
 def run(m, script):
     return m.script("return (async()=>{" + HELPERS + script + "})();")
-
 
 def expect(result, keys):
     failed = [k for k in keys if result.get(k) is not True]
     assert not failed, (failed, result)
-
 
 def launch1(m, out):
     run(m, SETUP)
@@ -213,13 +181,11 @@ def launch1(m, out):
     assert not after["errors"], after
     out["launch1"] = {"before": before, "added": added, "after": after}
 
-
 def launch2(m, out):
     ids = out["ids"]
     m.script(ERRORS)
     load_groupflow(m)
     restored = run(m, STRUCTURE)
-    # Startup folding has collapsed their former subfolder and subgroup.
     essentials = run(m, """
       const pe = fixture('pin-essential'), pl = fixture('plain-essential');
       return { pinnedEssential: essential(pe), plainEssential: essential(pl),
@@ -249,7 +215,6 @@ def launch2(m, out):
     assert not after["errors"], after
     out["launch2"] = {"restored": restored, "essentials": essentials, "removed": removed, "after": after}
 
-
 def launch3(m, out):
     ids = out["ids"]
     m.script(ERRORS)
@@ -259,7 +224,6 @@ def launch3(m, out):
     expect(restored, ["foldersNested", "groupsNested", "folderKeepsDirect", "rootKeepsDirect", "savedParent", "savedDetails", "badgesMatch"])
     expect(stayed, ["pinnedLoose", "plainLoose"])
     assert restored["ids"] == ids and restored["counts"] == {"folder": 2, "sub": 1, "root": 2, "child": 1}, restored
-    # A second synced window runs its own Groupflow copy.
     m.script("""return (async()=>{""" + HELPERS + """
       const w = OpenBrowserWindow();
       await until(() => w.gBrowserInit?.delayedStartupFinished, 'second window');
@@ -328,7 +292,6 @@ def launch3(m, out):
     assert not second["errors"], second
     out["launch3"] = {"restored": restored, "stayed": stayed, "second": second}
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zen", type=Path, required=True)
@@ -388,7 +351,6 @@ def main():
         args.json.write_text(json.dumps(out, indent=1))
     print(json.dumps(out))
     assert not FAILURES, FAILURES
-
 
 if __name__ == "__main__":
     main()

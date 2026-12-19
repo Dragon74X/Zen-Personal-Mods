@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Measure Glassflow Library's Space-card settings in a disposable Zen profile.
-
-python tools/zen1241-glassflow-library-cards.py --zen /path/to/zen --output /tmp/cards [--check]
-        [--css /path/to/other/glassflow-library/userChrome.css] [--headless]
-
-Loads Glassflow and Glassflow Library (CSS as user sheets, scripts injected as
-Sine would), gives the active space a two-colour gradient with grain, opens the
-Library's Spaces section and records, for every card setting, the computed
-styles of the card, its pseudo-elements and Zen's background child, plus
-screenshot pixels: the card's interior, a corner, the top edge and the window
-just outside the card. It runs in normal and compact mode (with Zen's acrylic
-sidebar preference on, which is what gives Zen 1.24.1b's card its 80% tint)
-and with reduced transparency and contrast. In compact mode it also puts Zen's
-42px card blur back for a moment and reports how much it changes the card,
-against a control blur. --css swaps in another copy of the Library stylesheet
-(for example main's) so the two can be compared; --check asserts the expected
-behaviour of the stylesheet in this checkout; --shots saves a crop per case.
-
-Pixels are Gecko's own rendering under Xvfb (Marionette screenshots, and the X
-screen for the blur comparison): they show where layers paint and what colour
-they composite to, not a Windows compositor's acrylic or frame pacing, and
-nothing here is real pointer input. Never touches a real profile.
-"""
 import argparse
 import importlib.util
 import json
@@ -70,7 +47,6 @@ MEASURE = r"""return (async()=>{
     toolbarStop:(getComputedStyle(card).getPropertyValue('--zen-main-browser-background-toolbar').match(/rgba?\([^)]*\)/)||[''])[0]};
 })();"""
 
-# name, preference changes from the defaults
 CONFIGS = [
     ('defaults', {}),
     ('fill-0-gradient-0', {'zzlib.card.fill': '0%', 'zzlib.card.gradient': '0'}),
@@ -81,7 +57,6 @@ CONFIGS = [
     ('shadow-off', {'zzlib.card.shadow': False}),
     ('sheen-on', {'zzlib.card.sheen': True}),
     ('rim-off', {'zzlib.card.rim': False}),
-    # A solid grey card against the coloured window makes corners easy to read.
     ('solid', {'zzlib.card.fill': '100%', 'zzlib.card.gradient': '0'}),
     ('solid-radius-0', {'zzlib.card.fill': '100%', 'zzlib.card.gradient': '0', 'zzlib.card.radius': '0px'}),
     ('solid-radius-30', {'zzlib.card.fill': '100%', 'zzlib.card.gradient': '0', 'zzlib.card.radius': '30px'}),
@@ -89,35 +64,26 @@ CONFIGS = [
     ('size', {'zzlib.card.width': '300px', 'zzlib.card.gap': '40px', 'zzlib.card.title-size': '16px'}),
 ]
 
-
 def set_prefs(m, prefs):
     m.script('for(const[k,v]of Object.entries(' + json.dumps(prefs) + '))'
              'Services.prefs[typeof v==="boolean"?"setBoolPref":typeof v==="number"?"setIntPref":"setStringPref"](k,v);return true;')
-
 
 def pixels(m, rect, scale):
     shot = m.shot()
     at = lambda x, y: shot.getpixel((round(x * scale), round(y * scale)))
     l, t, r, b = rect['left'], rect['top'], rect['right'], rect['bottom']
     return shot, {
-        'interior': at(l + 60, t + 300),     # empty body, below the header
-        'sheenZone': at(l + 60, t + 100),    # upper part, where a top-lit sheen is strongest
+        'interior': at(l + 60, t + 300),
+        'sheenZone': at(l + 60, t + 100),
         'lowerZone': at(l + 60, b - 120),
-        'corner1': at(l + 1, t + 1),         # outside a 14px corner, inside a square one
-        'corner6': at(l + 6, t + 6),         # outside a 30px corner, inside a 14px one
-        'topEdge': at(l + 120, t),           # the rim's top highlight row
-        'outside3': at(l - 3, t + 400),      # window just outside the card: shadow
-        'below': at(l + 120, b + 30),        # window below the card, past the shadow
+        'corner1': at(l + 1, t + 1),
+        'corner6': at(l + 6, t + 6),
+        'topEdge': at(l + 120, t),
+        'outside3': at(l - 3, t + 400),
+        'below': at(l + 120, b + 30),
     }
 
-
 def blur_effect(m, rect, scale, save=None, *, headless=False):
-    """Put Zen's 42px backdrop blur back on the card's background child (a
-    synthetic user sheet; every other layer unchanged) and compare the card's
-    pixels. The same kind of blur over the Library's side labels is the control
-    that the capture shows backdrop filters at all. Marionette's chrome
-    screenshot does not draw them, so this reads the X screen (Xvfb here)
-    when there is one."""
     sheet = 'data:text/css,' + quote('zen-library .zen-library-space > .zen-library-space-background'
                                      '.zen-browser-generic-background.zen-toolbar-background{backdrop-filter:blur(42px)!important}')
     ox = oy = 0
@@ -154,7 +120,6 @@ def blur_effect(m, rect, scale, save=None, *, headless=False):
             'cardMeanDiff': max(ImageStat.Stat(card).mean), 'cardMaxDiff': max(b[1] for b in card.getextrema()),
             'controlMaxDiff': max(b[1] for b in ImageChops.difference(plain.crop(control), blurred.crop(control)).getextrema())}
 
-
 def run(args):
     css = (args.css or ROOT / 'glassflow-library/userChrome.css').resolve()
     out = args.output.resolve()
@@ -173,9 +138,6 @@ def run(args):
         prefs = {'marionette.port': port, 'browser.shell.checkDefaultBrowser': False,
                  'browser.aboutwelcome.enabled': False, 'zen.welcome-screen.seen': True,
                  'zen.welcome-screen.enabled': False,
-                 # Zen 1.24.1b tints and blurs compact-mode cards only with its acrylic
-                 # sidebar switch (Glassflow's "Zen sidebar blur"); its gradient
-                 # generator reads the switch once, at window startup.
                  'zen.theme.acrylic-sidebar': True}
         (profile / 'user.js').write_text('\n'.join(f'user_pref({json.dumps(k)}, {json.dumps(v)});' for k, v in prefs.items()))
         with (out / 'browser.log').open('w') as log:
@@ -212,9 +174,6 @@ def run(args):
                          "ss.loadAndRegisterSheet(Services.io.newURI(u),ss.USER_SHEET);return true;")
                 for mod in ['glassflow', 'glassflow-library']:
                     m.script((ROOT / mod / (mod + '.uc.js')).read_text() + '\nreturn true;')
-                # A second space gives a measurable gap; both get the same gradient,
-                # translucent enough that compact mode's acrylic layers show under it,
-                # and the window takes it too, so the fill has something to show.
                 m.script("""return (async()=>{
                   if(gZenWorkspaces.getWorkspaces().length<2)await gZenWorkspaces.createAndSaveWorkspace('Second');
                   for(const ws of gZenWorkspaces.getWorkspaces()){ws.theme=""" + GRADIENT + """;await gZenWorkspaces.saveWorkspace(ws);}
@@ -241,7 +200,6 @@ def run(args):
                     set_prefs(m, defaults)
                     if mode == 'compact':
                         report['compactBlur'] = blur_effect(m, m.script(MEASURE)['rect'], scale, out if args.shots else None, headless=args.headless)
-                # Accessibility fallback in compact mode, which has the most layers.
                 for a11y in ['reduced-transparency', 'contrast']:
                     m.script("Services.prefs.setIntPref('ui.prefersReducedTransparency'," + str(int(a11y == 'reduced-transparency')) + ");"
                              "Services.prefs.setIntPref('browser.display.document_color_use'," + ('2' if a11y == 'contrast' else '0') + ");"
@@ -269,13 +227,10 @@ def run(args):
     (out / 'report.json').write_text(json.dumps(report, indent=1))
     return report
 
-
 def diff(a, b):
     return max(abs(x - y) for x, y in zip(a, b))
 
-
 def check(report):
-    """Expectations for this checkout's stylesheet; returns the list of checks run."""
     c, done = report['cases'], []
 
     def ok(cond, label, *detail):
@@ -329,7 +284,6 @@ def check(report):
         ok(diff(a['pixels']['interior'], tuple(int(v) for v in a['canvas'][0][4:-1].split(','))) <= 3, f'{a11y}: Canvas pixels', a['pixels'], a['canvas'])
     return done
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--zen', type=Path, required=True)
@@ -350,7 +304,6 @@ def main():
         report['checks'] = check(report)
         (args.output / 'report.json').write_text(json.dumps(report, indent=1))
         print(len(report['checks']), 'checks passed')
-
 
 if __name__ == '__main__':
     main()

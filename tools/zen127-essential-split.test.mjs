@@ -1,9 +1,3 @@
-// Zen 1.27b lets a split view join Essentials: its tabs carry zen-essential="true"
-// and split-view, and sit in <tab-group zen-essential split-view-group>. These
-// tests run the production skip decisions of Tab Unloader, Tab Router and
-// Groupflow against that shape. Iconflow reads only tab attributes (no group
-// check), so it needs no skip decision. Fakes only: they do not prove how
-// Zen 1.27b lays the group out; the native smoke runs do.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -64,7 +58,6 @@ test("Groupflow treats a split view in Essentials as neither a plain group nor a
   vm.runInContext(plainShape + "\nthis.plainShape = plainShape;", ctx);
   const { group } = splitEssentialGroup();
   assert.equal(!!ctx.plainShape(group), false);
-  // Every query that gathers groups or folders must exclude split-view-group wrappers.
   const queries = [...source.matchAll(/querySelectorAll\("(tab-group[^"]*)"\)/g)].map(m => m[1]);
   for (const q of queries) {
     if (q.includes("split-view-group")) continue;
@@ -72,6 +65,5 @@ test("Groupflow treats a split view in Essentials as neither a plain group nor a
     const line = source.slice(source.lastIndexOf("\n", at) + 1, source.indexOf("\n", at));
     assert.match(line, /plainGroup|plainShape|isCopy|live\(|retained|filter/, `unfiltered group query: ${line.trim()}`);
   }
-  // Batch moves and marking skip both Essentials and split members.
   assert.match(source, /!t\.hasAttribute\("zen-essential"\)[^\n]*\n[^\n]*!t\.splitview \|\| ?!t\.group\?\.hasAttribute\("split-view-group"\)|!t\.splitview && !t\.group\?\.hasAttribute\("split-view-group"\)/);
 });

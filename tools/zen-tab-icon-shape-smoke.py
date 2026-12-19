@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Render all five icon shapes against Arc's overflow override in a disposable Zen profile.
-
-python tools/zen-tab-icon-shape-smoke.py --zen /path/to/zen --output /tmp/icon-shapes
-Requires Pillow, like zen-smoke.py. Uses the final production CSS and derives the
-broken control by removing only its clipping declaration. Never uses a real profile.
-"""
 import argparse
 import base64
 import io
@@ -70,11 +64,8 @@ with tempfile.TemporaryDirectory(prefix='zen-tab-icon-shape-') as directory:
             broken_css.write_text(source_css.replace(clip, geometry))
             fixed_css=ROOT/'groupflow/userChrome.css'
             m.script('const ss=Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);ss.loadAndRegisterSheet(Services.io.newURI('+json.dumps(broken_css.as_uri())+'),ss.USER_SHEET);return true;')
-            # Arc 2.0, commit eaf001a7a2d9c797ba3af41fd50feefc657679b2,
-            # modules/chrome/borders.css lines 86-93, verbatim (including typo).
             arc_css=profile/'arc-icon-overflow.css'
             arc_css.write_text("""
-/* Fix icon border radius */
 .tab-icon-image,
 .toolbarbutton-icon,
 .toolbarbutton-animatable-iamge,
@@ -82,7 +73,6 @@ with tempfile.TemporaryDirectory(prefix='zen-tab-icon-shape-') as directory:
   border-radius: 0 !important;
   overflow: visible !important;
 }
-/* Fixture: reproduce the captured 20px size and Arc round corners. */
 .tab-icon-pending, .tab-icon-image, .tab-sharing-icon-overlay, .tab-icon-overlay {
   width: 20px !important;
   height: 20px !important;

@@ -1,26 +1,5 @@
-/* ============================================================
-   Groupflow -- per-state glass theming for tab groups
-
-   Reuses Glassflow's root sheen, rim, intensity and filter tokens.
-   Per-tab state tokens do not propagate into sibling group headers.
-   Fallbacks keep Groupflow usable without Glassflow.
-
-   The id zz-groupflow imports AFTER advanced-tab-groups, Arc-2.0 and
-   zz-glassflow in Sine's lexicographic order, so at equal specificity
-   plain source order wins here -- overrides need no !important
-   escalation unless the other mod used !important itself.
-
-   Scope: tab-group elements, with optional state styling for native
-   zen-folder headers. Folder Tree Connectors still owns native folder rails.
-   ============================================================ */
-
 @media (-moz-pref("zzgroup.enabled")) {
-
 :root {
-  /* Inherit Glassflow wholesale; each fallback IS Glassflow's default. */
-  /* Zen reshapes every corner via corner-shape: superellipse(); see
-     Glassflow's CORNER SHAPE block. The default mirrors Zen; the 1 fallback
-     is a plain round corner where Zen sets no squircle value. */
   --zzgf-corner: superellipse(var(--zen-squircle-value, 1));
   --zzgf-rscale: 1;
   --zzgf-rbase: var(--zzgroup-header-roundness, 12px);
@@ -32,33 +11,19 @@
   --zzgf-rim-all: var(--zzg-rim-all, rgb(255 255 255 / 0.12));
 }
 
-/* Gradient controls, Glassflow-style. Direction 0 inherits Glassflow's
-   own tab gradient direction so both move together. */
 :root {
   --zzgf-dir: to right;
-  /* Connector geometry derives from thickness: a fixed-size elbow with a
-     thick border is a blob, not a curve. Radius grows with the line so the
-     sweep stays a sweep at any width. */
+
   --zzgf-w: max(var(--zzgroup-guide-width, 1px), 1px);
-  /* Clamped: past 50% the two fade stops cross and the line erases itself. */
+
   --zzgf-fade: min(var(--zzgroup-line-fade, 12%), 45%);
   --zzgf-glass: var(--zzg-glass, 1);
   --zzgf-cap: 99px;
   --zzgf-r: max(10px, calc(var(--zzgf-w) * 3));
-  /* Padding reserves room for the widest thing that must fit between the
-     rail and the row: the elbow radius or the mark. Without this a large
-     mark runs under the tab's own plate and looks cut off. */
-  /* Room between the rail and each row. Reserves space only for what is
-     actually switched on: with no marks this is just the line plus a
-     gap, so a thick line no longer pushes rows halfway across the
-     sidebar for an elbow that was never selected. Widened below when
-     marks are on, and further for the curve, which needs its radius. */
+
   --zzgf-pad: calc(var(--zzgf-w) + var(--zzgroup-row-gap, 6px));
 }
-/* Rim and sheen axis. An edge light only reads correctly if it runs along
-   the same axis as the gradient it belongs to: with a top-to-bottom
-   gradient the lit edge belongs at the top, not the left. A is the lit
-   side, B the shaded one, and both track Gradient direction. */
+
 :root { --zzgf-rimA: to right; --zzgf-rimB: to left; }
 @media (-moz-pref("zzgroup.gradient-direction", 1)) { :root { --zzgf-rimA: to bottom; --zzgf-rimB: to top; } }
 @media (-moz-pref("zzgroup.gradient-direction", 2)) { :root { --zzgf-rimA: to top; --zzgf-rimB: to bottom; } }
@@ -66,11 +31,6 @@
 @media (-moz-pref("zzgroup.gradient-direction", 5)) { :root { --zzgf-rimA: 135deg; --zzgf-rimB: -45deg; } }
 @media (-moz-pref("zzgroup.gradient-direction", 6)) { :root { --zzgf-rimA: 45deg; --zzgf-rimB: 225deg; } }
 
-/* Follow Glassflow's edge: the side its unselected tabs carry their rim line
-   on (Top, Bottom, Left, Right) becomes the side the header's rim (Rim light
-   on headers, below) and the rail's rim and sheen fade from. Glassflow has
-   no fade reach of its own, so the header's rim fades over 60%. Its
-   per-state rim strengths live on tabs and do not reach group headers. */
 @media (-moz-pref("zzgroup.match-glassflow-edges")) {
   :root { --zzg-edge-dir: 180deg; --zzgf-edge-reach: 60%; }
   @media (-moz-pref("zzglass.edges.unselected-edge", 1)) { :root { --zzg-edge-dir: 0deg; } }
@@ -91,8 +51,6 @@
 @media (-moz-pref("zzgroup.gradient-direction", 5)) { :root { --zzgf-dir: 135deg; } }
 @media (-moz-pref("zzgroup.gradient-direction", 6)) { :root { --zzgf-dir: 45deg; } }
 
-/* Folder colours use their own saved/native colour, then Zen's accent.
-   Glassflow colour and tone apply only when that source is selected. */
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
   --zzgf-container-color: initial;
   --zzgf-group-color: initial;
@@ -101,31 +59,21 @@
   --zzgf-accent: var(--zzgf-raw);
   --zzgf-line: color-mix(in srgb, var(--zzgf-accent) var(--zzgroup-line-strength, 40%), transparent);
   --zzgf-junction: color-mix(in srgb, var(--zzgf-accent) var(--zzgroup-junction-tint, 25%), transparent);
-  /* Stops are percentages so a two-tab subgroup and a twenty-tab group
-     fade by the same proportion, not the same pixels. */
-  /* Colour ACROSS the rail's width. */
+
   --zzgf-grad: linear-gradient(var(--zzgf-line), var(--zzgf-line));
-  /* Fade ALONG its length, as a mask: masks apply to the element's whole
-     rendering, so sheen, rim and glow fade with the line instead of
-     staying flat where the fill has gone. Stops are percentages, so a
-     two-tab subgroup fades exactly like a twenty-tab group. */
+
   --zzgf-railmask: linear-gradient(to bottom,
     transparent 0%, black var(--zzgf-fade),
     black calc(100% - var(--zzgf-fade)), transparent 100%);
-  /* Specular highlight, running across the width like a lit tube. */
+
   --zzgf-barsheen: linear-gradient(var(--zzg-follow-gradient, var(--zzgf-rimA)),
     rgb(255 255 255 / calc(0.38 * var(--zzgf-glass))) 0%,
     rgb(255 255 255 / calc(0.10 * var(--zzgf-glass))) 42%,
     transparent 70%);
 }
 
-/* Rail variants. These MUST come after the base declarations above:
-   same selector, same specificity, so the later rule is the one that
-   applies. Fades along the rail's LENGTH are masks, so the sheen, rim
-   and glow fade with the line instead of hanging past it; shading ACROSS
-   its width stays a background gradient. */
 @media (-moz-pref("zzgroup.line-gradient", 0)) {
-  :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railmask: linear-gradient(black, black); /* opaque: 'none' would intersect to nothing */ } }
+  :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railmask: linear-gradient(black, black);   } }
 @media (-moz-pref("zzgroup.line-gradient", 2)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
     --zzgf-railmask: linear-gradient(to bottom, black 0%, transparent 100%); } }
@@ -134,15 +82,15 @@
     --zzgf-railmask: linear-gradient(to bottom, transparent 0%, black 100%); } }
 @media (-moz-pref("zzgroup.line-gradient", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
-    --zzgf-railmask: linear-gradient(black, black); /* opaque: 'none' would intersect to nothing */
+    --zzgf-railmask: linear-gradient(black, black);
     --zzgf-grad: linear-gradient(to right, var(--zzgf-line) 0%, transparent 100%); } }
 @media (-moz-pref("zzgroup.line-gradient", 5)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
-    --zzgf-railmask: linear-gradient(black, black); /* opaque: 'none' would intersect to nothing */
+    --zzgf-railmask: linear-gradient(black, black);
     --zzgf-grad: linear-gradient(to left, var(--zzgf-line) 0%, transparent 100%); } }
 @media (-moz-pref("zzgroup.line-gradient", 6)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
-    --zzgf-railmask: linear-gradient(black, black); /* opaque: 'none' would intersect to nothing */
+    --zzgf-railmask: linear-gradient(black, black);
     --zzgf-grad: linear-gradient(to right,
       color-mix(in srgb, var(--zzgf-line) 22%, transparent) 0%,
       var(--zzgf-line) 50%,
@@ -154,10 +102,6 @@
       var(--zzgf-line) 50%,
       color-mix(in srgb, var(--zzgf-line) 22%, transparent) 100%); } }
 
-/* Match the tab gradient: the rail carries the SAME recipe as the group
-   header and Glassflow's tabs -- same direction, tint, spread and end
-   tint -- so the line reads as an extension of the pill rather than a
-   separate stripe. Declared after the variants above so it wins. */
 @media (-moz-pref("zzgroup.line.match-tab")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
     --zzgf-grad: linear-gradient(var(--zzgf-dir),
@@ -167,22 +111,18 @@
   }
 }
 
-/* Marks need room to sit in without being overlapped by a row. */
 @media (not (-moz-pref("zzgroup.marker", 0))) or ((not (-moz-pref("zzgroup.marker-sub", 0))) and (not (-moz-pref("zzgroup.marker-sub", 1)))) {
   :root {
     --zzgf-pad: calc(max(var(--zzgf-w), var(--zzgf-m)) + var(--zzgroup-row-gap, 6px));
   }
 }
-/* The curve mark is drawn as a quarter circle, so it needs its radius. */
+
 @media (-moz-pref("zzgroup.marker", 5)), (-moz-pref("zzgroup.marker-sub", 6)) {
   :root {
     --zzgf-pad: calc(max(var(--zzgf-r), var(--zzgf-m)) + var(--zzgroup-row-gap, 6px));
   }
 }
 
-/* Explicit row inset replaces every derived value above, so it must be
-   the LAST word on --zzgf-pad: same selector, same specificity, later
-   rule wins. */
 @media not (-moz-pref("zzgroup.row-inset-auto")) {
   :root { --zzgf-pad: var(--zzgroup-row-inset, 14px); }
 }
@@ -204,23 +144,16 @@
   }
 }
 
-/* ---- header ------------------------------------------------------- */
-
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
   --zzgf-saved-tint-factor: calc(var(--zzgroup-header-tint, 25%) * 4);
-  /* The translucent header needs toolbar foreground, not native colour-pill text. */
+
   color: var(--toolbar-color, var(--toolbox-textcolor)) !important;
-  /* Neutralize whatever ATG / Arc put here; we import after them, so
-     these unqualified declarations win by source order. */
+
   background: none !important;
   box-shadow: none !important;
   border: none !important;
   outline: none !important;
 
-  /* Glassflow's actual gradient shape: directional accent fading to
-     transparent at the midpoint, direction shared with its tabs.
-     !important throughout: ATG paints headers with !important, and
-     normal declarations lose to that regardless of import order. */
   background-image:
     linear-gradient(var(--zzgf-dir),
       color-mix(in srgb, var(--zzgf-accent) var(--zzgroup-header-tint, 25%), transparent) 0%,
@@ -243,11 +176,6 @@
 }
 
 @media (-moz-pref("zzgroup.header.rim")) {
-  /* The rim is painted BY THE HEADER, not by an element laid over it. A
-     box-shadow cannot hold a gradient, so the rim becomes part of the
-     header's own background: a ring layer clipped to the border box, with
-     the tint layers clipped to the padding box above it. The visible ring
-     IS the header's border area, so the gradient fades the rim itself. */
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
     border: var(--zzgroup-rim-ring-width, 1px) solid transparent !important;
     background-origin: border-box !important;
@@ -265,8 +193,6 @@
   }
 }
 
-
-/* Shared shape, separate radii. Saved explicit choices keep their meaning. */
 @media (-moz-pref("zzgroup.corner.mode", 8)) { :root { --zzgf-corner: var(--zzg-corner, superellipse(var(--zen-squircle-value, 1))); } }
 @media (-moz-pref("zzglass.corner.disable-platform")) { :root { --zzgf-corner: round; } }
 @media (-moz-pref("zzgroup.corner.radius-source", 1)) { :root { --zzgf-rbase: var(--border-radius-medium, var(--zzgroup-header-roundness, 12px)); } }
@@ -312,13 +238,10 @@
   }
 }
 
-/* ---- states ------------------------------------------------------- */
-
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container:hover {
   background-color: color-mix(in srgb, var(--zzgf-accent) calc(var(--zzgroup-header-tint, 25%) * 0.5), transparent);
 }
 
-/* The group holding the selected tab. */
 @media (-moz-pref("zzgroup.active.boost")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]):where(:has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [zzpeek-previewing]))) > .tab-group-label-container:not(:hover) {
     --zzgf-saved-tint-factor: calc(var(--zzgroup-active-tint, 25%) * 4);
@@ -336,12 +259,6 @@
   }
 }
 
-/* ---- connectors --------------------------------------------------- */
-/* How group membership is drawn. 0 None / 1 Line / 2 Line + marks /
-   3 Fill / 4 Fill + Line / 5 Flowing. The marks themselves follow the
-   Marks settings (per-item marks, below). */
-
-/* Line: an accent rail down the left of every group body. */
 @media (-moz-pref("zzgroup.connector", 1)), (-moz-pref("zzgroup.connector", 2)),
        (-moz-pref("zzgroup.connector", 4)), (-moz-pref("zzgroup.connector", 5)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container {
@@ -350,8 +267,6 @@
     padding-left: var(--zzgf-pad) !important;
   }
 
-  /* Subgroup indent, applied to the boxes a display:contents group makes.
-     The body keeps the 7px rail offset on top of the indent. */
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) tab-group:not([split-view-group])
     > .tab-group-label-container {
     margin-inline-start: var(--zzgroup-indent, 10px) !important;
@@ -360,11 +275,7 @@
     > .tab-group-container {
     margin-inline-start: calc(7px + var(--zzgroup-indent, 10px)) !important;
   }
-  /* Rail on ::before by design: Advanced Tab Groups draws its own group
-     line on .tab-group-container::after (measured: 2px solid, full
-     height, left -2px). An element has only one of each pseudo, so
-     sharing would merge the two rules property by property. Ours takes
-     ::before, theirs is neutralized below. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container::before {
     content: "" !important;
     position: absolute !important;
@@ -373,35 +284,28 @@
     top: 2px !important;
     bottom: 2px !important;
     width: var(--zzgf-w) !important;
-    /* !important on the radius too: a square-ended rail means something
-       else in the stack is setting border-radius on this pseudo. */
+
     border-radius: var(--zzgf-cap) !important;
-    corner-shape: round !important;   /* cap is a pill; never a superellipse */
+    corner-shape: round !important;
     background: var(--zzgf-light, linear-gradient(transparent, transparent)), var(--zzgf-grad) !important;
     mask-image: var(--zzgf-railmask);
     opacity: var(--zzgroup-line-opacity, 1);
-    --zzgf-glow: inherit;   /* set on the body; registered below without inheritance */
+    --zzgf-glow: inherit;
     --zzgf-glow-at: var(--zzgf-glow, 0px);
     transition: opacity 130ms ease-out, filter 130ms ease-out;
     pointer-events: none;
   }
-  /* The light glides only when it jumps (groupflow.uc.js marks the line). */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container[zzgf-glide]::before {
     transition: opacity 130ms ease-out, filter 130ms ease-out, --zzgf-glow-at 280ms cubic-bezier(.2, .8, .3, 1);
   }
 
-  /* Glassflow's button vocabulary, applied to the rail. Each layer is
-     inside the same pseudo, so the length mask fades all of them
-     together rather than leaving a highlight hanging past the fill. */
   @media (-moz-pref("zzgroup.line.sheen")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container::before {
       background-image: var(--zzgf-light, linear-gradient(transparent, transparent)), var(--zzgf-barsheen), var(--zzgf-grad) !important;
     }
   }
-  /* Rim as background layers rather than inset shadows: a 1px inset
-     shadow on a few-pixels-wide pill lands on fractional device pixels
-     and reads as a stair-stepped edge. Gradient layers are resolved
-     inside the same rounded box and stay smooth. */
+
   @media (-moz-pref("zzgroup.line.rim")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container::before {
       background-image:
@@ -439,32 +343,9 @@
   }
 }
 
-/* ---- per-item marks ------------------------------------------------ */
-/* Marks are a filled box masked to a vector shape, not CSS borders:
-   rotated borders alias badly, and a narrow box cannot curve because its
-   radius is capped by its own width. Vectors stay smooth at any scale.
-
-   Colours inside the SVGs are NAMED, never hex: a # in a data URI has to
-   be percent-encoded, and encoding an already-encoded value produced an
-   invalid colour, which silently emptied every mask.
-
-   Shape mask and gradient mask are two layers composited with intersect,
-   so a mark can be both a shape and a fade.
-
-   Tabs and subgroups have independent shape prefs. marker-sub 0 means
-   "same as tabs", 1 is none, 2 and up are the shapes offset by one. */
-
 :root {
-  /* Size times scale: scale multiplies everything, stroke included,
-     because the stroke lives inside the vector. */
   --zzgf-m: calc(var(--zzgroup-marker-size, 7px) * var(--zzgroup-marker-scale, 1));
-  /* Base values for tokens otherwise set only inside value-comparing
-     media queries. Those variants are mutually exclusive, so if none
-     matches -- which is the case whenever the governing pref has not been
-     written yet -- the token stays undefined and every var() on it with no
-     fallback invalidates its whole declaration. Transparent sentinels
-     render nothing rather than erasing the element. */
-  /* Shared silhouettes for tab and subgroup marks. */
+
   --zzgf-mark-lituus-spiral: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2012%2024%27%3E%3Cpath%20d%3D%27M17.11%2C16.06C14.31%2C16.57%2012.92%2C17.09%2011.54%2C17.60C10.46%2C17.72%209.57%2C17.84%208.71%2C17.96C4.55%2C16.29%202.13%2C14.63%202.01%2C12.96C1.81%2C11.56%203.72%2C10.16%205.57%2C8.76L5.86%2C8.76C6.82%2C9.18%207.68%2C9.59%208.21%2C10.01Z%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E");
   --zzgf-mark-coil: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2012%2024%27%3E%3Cpath%20d%3D%27M6.33%2C12.00C6.57%2C12.31%206.44%2C12.61%205.78%2C12.92L5.58%2C12.92C5.07%2C12.48%204.53%2C12.05%204.56%2C11.61C4.57%2C11.09%205.23%2C10.56%206.19%2C10.04C7.26%2C10.80%208.51%2C11.56%208.50%2C12.32C8.55%2C13.22%207.21%2C14.12%205.51%2C15.02C3.85%2C13.78%202.22%2C12.55%202.46%2C11.31C2.57%2C10.18%204.15%2C9.04%206.09%2C7.91C8.04%2C9.05%2010.06%2C10.20%2010.52%2C11.34C11.03%2C13.16%209.81%2C14.98%207.56%2C16.80Z%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E");
   --zzgf-mark-serpentine: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2012%2024%27%3E%3Cpath%20d%3D%27M3.00%2C3.00C2.95%2C4.59%204.33%2C6.19%205.74%2C7.78C7.05%2C9.25%208.11%2C10.71%207.99%2C12.18C7.96%2C15.12%202.84%2C18.06%203.00%2C21.00Z%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.9%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fsvg%3E");
@@ -510,12 +391,6 @@
   --zzgf-maskgrad: linear-gradient(black, black);
 }
 
-/* ---- mark glass ---------------------------------------------------- */
-/* The same vocabulary as the bar. The sheen is a background layer, so the
-   shape mask clips it to the silhouette; glow and shadow are drop-shadows
-   of the RENDERED shape, so they trace a crescent or chevron along its
-   outline instead of boxing it. Glow and shadow share the filter
-   property, so the both-on case is stated explicitly. */
 @media (-moz-pref("zzgroup.marker.sheen")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group > .tab-group-container > .tabbrowser-tab::after,
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group > .tab-group-container > tab-group > .tab-group-label-container::after {
@@ -557,8 +432,6 @@
   :root { --zzgf-maskgrad: linear-gradient(to left, black 25%, transparent 100%); }
 }
 @media (not (-moz-pref("zzgroup.marker", 0))) or ((not (-moz-pref("zzgroup.marker-sub", 0))) and (not (-moz-pref("zzgroup.marker-sub", 1)))) {
-  /* Marks sit in the negative space left of each row, so clipping has to
-     be lifted -- Zen and the glass mods clip tabs for rounded corners. */
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container,
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > :is(.tabbrowser-tab, tab-group),
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > tab-group > .tab-group-label-container {
@@ -571,16 +444,9 @@
   }
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > .tabbrowser-tab, :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > tab-group > .tab-group-label-container { position: relative; z-index: 0; }
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > .tabbrowser-tab::after, :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > tab-group > .tab-group-label-container::after {
-    /* Geometry is !important throughout: something else in the stack owns
-       .tab-group-label-container::after and forces left:2px / width:2px on
-       it (measured), which squashed subgroup marks to a sliver. Height and
-       the mask came through, so the selector was matching all along -- only
-       the horizontal geometry was being overridden. */
     content: "" !important;
     position: absolute !important;
-    /* Anchored to the row's LEFT EDGE and laid out leftward, so the mark
-       sits entirely outside the row at any size and can never be painted
-       over by the tab's background plate. */
+
     right: 100% !important;
     left: auto !important;
     margin-right: 2px !important;
@@ -599,9 +465,7 @@
     mask-position: center;
     mask-repeat: no-repeat;
     opacity: var(--zzgroup-marker-opacity, 0.85);
-    /* Above the tab's own plate: Zen and the glass mods widen
-       .tab-background past the tab's border box with a negative inset, so
-       without this it paints over the mark's inner edge and trims it. */
+
     z-index: 5 !important;
     transition: opacity 0.15s ease;
     pointer-events: none;
@@ -611,90 +475,81 @@
     opacity: 1;
   }
 }
-/* Mark styles. Each names its flat shape and its Rounded (3D) one; the
-   shared rules at the end give tabs and subgroups their shape. Lituus,
-   coil and serpentine have no Rounded shape and stay flat. Subgroup
-   values count one higher (0 is Same as tabs, 1 is None). An unset shape
-   masks to nothing: the drawing rule above covers tabs and subgroups
-   together, so whichever has no shape would otherwise show a bare box. */
-/* 1. Chevron: a soft arrow aimed at the item. */
+
 @media (-moz-pref("zzgroup.marker", 1)) { :root { --zzgf-tab-flat: var(--zzgf-mark-chevron); --zzgf-tab-neon: var(--zzgf-mark-chevron-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 2)) { :root { --zzgf-sub-flat: var(--zzgf-mark-chevron); --zzgf-sub-neon: var(--zzgf-mark-chevron-neon); } }
-/* 2. Brace: an open rounded sweep. */
+
 @media (-moz-pref("zzgroup.marker", 2)) { :root { --zzgf-tab-flat: var(--zzgf-mark-brace); --zzgf-tab-neon: var(--zzgf-mark-brace-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 3)) { :root { --zzgf-sub-flat: var(--zzgf-mark-brace); --zzgf-sub-neon: var(--zzgf-mark-brace-neon); } }
-/* 3. Dot. */
+
 @media (-moz-pref("zzgroup.marker", 3)) { :root { --zzgf-tab-flat: var(--zzgf-mark-dot); --zzgf-tab-neon: var(--zzgf-mark-dot-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 4)) { :root { --zzgf-sub-flat: var(--zzgf-mark-dot); --zzgf-sub-neon: var(--zzgf-mark-dot-neon); } }
-/* 4. Dash: a rounded bar reaching toward the item. */
+
 @media (-moz-pref("zzgroup.marker", 4)) { :root { --zzgf-tab-flat: var(--zzgf-mark-dash); --zzgf-tab-neon: var(--zzgf-mark-dash-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 5)) { :root { --zzgf-sub-flat: var(--zzgf-mark-dash); --zzgf-sub-neon: var(--zzgf-mark-dash-neon); } }
-/* 5. Curve: a quarter-circle elbow off the rail. */
+
 @media (-moz-pref("zzgroup.marker", 5)) { :root { --zzgf-tab-flat: var(--zzgf-mark-curve); --zzgf-tab-neon: var(--zzgf-mark-curve-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 6)) { :root { --zzgf-sub-flat: var(--zzgf-mark-curve); --zzgf-sub-neon: var(--zzgf-mark-curve-neon); } }
-/* 6. Half moon: a true semicircle, flat on the rail side. */
+
 @media (-moz-pref("zzgroup.marker", 6)) { :root { --zzgf-tab-flat: var(--zzgf-mark-half-moon); --zzgf-tab-neon: var(--zzgf-mark-half-moon-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 7)) { :root { --zzgf-sub-flat: var(--zzgf-mark-half-moon); --zzgf-sub-neon: var(--zzgf-mark-half-moon-neon); } }
-/* 7. Crescent: a long slender curve with pointed tips. */
+
 @media (-moz-pref("zzgroup.marker", 7)) { :root { --zzgf-tab-flat: var(--zzgf-mark-crescent); --zzgf-tab-neon: var(--zzgf-mark-crescent-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 8)) { :root { --zzgf-sub-flat: var(--zzgf-mark-crescent); --zzgf-sub-neon: var(--zzgf-mark-crescent-neon); } }
-/* 8. Double chevron. */
+
 @media (-moz-pref("zzgroup.marker", 8)) { :root { --zzgf-tab-flat: var(--zzgf-mark-double-chevron); --zzgf-tab-neon: var(--zzgf-mark-double-chevron-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 9)) { :root { --zzgf-sub-flat: var(--zzgf-mark-double-chevron); --zzgf-sub-neon: var(--zzgf-mark-double-chevron-neon); } }
-/* 9. Triangle. */
+
 @media (-moz-pref("zzgroup.marker", 9)) { :root { --zzgf-tab-flat: var(--zzgf-mark-triangle); --zzgf-tab-neon: var(--zzgf-mark-triangle-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 10)) { :root { --zzgf-sub-flat: var(--zzgf-mark-triangle); --zzgf-sub-neon: var(--zzgf-mark-triangle-neon); } }
-/* 10. Diamond. */
+
 @media (-moz-pref("zzgroup.marker", 10)) { :root { --zzgf-tab-flat: var(--zzgf-mark-diamond); --zzgf-tab-neon: var(--zzgf-mark-diamond-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 11)) { :root { --zzgf-sub-flat: var(--zzgf-mark-diamond); --zzgf-sub-neon: var(--zzgf-mark-diamond-neon); } }
-/* 11. Bar: a short upright rounded line. */
+
 @media (-moz-pref("zzgroup.marker", 11)) { :root { --zzgf-tab-flat: var(--zzgf-mark-bar); --zzgf-tab-neon: var(--zzgf-mark-bar-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 12)) { :root { --zzgf-sub-flat: var(--zzgf-mark-bar); --zzgf-sub-neon: var(--zzgf-mark-bar-neon); } }
-/* 12. Arrow: a line with a head. */
+
 @media (-moz-pref("zzgroup.marker", 12)) { :root { --zzgf-tab-flat: var(--zzgf-mark-arrow); --zzgf-tab-neon: var(--zzgf-mark-arrow-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 13)) { :root { --zzgf-sub-flat: var(--zzgf-mark-arrow); --zzgf-sub-neon: var(--zzgf-mark-arrow-neon); } }
-/* 13. Wave: a soft S curve. */
+
 @media (-moz-pref("zzgroup.marker", 13)) { :root { --zzgf-tab-flat: var(--zzgf-mark-wave); --zzgf-tab-neon: var(--zzgf-mark-wave-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 14)) { :root { --zzgf-sub-flat: var(--zzgf-mark-wave); --zzgf-sub-neon: var(--zzgf-mark-wave-neon); } }
-/* 14. Lituus spiral mark. */
+
 @media (-moz-pref("zzgroup.marker", 14)) { :root { --zzgf-tab-flat: var(--zzgf-mark-lituus-spiral); } }
 @media (-moz-pref("zzgroup.marker-sub", 15)) { :root { --zzgf-sub-flat: var(--zzgf-mark-lituus-spiral); } }
-/* 15. Coil mark. */
+
 @media (-moz-pref("zzgroup.marker", 15)) { :root { --zzgf-tab-flat: var(--zzgf-mark-coil); } }
 @media (-moz-pref("zzgroup.marker-sub", 16)) { :root { --zzgf-sub-flat: var(--zzgf-mark-coil); } }
-/* 16. Serpentine mark. */
+
 @media (-moz-pref("zzgroup.marker", 16)) { :root { --zzgf-tab-flat: var(--zzgf-mark-serpentine); } }
 @media (-moz-pref("zzgroup.marker-sub", 17)) { :root { --zzgf-sub-flat: var(--zzgf-mark-serpentine); } }
-/* 17. Pill: A short upright capsule. */
+
 @media (-moz-pref("zzgroup.marker", 17)) { :root { --zzgf-tab-flat: var(--zzgf-mark-pill); --zzgf-tab-neon: var(--zzgf-mark-pill-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 18)) { :root { --zzgf-sub-flat: var(--zzgf-mark-pill); --zzgf-sub-neon: var(--zzgf-mark-pill-neon); } }
-/* 18. Squircle: A dot with squircle corners. */
+
 @media (-moz-pref("zzgroup.marker", 18)) { :root { --zzgf-tab-flat: var(--zzgf-mark-squircle); --zzgf-tab-neon: var(--zzgf-mark-squircle-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 19)) { :root { --zzgf-sub-flat: var(--zzgf-mark-squircle); --zzgf-sub-neon: var(--zzgf-mark-squircle-neon); } }
-/* 19. Soft diamond: A diamond with rounded points. */
+
 @media (-moz-pref("zzgroup.marker", 19)) { :root { --zzgf-tab-flat: var(--zzgf-mark-soft-diamond); --zzgf-tab-neon: var(--zzgf-mark-soft-diamond-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 20)) { :root { --zzgf-sub-flat: var(--zzgf-mark-soft-diamond); --zzgf-sub-neon: var(--zzgf-mark-soft-diamond-neon); } }
-/* 20. Soft chevron: A chevron whose point is a short curve. */
+
 @media (-moz-pref("zzgroup.marker", 20)) { :root { --zzgf-tab-flat: var(--zzgf-mark-soft-chevron); --zzgf-tab-neon: var(--zzgf-mark-soft-chevron-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 21)) { :root { --zzgf-sub-flat: var(--zzgf-mark-soft-chevron); --zzgf-sub-neon: var(--zzgf-mark-soft-chevron-neon); } }
-/* 21. Arc: An open ring, its gap toward the rail. */
+
 @media (-moz-pref("zzgroup.marker", 21)) { :root { --zzgf-tab-flat: var(--zzgf-mark-arc); --zzgf-tab-neon: var(--zzgf-mark-arc-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 22)) { :root { --zzgf-sub-flat: var(--zzgf-mark-arc); --zzgf-sub-neon: var(--zzgf-mark-arc-neon); } }
-/* 22. Soft bracket: An open bracket with rounded corners, facing the item. */
+
 @media (-moz-pref("zzgroup.marker", 22)) { :root { --zzgf-tab-flat: var(--zzgf-mark-soft-bracket); --zzgf-tab-neon: var(--zzgf-mark-soft-bracket-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 23)) { :root { --zzgf-sub-flat: var(--zzgf-mark-soft-bracket); --zzgf-sub-neon: var(--zzgf-mark-soft-bracket-neon); } }
 @media (-moz-pref("zzgroup.marker-sub", 0)) { :root { --zzgf-sub-flat: var(--zzgf-tab-flat); --zzgf-sub-neon: var(--zzgf-tab-neon); } }
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > .tabbrowser-tab::after { --zzgf-shape: var(--zzgf-tab-flat, linear-gradient(transparent, transparent)); }
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > tab-group > .tab-group-label-container::after { --zzgf-shape: var(--zzgf-sub-flat, linear-gradient(transparent, transparent)); }
-/* Rounded (4) is not a mask at all -- it swaps in a shape whose alpha
-   falls off ACROSS the stroke, everywhere along it, so the shading
-   follows the path's own direction rather than one flat axis. */
+
 @media (-moz-pref("zzgroup.marker-gradient", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > .tabbrowser-tab::after { --zzgf-shape: var(--zzgf-tab-neon, var(--zzgf-tab-flat, linear-gradient(transparent, transparent))); }
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container > tab-group > .tab-group-label-container::after { --zzgf-shape: var(--zzgf-sub-neon, var(--zzgf-sub-flat, linear-gradient(transparent, transparent))); }
 }
-/* Fill: the group body sits on a faint accent card, so membership reads
-   as containment rather than lines. */
+
 @media (-moz-pref("zzgroup.connector", 3)), (-moz-pref("zzgroup.connector", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container {
     background: linear-gradient(var(--zzgf-dir),
@@ -707,11 +562,6 @@
   }
 }
 
-/* Each nesting level steps the label down by the same factor, so depth
-   reads at a glance without shouting. Three levels are covered; deeper
-   ones match the third. !important because Zen sets the label's
-   font-size with it. CSS has no exponent, so the factor is simply
-   multiplied once more per level. */
 @media (-moz-pref("zzgroup.depth-scale")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group tab-group > .tab-group-label-container .tab-group-label {
     font-size: calc(var(--zzgroup-label-size, 1em) * var(--zzgroup-depth-step, 0.92)) !important;
@@ -726,10 +576,6 @@
   }
 }
 
-/* ---- overrides ---------------------------------------------------- */
-/* ATG and Arc decorate the group body too; these strip the body back
-   to neutral so tabs inside style themselves (Glassflow's job). Off
-   by default: only needed if their group chrome fights this mod's. */
 @media (-moz-pref("zzgroup.neutralize-others")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]),
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container {
@@ -740,10 +586,6 @@
   }
 }
 
-/* ---- favicon icon ------------------------------------------------- */
-/* groupflow.uc.js sets --zzgf-icon per group to a page-icon: URL for
-   the group's dominant domain. Sits at the left of the label, the
-   slot a collapse chevron or folder icon would occupy. */
 @media (-moz-pref("zzgroup.favicons")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
     display: flex !important;
@@ -765,9 +607,7 @@
     background-origin: content-box;
     corner-shape: round !important;
   }
-  /* Backing plate: many favicons (GitHub's transparent cat) vanish on a
-     dark sidebar. A small plate behind the icon fixes readability for
-     every icon uniformly, locally -- no favicon service, no network. */
+
   @media (-moz-pref("zzgroup.icon-plate", 1)) {
     :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container > :is(.tab-group-label, .zzgf-icon)::before {
       background-color: rgb(255 255 255 / 0.92);
@@ -789,15 +629,13 @@
       border-radius: 4px;
     }
   }
-  /* Pictures (groupflow.uc.js marks a group whose icon is one) fill the
-     slot edge to edge, no plate showing at the corners. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group[zzgf-picture]:not([split-view-group]) > .tab-group-label-container > :is(.tab-group-label, .zzgf-icon)::before {
     padding: 0;
     background-origin: border-box;
     background-color: transparent;
   }
-  /* Shape, chosen in settings or automatic per icon. After the plate
-     rules on purpose, so these win at equal specificity. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group[zzgf-shape="circle"]:not([split-view-group]) > .tab-group-label-container > :is(.tab-group-label, .zzgf-icon)::before {
     border-radius: 50%;
   }
@@ -812,7 +650,6 @@
     border-radius: 0;
   }
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group[zzgf-shape="folder"]:not([split-view-group]) > .tab-group-label-container > :is(.tab-group-label, .zzgf-icon)::before {
-    /* Equal-unit atan2/tan scales the 36px row radius without CSS typed division. */
     border-radius: calc(var(--zzgf-round) * tan(atan2(var(--zzgroup-icon-size, 14px), 36px)));
     corner-shape: var(--zzgf-corner) !important;
   }
@@ -823,17 +660,12 @@
   }
 }
 
-/* ---- other mods' group icons -------------------------------------- */
-/* ATG's color/emoji chip (.tab-group-icon inside .tab-group-icon-
-   container); its .group-marker collapse toggle is kept. */
 @media (-moz-pref("zzgroup.hide-atg-icon")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group .tab-group-label-container .tab-group-icon-container .tab-group-icon {
     display: none !important;
   }
 }
-/* Zen/Firefox native color pill on the label is already stripped by the
-   hardened background above; this also kills any leftover swatch-like
-   decoration other themes put on the label itself. */
+
 @media (-moz-pref("zzgroup.hide-native-pill")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group .tab-group-label-container .tab-group-label {
     background-color: transparent !important;
@@ -841,9 +673,7 @@
     box-shadow: none !important;
   }
 }
-/* Header order: the label (carrying the favicon) first, where ATG's icon
-   chip sat, then ATG's icon container with its collapse marker, then the
-   close button at the right edge. Close on the left (below) moves it first. */
+
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group .tab-group-label-container {
   padding-inline-start: 6px !important;
 }
@@ -859,9 +689,6 @@
   order: 4 !important;
 }
 
-/* Close on the left, hover-revealed: collapsed to nothing at rest, it
-   expands on header hover and the favicon + text slide over smoothly,
-   so the X is seen without permanently costing the left slot. */
 @media (-moz-pref("zzgroup.close-left")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group .tab-group-label-container > .tab-close-button {
     order: 0 !important;
@@ -880,18 +707,6 @@
   }
 }
 
-/* ---- curved rails --------------------------------------------------- */
-/* The rail's silhouette comes from a vector ribbon mask, so every colour,
-   gradient and glass option above still applies to it -- only the shape
-   changes. The SVG is stretched to the group's height, which is why the
-   ribbon is a FILLED shape rather than a stroked path: a stroke balloons
-   wherever the curve runs horizontal, a ribbon built from horizontal
-   offsets keeps its visual width.
-
-   Weight is its own control rather than being derived from line
-   thickness: amplitude and thickness would otherwise be locked together,
-   and one value working "as intended" is exactly what we are avoiding. */
-/* S curve: leans across as it descends, like a drawn stroke. */
 @media (-moz-pref("zzgroup.line-shape", 1)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C-0.00%2C33.33%2022.40%2C66.67%2022.40%2C100.00L24.00%2C100.00C24.00%2C66.67%201.60%2C33.33%201.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -907,7 +722,7 @@
 @media (-moz-pref("zzgroup.line-shape", 1)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C0.00%2C33.33%2015.00%2C66.67%2015.00%2C100.00L24.00%2C100.00C24.00%2C66.67%209.00%2C33.33%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Serpentine: one full wave out and back. */
+
 @media (-moz-pref("zzgroup.line-shape", 2)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C-0.03%2C4.55%201.44%2C9.09%203.87%2C13.64C5.86%2C17.43%208.54%2C21.21%2011.20%2C25.00C14.40%2C29.55%2017.58%2C34.09%2019.66%2C38.64C21.42%2C42.43%2022.42%2C46.21%2022.40%2C50.00C22.43%2C54.55%2020.96%2C59.09%2018.53%2C63.64C16.54%2C67.43%2013.86%2C71.21%2011.20%2C75.00C8.00%2C79.55%204.82%2C84.09%202.74%2C88.64C0.98%2C92.43%20-0.02%2C96.21%200.00%2C100.00L1.60%2C100.00C1.57%2C95.45%203.04%2C90.91%205.47%2C86.36C7.46%2C82.57%2010.14%2C78.79%2012.80%2C75.00C16.00%2C70.45%2019.18%2C65.91%2021.26%2C61.36C23.02%2C57.57%2024.02%2C53.79%2024.00%2C50.00C24.03%2C45.45%2022.56%2C40.91%2020.13%2C36.36C18.14%2C32.57%2015.46%2C28.79%2012.80%2C25.00C9.60%2C20.45%206.42%2C15.91%204.34%2C11.36C2.58%2C7.57%201.58%2C3.79%201.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -923,7 +738,7 @@
 @media (-moz-pref("zzgroup.line-shape", 2)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C-0.10%2C8.33%203.49%2C16.67%207.50%2C25.00C11.51%2C33.33%2015.10%2C41.67%2015.00%2C50.00C15.10%2C58.33%2011.51%2C66.67%207.50%2C75.00C3.49%2C83.33%20-0.10%2C91.67%200.00%2C100.00L9.00%2C100.00C8.90%2C91.67%2012.49%2C83.33%2016.50%2C75.00C20.51%2C66.67%2024.10%2C58.33%2024.00%2C50.00C24.10%2C41.67%2020.51%2C33.33%2016.50%2C25.00C12.49%2C16.67%208.90%2C8.33%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Double serpentine: two waves, a woven look. */
+
 @media (-moz-pref("zzgroup.line-shape", 3)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00L0.45%2C2.27L1.78%2C4.55L3.87%2C6.82L6.55%2C9.09L9.61%2C11.36L12.79%2C13.64L15.85%2C15.91L18.53%2C18.18L20.62%2C20.45L21.95%2C22.73L22.40%2C25.00L21.95%2C27.27L20.62%2C29.55L18.53%2C31.82L15.85%2C34.09L12.79%2C36.36L9.61%2C38.64L6.55%2C40.91L3.87%2C43.18L1.78%2C45.45L0.45%2C47.73L0.00%2C50.00L0.45%2C52.27L1.78%2C54.55L3.87%2C56.82L6.55%2C59.09L9.61%2C61.36L12.79%2C63.64L15.85%2C65.91L18.53%2C68.18L20.62%2C70.45L21.95%2C72.73L22.40%2C75.00L21.95%2C77.27L20.62%2C79.55L18.53%2C81.82L15.85%2C84.09L12.79%2C86.36L9.61%2C88.64L6.55%2C90.91L3.87%2C93.18L1.78%2C95.45L0.45%2C97.73L0.00%2C100.00L1.60%2C100.00L2.05%2C97.73L3.38%2C95.45L5.47%2C93.18L8.15%2C90.91L11.21%2C88.64L14.39%2C86.36L17.45%2C84.09L20.13%2C81.82L22.22%2C79.55L23.55%2C77.27L24.00%2C75.00L23.55%2C72.73L22.22%2C70.45L20.13%2C68.18L17.45%2C65.91L14.39%2C63.64L11.21%2C61.36L8.15%2C59.09L5.47%2C56.82L3.38%2C54.55L2.05%2C52.27L1.60%2C50.00L2.05%2C47.73L3.38%2C45.45L5.47%2C43.18L8.15%2C40.91L11.21%2C38.64L14.39%2C36.36L17.45%2C34.09L20.13%2C31.82L22.22%2C29.55L23.55%2C27.27L24.00%2C25.00L23.55%2C22.73L22.22%2C20.45L20.13%2C18.18L17.45%2C15.91L14.39%2C13.64L11.21%2C11.36L8.15%2C9.09L5.47%2C6.82L3.38%2C4.55L2.05%2C2.27L1.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -939,7 +754,7 @@
 @media (-moz-pref("zzgroup.line-shape", 3)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C-0.14%2C4.55%204.22%2C9.09%208.57%2C13.64C12.16%2C17.43%2015.08%2C21.21%2015.00%2C25.00C15.14%2C29.55%2010.78%2C34.09%206.43%2C38.64C2.84%2C42.43%20-0.08%2C46.21%200.00%2C50.00C-0.14%2C54.55%204.22%2C59.09%208.57%2C63.64C12.16%2C67.43%2015.08%2C71.21%2015.00%2C75.00C15.14%2C79.55%2010.78%2C84.09%206.43%2C88.64C2.84%2C92.43%20-0.08%2C96.21%200.00%2C100.00L9.00%2C100.00C8.86%2C95.45%2013.22%2C90.91%2017.57%2C86.36C21.16%2C82.57%2024.08%2C78.79%2024.00%2C75.00C24.14%2C70.45%2019.78%2C65.91%2015.43%2C61.36C11.84%2C57.57%208.92%2C53.79%209.00%2C50.00C8.86%2C45.45%2013.22%2C40.91%2017.57%2C36.36C21.16%2C32.57%2024.08%2C28.79%2024.00%2C25.00C24.14%2C20.45%2019.78%2C15.91%2015.43%2C11.36C11.84%2C7.57%208.92%2C3.79%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Lituus: curves hard at the top and flattens downward, the way a lituus spiral tightens. */
+
 @media (-moz-pref("zzgroup.line-shape", 4)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00L2.91%2C2.27L5.16%2C4.55L6.97%2C6.82L8.46%2C9.09L9.73%2C11.36L10.81%2C13.64L11.75%2C15.91L12.58%2C18.18L13.32%2C20.45L13.99%2C22.73L14.59%2C25.00L15.13%2C27.27L15.63%2C29.55L16.09%2C31.82L16.52%2C34.09L16.91%2C36.36L17.28%2C38.64L17.62%2C40.91L17.94%2C43.18L18.24%2C45.45L18.52%2C47.73L18.79%2C50.00L19.04%2C52.27L19.28%2C54.55L19.51%2C56.82L19.73%2C59.09L19.93%2C61.36L20.13%2C63.64L20.32%2C65.91L20.50%2C68.18L20.67%2C70.45L20.83%2C72.73L20.99%2C75.00L21.14%2C77.27L21.29%2C79.55L21.43%2C81.82L21.57%2C84.09L21.70%2C86.36L21.83%2C88.64L21.95%2C90.91L22.07%2C93.18L22.18%2C95.45L22.29%2C97.73L22.40%2C100.00L24.00%2C100.00C23.20%2C83.33%2022.26%2C66.67%2020.39%2C50.00C19.42%2C41.67%2018.25%2C33.33%2016.19%2C25.00C15.02%2C20.45%2013.62%2C15.91%2011.33%2C11.36C9.27%2C7.57%207.02%2C3.79%201.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -955,7 +770,7 @@
 @media (-moz-pref("zzgroup.line-shape", 4)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00L1.95%2C2.27L3.46%2C4.55L4.67%2C6.82L5.67%2C9.09L6.51%2C11.36L7.24%2C13.64L7.87%2C15.91L8.43%2C18.18L8.92%2C20.45L9.37%2C22.73L9.77%2C25.00L10.13%2C27.27L10.47%2C29.55L10.78%2C31.82L11.06%2C34.09L11.32%2C36.36L11.57%2C38.64L11.80%2C40.91L12.01%2C43.18L12.21%2C45.45L12.40%2C47.73L12.58%2C50.00L12.75%2C52.27L12.91%2C54.55L13.06%2C56.82L13.21%2C59.09L13.35%2C61.36L13.48%2C63.64L13.60%2C65.91L13.73%2C68.18L13.84%2C70.45L13.95%2C72.73L14.06%2C75.00L14.16%2C77.27L14.26%2C79.55L14.35%2C81.82L14.44%2C84.09L14.53%2C86.36L14.62%2C88.64L14.70%2C90.91L14.78%2C93.18L14.85%2C95.45L14.93%2C97.73L15.00%2C100.00L24.00%2C100.00C23.47%2C83.33%2022.84%2C66.67%2021.58%2C50.00C20.93%2C41.67%2020.15%2C33.33%2018.77%2C25.00C17.99%2C20.45%2017.06%2C15.91%2015.51%2C11.36C14.15%2C7.57%2012.63%2C3.79%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Bow: bulges out at the middle and returns. */
+
 @media (-moz-pref("zzgroup.line-shape", 5)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C5.88%2C8.33%2011.70%2C16.67%2015.84%2C25.00C20.01%2C33.33%2022.42%2C41.67%2022.40%2C50.00C22.42%2C58.33%2020.01%2C66.67%2015.84%2C75.00C11.70%2C83.33%205.88%2C91.67%200.00%2C100.00L1.60%2C100.00C7.48%2C91.67%2013.30%2C83.33%2017.44%2C75.00C21.61%2C66.67%2024.02%2C58.33%2024.00%2C50.00C24.02%2C41.67%2021.61%2C33.33%2017.44%2C25.00C13.30%2C16.67%207.48%2C8.33%201.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -971,7 +786,7 @@
 @media (-moz-pref("zzgroup.line-shape", 5)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C3.93%2C8.33%207.83%2C16.67%2010.61%2C25.00C13.40%2C33.33%2015.01%2C41.67%2015.00%2C50.00C15.01%2C58.33%2013.40%2C66.67%2010.61%2C75.00C7.83%2C83.33%203.93%2C91.67%200.00%2C100.00L9.00%2C100.00C12.93%2C91.67%2016.83%2C83.33%2019.61%2C75.00C22.40%2C66.67%2024.01%2C58.33%2024.00%2C50.00C24.01%2C41.67%2022.40%2C33.33%2019.61%2C25.00C16.83%2C16.67%2012.93%2C8.33%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Tapering: straight, narrowing as it falls. */
+
 @media (-moz-pref("zzgroup.line-shape", 6)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M11.20%2C0.00C11.43%2C33.33%2011.65%2C66.67%2011.88%2C100.00L12.12%2C100.00C12.35%2C66.67%2012.57%2C33.33%2012.80%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -987,7 +802,7 @@
 @media (-moz-pref("zzgroup.line-shape", 6)) and (-moz-pref("zzgroup.curve-weight", 4)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M7.50%2C0.00C8.77%2C33.33%2010.06%2C66.67%2011.32%2C100.00L12.68%2C100.00C13.94%2C66.67%2015.23%2C33.33%2016.50%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
-/* Tapering lituus: the spiral curve, thinning as it settles. */
+
 @media (-moz-pref("zzgroup.line-shape", 7)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00L2.91%2C2.27L5.18%2C4.55L7.00%2C6.82L8.51%2C9.09L9.79%2C11.36L10.89%2C13.64L11.86%2C15.91L12.71%2C18.18L13.48%2C20.45L14.17%2C22.73L14.80%2C25.00L15.37%2C27.27L15.90%2C29.55L16.39%2C31.82L16.84%2C34.09L17.26%2C36.36L17.66%2C38.64L18.03%2C40.91L18.38%2C43.18L18.71%2C45.45L19.03%2C47.73L19.33%2C50.00L19.61%2C52.27L19.88%2C54.55L20.14%2C56.82L20.39%2C59.09L20.63%2C61.36L20.86%2C63.64L21.08%2C65.91L21.29%2C68.18L21.50%2C70.45L21.70%2C72.73L21.89%2C75.00L22.08%2C77.27L22.26%2C79.55L22.43%2C81.82L22.60%2C84.09L22.77%2C86.36L22.93%2C88.64L23.09%2C90.91L23.24%2C93.18L23.39%2C95.45L23.54%2C97.73L23.68%2C100.00L24.00%2C100.00C23.15%2C83.33%2022.18%2C66.67%2020.29%2C50.00C19.30%2C41.67%2018.13%2C33.33%2016.08%2C25.00C14.91%2C20.45%2013.54%2C15.91%2011.24%2C11.36C9.21%2C7.57%206.98%2C3.79%201.60%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -1004,8 +819,6 @@
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00L1.97%2C2.27L3.53%2C4.55L4.82%2C6.82L5.92%2C9.09L6.87%2C11.36L7.71%2C13.64L8.47%2C15.91L9.16%2C18.18L9.80%2C20.45L10.39%2C22.73L10.94%2C25.00L11.46%2C27.27L11.95%2C29.55L12.42%2C31.82L12.87%2C34.09L13.30%2C36.36L13.72%2C38.64L14.12%2C40.91L14.50%2C43.18L14.88%2C45.45L15.25%2C47.73L15.60%2C50.00L15.95%2C52.27L16.29%2C54.55L16.63%2C56.82L16.96%2C59.09L17.28%2C61.36L17.60%2C63.64L17.91%2C65.91L18.22%2C68.18L18.52%2C70.45L18.82%2C72.73L19.12%2C75.00L19.41%2C77.27L19.70%2C79.55L19.99%2C81.82L20.27%2C84.09L20.55%2C86.36L20.83%2C88.64L21.11%2C90.91L21.39%2C93.18L21.66%2C95.45L21.93%2C97.73L22.20%2C100.00L24.00%2C100.00C23.22%2C83.33%2022.37%2C66.67%2021.00%2C50.00C20.30%2C41.67%2019.49%2C33.33%2018.14%2C25.00C17.39%2C20.45%2016.50%2C15.91%2015.05%2C11.36C13.77%2C7.57%2012.36%2C3.79%209.00%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
 
-/* Applying the shape: the rail widens to the curve's amplitude and takes
-   the shape as a mask, intersected with the length fade so both apply. */
 @media (-moz-pref("zzgroup.connector", 5)), (-moz-pref("zzgroup.line-shape", 1)), (-moz-pref("zzgroup.line-shape", 2)),
        (-moz-pref("zzgroup.line-shape", 3)), (-moz-pref("zzgroup.line-shape", 4)),
        (-moz-pref("zzgroup.line-shape", 5)), (-moz-pref("zzgroup.line-shape", 6)),
@@ -1021,9 +834,6 @@
   }
 }
 
-/* Continuous: only the outermost group draws a rail, so one unbroken
-   curve runs the full height of the group and past every subgroup inside
-   it, instead of each level restarting its own. */
 @media (-moz-pref("zzgroup.line-continuous")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) tab-group:not([split-view-group])
     > .tab-group-container::before {
@@ -1031,18 +841,12 @@
   }
 }
 
-/* ---- flowing ------------------------------------------------------- */
-/* Geometry only. Nothing here dictates colour, so gradient direction,
-   spread, end tint, line gradient and match-tab all keep working. */
 @media (-moz-pref("zzgroup.connector", 5)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
-    /* Bottom-only fade: fading the top would draw the very edge this
-       style exists to hide. */
     --zzgf-railmask: linear-gradient(to bottom,
       black 0%, black calc(100% - var(--zzgf-fade)), transparent 100%);
   }
-  /* Only the corner the line leaves through is squared; every other
-     corner keeps its roundness, and other styles are untouched. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
     border-bottom-left-radius: 0 !important;
     margin-bottom: 0 !important;
@@ -1059,16 +863,11 @@
     top: 0 !important;
     bottom: var(--zzgroup-flow-tail, 6px) !important;
     border-radius: 0 0 var(--zzgf-cap) var(--zzgf-cap) !important;
-    corner-shape: round !important;   /* cap is a pill; never a superellipse */
+    corner-shape: round !important;
     z-index: 0;
   }
 }
 
-/* Seamless junction, opt-out. Rather than forcing the header's gradient
-   to run vertically -- which locked out direction and spread -- a thin
-   overlay blends the header's LAST stretch to a known colour, and the
-   rail begins on that same colour. The header keeps whatever gradient
-   you set; only its final few percent are steered. */
 @media (-moz-pref("zzgroup.connector", 5)) and (-moz-pref("zzgroup.flow-seamless")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
     --zzgf-grad: linear-gradient(to bottom, var(--zzgf-junction) 0%,
@@ -1086,10 +885,6 @@
   }
 }
 
-/* Glass continuing up the left side. The rail's sheen and rim stop at the
-   header, so the same treatments are drawn on the header's left band --
-   the width of the rail's own band -- and the two read as one lit edge
-   rather than a pill above a separately-lit strip. */
 @media (-moz-pref("zzgroup.connector", 5)) and (-moz-pref("zzgroup.line.rim")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
     box-shadow: inset 1px 0 0 rgb(255 255 255 / calc(0.5 * var(--zzgf-glass))) !important;
@@ -1111,9 +906,6 @@
   }
 }
 
-/* Flared rails, used by Flowing. Same curves, but the ribbon spreads
-   where it meets the header and eases back to its weight, so the line
-   grows out of the pill on both sides rather than starting at an edge. */
 @media (-moz-pref("zzgroup.connector", 5)) and (-moz-pref("zzgroup.line-shape", 0)) and (-moz-pref("zzgroup.curve-weight", 0)) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C0.00%2C33.33%200.00%2C66.67%200.00%2C100.00L1.60%2C100.00C1.55%2C66.67%202.69%2C33.33%205.76%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
@@ -1235,11 +1027,6 @@
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) { --zzgf-railshape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0.00%2C0.00C-1.29%2C2.38%20-1.28%2C4.76%20-1.04%2C7.14C-0.81%2C8.93%20-0.42%2C10.71%200.09%2C12.50C1.30%2C16.67%202.88%2C20.83%204.47%2C25.00C7.65%2C33.33%2010.67%2C41.67%2013.04%2C50.00C17.86%2C66.67%2020.26%2C83.33%2022.20%2C100.00L24.00%2C100.00C23.27%2C83.33%2022.20%2C66.67%2021.50%2C50.00C21.19%2C41.67%2020.93%2C33.33%2021.61%2C25.00C21.98%2C20.83%2022.56%2C16.67%2023.89%2C12.50C24.66%2C10.12%2025.69%2C7.74%2027.29%2C5.36C28.53%2C3.57%2030.04%2C1.79%2032.40%2C0.00Z%27%20fill%3D%27black%27%2F%3E%3C%2Fsvg%3E"); }
 }
 
-/* ---- other mods' connectors --------------------------------------- */
-/* Advanced Tab Groups draws its group line on the container's ::after
-   (measured: 2px solid, full height, left -2px). This mod's rail is on
-   ::before and its subgroup marks hang off the header, so removing the
-   container's ::after takes theirs and leaves ours intact. */
 @media (-moz-pref("zzgroup.hide-other-connectors")) {
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container::after,
   :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group])::before {
@@ -1257,10 +1044,6 @@
   }
 }
 
-/* Alignment. The label is itself display:flex and flex-grow:1 (measured:
-   it fills the whole header), so justify-content on the HEADER has no
-   free space to distribute and text-align does not position a flex child.
-   The label's OWN justify-content is what moves the text. */
 :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
   justify-content: flex-start !important;
 }
@@ -1280,10 +1063,8 @@
     text-align: end !important;
   }
 }
+}
 
-} /* zzgroup.enabled */
-
-/* Group controls remain usable with the optional glass styling switched off. */
 :root[zzgf-standalone] :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
   display: grid !important;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1346,7 +1127,7 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Match Zen's tab close image; a text glyph inherits the label's font size. */
+
 :root[zzgf-standalone] :is(#navigator-toolbox, .zen-library-space-tabs) .zzgf-close::before {
   content: "";
   flex-shrink: 0;
@@ -1358,17 +1139,11 @@
   opacity: 1;
   pointer-events: auto;
 }
-/* The X stays anchored in the favicon's slot; favicon and name slide one slot
-   over without resizing anything. Icon-only headers keep the swap. Gecko's
-   scroll anchoring would scroll a capped folder body while a subfolder header
-   slides, so a body holding the hovered header does not anchor meanwhile. */
+
 :root[zzgf-standalone][zen-sidebar-expanded="true"] :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-container:has(.tab-group-label-container:is(:hover, :focus-within)) {
   overflow-anchor: none;
 }
 :root[zzgf-standalone][zen-sidebar-expanded="true"] :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) > .tab-group-label-container {
-  /* The icon slides with translate (compositor; inset reflowed the header
-     every frame). An identity translate at rest keeps the same render path,
-     so it does not snap when it lands. */
   --zzgf-icon-slide: calc(var(--zzgroup-icon-size, 14px) + 14px);
   &:-moz-locale-dir(rtl) { --zzgf-icon-slide: calc(-1 * (var(--zzgroup-icon-size, 14px) + 14px)); }
   & > .zzgf-icon { position: relative; translate: 0 0; }
@@ -1385,8 +1160,7 @@
     background-image: var(--zzgf-saved-tint-background, var(--zzgf-saved-background)), var(--zzrouter-banner, none) !important;
   }
 }
-/* Collapse keeps loaded and last-used rows, plus their folder paths.
-   This behavior also applies with optional group styling disabled. */
+
 :root :is(#navigator-toolbox, .zen-library-space-tabs) :is(tab-group, zen-folder)[collapsed]:not([split-view-group]) {
   & > .tab-group-container,
   :is(tab-group:not([split-view-group]), zen-folder) > .tab-group-container {
@@ -1404,8 +1178,6 @@
     }
   }
 
-  /* Zen's native folder animations can leave zero-height rows on these paths.
-     The start marker is hidden above, so its negative margin cannot clip it. */
   :is(tab-group, zen-folder):has(.tabbrowser-tab[zzgf-visible]) {
     height: auto !important;
     max-height: none !important;
@@ -1428,11 +1200,8 @@
   }
 }
 
-/* State tokens stay on headers, so a parent's active state cannot leak into
-   its descendants. Native folders and main groups opt into the same profiles. */
 @media (-moz-pref("zzgroup.enabled")) and (-moz-pref("zzgroup.subfolder.states")) {
   :root :is(#navigator-toolbox, .zen-library-space-tabs) :is(tab-group, zen-folder):not([split-view-group]) > .tab-group-label-container {
-    /* Inactive is the baseline. Each state resets every optional effect. */
     --zzgf-state-tint: var(--zzgroup-subfolder-inactive-tint, 25%);
     --zzgf-state-a: color-mix(in srgb, var(--zzgf-accent) var(--zzgf-state-tint), transparent);
     --zzgf-state-b: transparent;
@@ -1519,7 +1288,6 @@
       @media (-moz-pref("zzgroup.subfolder.active.glow")) { --zzgf-state-glow: 0 2px 12px color-mix(in srgb, var(--zzgf-accent) 35%, transparent); }
     }
 
-    /* Hover wins over active, and belongs to this header alone. */
     &:hover {
       --zzgf-state-tint: var(--zzgroup-subfolder-hover-tint, 25%);
       --zzgf-state-a: color-mix(in srgb, var(--zzgf-accent) var(--zzgf-state-tint), transparent);
@@ -1574,7 +1342,6 @@
     box-shadow: none !important;
     backdrop-filter: none !important;
 
-    /* Keep the selected tab's breadcrumb legible, including while hovered. */
     :is(tab-group, zen-folder):has(.tabbrowser-tab:is([selected]:not(:where([zzpeek-away])), [visuallyselected])) > & {
       opacity: 1 !important;
       filter: none !important;
@@ -1584,7 +1351,6 @@
       color: var(--zzgf-state-label-color, var(--zzgroup-label-color, inherit)) !important;
     }
 
-    /* The fill owns opacity; text and controls remain unchanged. */
     &::before {
       content: "" !important;
       position: absolute !important;
@@ -1602,7 +1368,6 @@
       transition: box-shadow var(--zzg-motion-light, 0ms) var(--zzg-motion-ease, ease), border-radius var(--zzg-motion-time, 0ms) var(--zzg-motion-ease, ease), corner-shape var(--zzg-motion-time, 0ms) var(--zzg-motion-ease, ease);
     }
 
-    /* A separate masked rim leaves the fill and connector fades independent. */
     & > .zzgf-rim {
       display: block !important;
       position: absolute;
@@ -1619,8 +1384,6 @@
   }
 
   @media (-moz-pref("zzgroup.subfolder.include-folders")) {
-    /* Native folders also need their own palette boundary. Their rails and
-       controls remain native; only the header joins the state profiles. */
     :is(#navigator-toolbox, .zen-library-space-tabs) zen-folder {
       --zzgf-container-color: initial;
       --zzgf-group-color: initial;
@@ -1659,7 +1422,6 @@
         color: var(--zzgf-state-label-color, var(--zzgroup-label-color, inherit)) !important;
       }
 
-      /* The fill owns opacity; text and controls remain unchanged. */
       &::before {
         content: "" !important;
         position: absolute !important;
@@ -1677,7 +1439,6 @@
       transition: box-shadow var(--zzg-motion-light, 0ms) var(--zzg-motion-ease, ease), border-radius var(--zzg-motion-time, 0ms) var(--zzg-motion-ease, ease), corner-shape var(--zzg-motion-time, 0ms) var(--zzg-motion-ease, ease);
       }
 
-      /* A separate masked rim leaves the fill and connector fades independent. */
       & > .zzgf-rim {
         display: block !important;
         position: absolute;
@@ -1695,11 +1456,8 @@
   }
 }
 
-/* Decorative children never participate in header layout. */
 .zzgf-rim { display: none !important; }
 
-/* The same header painter covers the sidebar and native Library copies.
-   Accessibility is temporary presentation, never a rewrite of saved colours. */
 @media (-moz-pref("zzgroup.enabled")) {
   @media (prefers-reduced-transparency: reduce), (forced-colors), (prefers-contrast) {
     :root :is(#navigator-toolbox, .zen-library-space-tabs) :is(tab-group, zen-folder):not([split-view-group]) > .tab-group-label-container,
@@ -1719,8 +1477,6 @@
   }
 }
 
-/* Icon-only sidebars have one tab-width column, independent of compact mode.
-   Nested rails and text must not force that column wider than the sidebar. */
 @media (-moz-pref("zzgroup.enabled")) {
   :root:not([zen-sidebar-expanded="true"]) :is(#navigator-toolbox, .zen-library-space-tabs) tab-group:not([split-view-group]) {
     & > .tab-group-container {
@@ -1793,40 +1549,23 @@
   }
 }
 
-/* ---- folder boxes ------------------------------------------------- */
-/* Registered so the script reads the cap in pixels (70vh resolves to px).
-   Its own name: --zzgf-cap is the rail's end radius (line cap). */
 @property --zzgf-box-cap {
   syntax: "<length> | none";
   inherits: false;
   initial-value: none;
 }
-/* A top-level group's body is capped, and the wheel anywhere over it
-   scrolls inside it (groupflow.uc.js), so subgroups and tabs slide past
-   while every top-level header stays put. The script also shares the
-   list's height between the bodies, so each header stays on screen.
-   overflow: hidden is not wheel-scrollable by itself, and a selected tab is
-   still scrolled into view through the box. Applies with group styling off
-   too. */
+
 @media (-moz-pref("zzgroup.connector-scroll")) {
   #navigator-toolbox tab-group:not([split-view-group]):not(tab-group tab-group) > .tab-group-container {
-    /* The cap; the script also shares the list between bodies and trims
-       each to end on a row (--zzgf-box-fit). */
     --zzgf-box-cap: var(--zzgroup-folder-height, 70vh);
     box-sizing: border-box !important;
     max-height: var(--zzgf-box-fit, var(--zzgf-box-cap)) !important;
     overflow: hidden !important;
-    /* The rail is positioned inside the scrolled body: hold it still. The
-       offset is set on the body every glide frame; registered without
-       inheritance (below) it restyles only this rail, not every tab inside. */
+
     &::before { --zzgf-box-scroll: inherit; translate: 0 var(--zzgf-box-scroll, 0px); }
   }
 }
 
-/* The selected tab stays in view while its folder scrolls: held at the edge
-   it would leave by (a tab in a subfolder, for as long as any of that
-   subfolder is in view). A split view is held as one row, both halves
-   together. The backing follows the sticky state from the first frame. */
 @media (-moz-pref("zzgroup.connector-scroll")) {
   #navigator-toolbox tab-group:not([split-view-group]):not(tab-group tab-group) > .tab-group-container[zzgf-glow] :is(
     .tabbrowser-tab:not([split-view]):is([selected]:not(:where([zzpeek-away])), [visuallyselected]),
@@ -1847,7 +1586,7 @@
     }
   }
 }
-/* Rows out of view, counted at the end of the folder's header row: each half scrolls a page. */
+
 #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container:has(> .zzgf-out) { position: relative; }
 #navigator-toolbox .tab-group-label-container > .zzgf-out {
   display: inline-flex;
@@ -1880,10 +1619,7 @@
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
 :root:not([zen-sidebar-expanded="true"]) #navigator-toolbox .tab-group-label-container > .zzgf-out { display: none; }
-/* The folder's name ends before the chip, with its ellipsis and its dot, in
-   place of running under it (the script writes the chip's width); the tab
-   count shown on hover sits beside the chip, not under it. Doubled class: this
-   outranks the name's own width rules wherever they come in the sheet. */
+
 :root[zen-sidebar-expanded="true"] #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder) > .tab-group-label-container.tab-group-label-container:has(> .zzgf-out) > .tab-group-label {
   max-width: calc(100% - var(--zzgf-out-room, 34px)) !important;
 }
@@ -1891,29 +1627,13 @@
   inset-inline-end: calc(8px + var(--zzgf-out-room, 34px));
 }
 
-/* ---- what is out of view (groupflow.uc.js marks it) ------------------
-   A body that scrolls carries zzgf-glow, plus zzgf-more-above/-below on
-   the sides where rows are hidden. --zzgf-glow is where the light sits on
-   each connector, in that connector's own pixels. */
-/* Where you are, on the connector. While a folder scrolls inside itself
-   (zzgf-glow) or the tab list scrolls past it (zzgf-list-glow), the line's
-   gradient along its length moves with you: the line is brightest at
-   --zzgf-glow, with a band of its own colour, and darkest at both of its
-   ends (the dim floor), fading smoothly over the whole length between, so a
-   one-row subfolder fades as fully as a long folder. Light spread sets where
-   each side is half as bright (the colour hints): close to the light falls
-   off quickly, so the bright spot stands out. Each line, subfolders included, has its own light
-   (groupflow.uc.js), always, scrolling or not. This takes the place of the
-   static along-the-line gradient (Soft ends or a fade); the line's own ends,
-   their pill shape included, stay. Everything across the line's width
-   (colour, rounding, sheen, rim) and its shape stay as set. */
 @media (-moz-pref("zzgroup.glow-spread", 0)) { :root { --zzgroup-glow-half: 0.15; } }
 @media (-moz-pref("zzgroup.glow-spread", 2)) { :root { --zzgroup-glow-half: 0.5; } }
 @media (-moz-pref("zzgroup.glow-spread", 3)) { :root { --zzgroup-glow-half: 0.65; } }
 @media (-moz-pref("zzgroup.scroll-glow")) {
   #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-container:is([zzgf-glow], [zzgf-list-glow], :is([zzgf-glow], [zzgf-list-glow]) .tab-group-container)::before {
     --zzgf-glow-floor: 0.35;
-    /* Halfway points of each fade, this far out from the light. */
+
     --zzgf-glow-half: var(--zzgroup-glow-half, 0.3);
     --zzgf-glow-up: calc(var(--zzgf-glow-at) * (1 - var(--zzgf-glow-half)));
     --zzgf-glow-down: calc(var(--zzgf-glow-at) + (100% - var(--zzgf-glow-at)) * var(--zzgf-glow-half));
@@ -1941,14 +1661,8 @@
       &[zzgf-more-below] { --zzgf-fade-below: 22px; }
     }
   }
-
 }
-/* The tab list's own edges fade the same way while more of it is scrolled
-   past them, so folders, subfolders and tabs fade as they leave the list,
-   whether or not a folder scrolls inside itself. Zen's arrowscrollbox marks
-   its ends. The mask sits on the arrowscrollbox, which stays still while its
-   inner scrollbox scrolls (Sine's user-origin sheets cannot reach ::part).
-   The fade grows in rather than appearing at the first pixel. */
+
 @property --zzgf-glow-at { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --zzgf-box-scroll { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --zzgf-glow { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -1964,7 +1678,6 @@
   }
 }
 
-/* Tabs in a folder, subfolders included, on hovering its header. */
 #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container > .zzgf-count {
   display: none;
 }
@@ -1980,7 +1693,7 @@
     font-size: 11px;
     line-height: 16px;
     font-variant-numeric: tabular-nums;
-    /* Solid: on a long name it shows over the name's end, which read through it. */
+
     background: color-mix(in srgb, currentColor 14%, Canvas);
     opacity: 0;
     z-index: 1;
@@ -1989,35 +1702,22 @@
   #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container:has(> .zzgf-count) {
     position: relative;
   }
-  /* Only the chip's own area reveals it; clicks there still reach the header. */
+
   #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container > .zzgf-count:hover {
     opacity: 1;
   }
-  /* While it shows, the folder's name ends before it as well (its width from
-     the number of its figures, which the script notes). */
+
   :root[zen-sidebar-expanded="true"] #navigator-toolbox tab-group:not([split-view-group]) > .tab-group-label-container.tab-group-label-container:has(> .zzgf-count:hover) > .tab-group-label {
     max-width: calc(100% - var(--zzgf-out-room, 0px) - (var(--zzgf-count-len, 4) * 6.5px + 18px)) !important;
   }
 }
 
-/* Icon-only headers have one icon-width column; the count chip would
-   overlap its close/collapse targets or extend beyond the sidebar. */
 :root:not([zen-sidebar-expanded="true"]) #navigator-toolbox .tab-group-label-container > .zzgf-count {
   display: none !important;
 }
 
-/* ---- the space under the tabs moves the window ------------------------
-   Zen turns window dragging off for the tab toolbar and back on only for
-   the empty space under the list, which has no height once the list fills
-   the sidebar. What is left under the tabs then is the list's own end
-   padding. Dragging does not inherit: Gecko takes every element marked
-   drag, minus every one marked no-drag, so that surface is marked on its
-   own. It stops short of the list's edge, where Windows draws its overlay
-   scrollbar: a drag region there would take the scrollbar's clicks. */
 :root { --zzgf-drag-gap: 14px; }
 @media (-moz-pref("zen.view.draggable-sidebar")) {
-  /* Laid over Zen's end padding: its negative margin cancels its height, so
-     the list's length and overflow are exactly Zen's. */
   #navigator-toolbox .workspace-arrowscrollbox[overflowing] .zen-workspace-normal-tabs-section::after {
     --zzgf-end: calc(var(--tab-min-height) * 3 + var(--tab-margin-block) * 4);
     content: "";
@@ -2030,14 +1730,10 @@
   }
 }
 
-/* Display-only subject pictures: preserve native favicon storage and every
-   loading/media overlay. Inline token survives Zen Library's shallow clones. */
 .tabbrowser-tab[data-zzrouter-tab-icon] .tab-icon-image {
   content: var(--zzrouter-tab-icon);
 }
 
-/* Crop only the image; throbbers, media buttons and overlays keep their geometry.
-   A percentage scales the header's 36px-row radius to each actual icon size. */
 @media (-moz-pref("zzgroup.enabled")) {
   :root {
     --zzgf-tab-icon-radius: calc(100% * tan(atan2(var(--zzgf-round), 36px)));
@@ -2062,8 +1758,6 @@
   }
 }
 
-/* Artwork is a bottom fill layer, never a new box, filter, or hit target.
-   Reset at each subject boundary so parent artwork cannot leak into children. */
 :is(tab-group, zen-folder, .tabbrowser-tab) {
   --zzrouter-banner: none;
   --zzrouter-banner-data: none;
@@ -2071,8 +1765,7 @@
 .tabbrowser-tab[data-zzrouter-banner] {
   --zzrouter-banner: var(--zzrouter-banner-data);
 }
-/* This fallback also serves native tab states when Glassflow is absent/off.
-   Glassflow's more specific state rules retain their tint, sheen and rim. */
+
 :where(.tabbrowser-tab[data-zzrouter-banner]) .tab-background {
   background-image: var(--zzrouter-banner) !important;
 }
@@ -2082,7 +1775,6 @@
   }
 }
 
-/* A per-group editor; it leaves shared workspace and Glassflow colours alone. */
 .zzgf-gradient-editor {
   width: min(480px, 90vw); padding: 20px; border: 1px solid GrayText;
   --zzg-edge-owner: plain;
@@ -2094,16 +1786,12 @@
   & .zzgf-gradient-preview { height: 64px; border-radius: 8px; margin-bottom: 12px; }
 }
 
-/* Only the existing header/connector painters consume this shared input. */
 @media (-moz-pref("zzgroup.enabled")) {
   .tab-group-label-container { --zzg-edge-owner: header; }
   .tab-group-label-container:has(> .zzgf-rim) { --zzg-edge-owner: group; }
   .tab-group-container { --zzg-edge-owner: rail; }
 }
 
-/* Idle tabs (groupflow.uc.js): tabs unloaded and unused for a while, or sent
-   there from a tab's menu, sit behind a row at the bottom of their folder and
-   stay hidden until it is clicked. */
 .tabbrowser-tab[zzgf-idle-hidden]:not([selected], [multiselected]) {
   display: none !important;
 }
@@ -2135,9 +1823,6 @@
 .zzgf-idle-row:is(:hover, :focus-visible) { color: inherit; }
 .zzgf-idle-row:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 
-/* Folder pages (groupflow.uc.js): a folder can be a page itself. Its page
-   tab's own row is hidden and the header stands for it with its usual look.
-   The icon is its own click target (it folds), following its hover slide. */
 :root:root :is(#navigator-toolbox, .zen-library-space-tabs) :is(tab-group, zen-folder):not([split-view-group]) .tabbrowser-tab[zzgf-page-tab][zzgf-page-of] {
   display: none !important;
 }
@@ -2145,23 +1830,13 @@
   pointer-events: auto;
 }
 
-/* Not opened yet: a dot at the end of the name of a tab you have not switched
-   to since it opened, and after the name of every folder holding one
-   (zzgf-unseen and zzgf-has-unseen, set by the script). Colour: the shared accent (Glassflow).
-   The name ends in an ellipsis instead of a fade so the dot stays in view.
-   A tab's dot sits on the name's box, which stays put: with Glassflow's close
-   button on the left the name slides over on hover, and a dot carried with it
-   moved and was cut off. The sliding name narrows by the same amount, so it
-   still ends before the dot. */
 @media (-moz-pref("zzgroup.unseen-dot")) {
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container { position: relative !important; }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen] .tab-label-container[textoverflow] { mask-image: none !important; }
   #navigator-toolbox .tabbrowser-tab[zzgf-unseen]:is(:hover, :focus-within, [multiselected][selected]) .tab-label {
     max-width: calc(100% - abs(var(--zzg-close-slide, 0px))) !important;
   }
-  /* With the close button at the end it takes its room on hover (Glassflow
-     eases a gap in; Zen's own sheet shows the button in the row): keep that
-     room while the dot shows, so nothing moves. */
+
   @media (-moz-pref("zzglass.motion.enabled")) and (not (-moz-pref("zzglass.tabs.close-left"))) {
     :root[zen-sidebar-expanded="true"] #navigator-toolbox .tabbrowser-tab[zzgf-unseen]:not([pinned], [zen-essential]) .tab-label-container {
       margin-inline-end: var(--size-item-medium, 24px) !important;
@@ -2181,14 +1856,12 @@
     text-overflow: ellipsis !important;
     padding-inline-end: 13px !important;
   }
-  /* The header's name shrinks to its text, so the dot sits right after it. */
+
   #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container .tab-group-label {
     width: fit-content !important;
     flex-grow: 0 !important;
   }
-  /* Room for the dot after the name. The header's own rule gives the name no
-     padding and outweighed the one above, so the dot sat on the name's last
-     letter. */
+
   :root:root #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container > .tab-group-label.tab-group-label {
     padding-inline-end: 13px !important;
   }

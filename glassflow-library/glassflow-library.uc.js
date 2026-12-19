@@ -7,7 +7,6 @@
 (() => {
   "use strict";
 
-  // Sine can inject a second copy on a rebuild; retire the first.
   const INSTANCE_KEY = "__zzlibInstance";
   const previous = window[INSTANCE_KEY];
   try { previous?.retire?.(); } catch {}
@@ -18,9 +17,6 @@
   const MOD_ID = "zz-glassflow-library";
   const root = document.documentElement;
 
-  // Strings and ints become --zzlib-foo-bar on the root, as Sine names them,
-  // written now rather than after Sine's async read. Booleans are read with
-  // -moz-pref() and never written; reading one as a string would log an error.
   function write(full) {
     const P = Services.prefs, name = "--" + full.replace(/\./g, "-");
     let value = null;
@@ -36,8 +32,6 @@
     try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch {}
   };
 
-  // Sine writes declared defaults only once its settings page is opened, so a
-  // default-on checkbox would read as off until then. Write each unset one.
   async function seedDefaults() {
     const res = await fetch(`chrome://sine/content/${MOD_ID}/preferences.json`);
     const S = Services.prefs;
@@ -65,10 +59,6 @@
   const Library = () => customElements.get("zen-library");
   const libraryNode = () => document.querySelector("zen-library");
 
-  // ---- Floating Library ----
-  // Zen's openProgress setter slides the Library in and moves the page, the
-  // toasts and the sidebar aside. Floating, those stay put and the panel
-  // slides in from its own side (or rises in the centre) over them.
   const floating = () => pref("zzlib.float.enabled", false);
   const floatSide = () => {
     const side = pref("zzlib.float.side", 0);
@@ -115,24 +105,17 @@
     unpatch = () => Object.defineProperty(proto, "openProgress", original);
     replace();
   }).catch(() => {});
-  // Re-run Zen's setter at the current progress so a changed setting shows at once.
   function replace() {
     const lib = libraryNode();
     if (lib) lib.openProgress = lib.openProgress;
   }
 
-  // ---- Recent downloads ----
   const foot = () => document.getElementById("zen-sidebar-foot-buttons");
   let stackOpenedHere = false;
   const stackOpen = () => !!foot()?.hasAttribute("zen-library-stack-open");
-  const stackMode = () => pref("zzlib.stack.open", 0);   // 0 hover (Zen's), 1 click, 2 never
+  const stackMode = () => pref("zzlib.stack.open", 0);
   let letEnter = false;
-  // Zen opens the list on the button's mouseenter. Stop it on its way down,
-  // except for the one the script sends on click, and while the list is up
-  // (so moving back onto the button keeps it open).
   function onEnter(event) {
-    // Zen skips its enter handler while the sidebar is still shown, leaving
-    // a pending hide alive when returning from the download stack.
     const compact = window.gZenCompactModeManager;
     if (compact?.preference && event.target === compact.sidebar) {
       compact.clearFlashTimeout("has-hover" + event.target.id);
@@ -147,8 +130,6 @@
     watchDownloads();
     fillExtras();
     const list = document.getElementById("zen-library-download-list");
-    // Zen opens only with session downloads. History-only rows use the same
-    // stack attributes and its existing mouseleave/close animation.
     if (!stackOpen() && list?.querySelector(`.${EXTRA}`) &&
         !list.querySelector(`:scope > .zen-library-download-list-download:not(.${EXTRA}):not([hidden])`)) {
       const wrapper = document.getElementById("TabsToolbar-customization-target");
@@ -157,7 +138,6 @@
       stackOpenedHere = true;
     }
   }
-  // On click the button drops Zen's command, so its click arrives here first.
   function syncButton() {
     const button = document.getElementById("zen-library-button");
     if (!button) return;
@@ -190,8 +170,6 @@
   window.addEventListener("command", onCommand, true);
   window.addEventListener("mousedown", onDown, true);
 
-  // Keep Zen's four session rows and fill remaining slots from recent history.
-  // Native row handlers own commands, safety confirmations and drag payloads.
   const EXTRA = "zzlib-extra";
   let downloads = [], data = null, view = null, inBatch = false;
   let downloadsReady = Promise.resolve();
@@ -236,13 +214,9 @@
         if (stackOpen()) fillExtras();
       },
     };
-    // Native limited history caps the query at 42 entries and excludes public
-    // history in private windows (privateAll stays false).
     data = lazy.DownloadsCommon.getData(window, true, false, true);
     data.addView(view);
   }
-  // Firefox 161 (Zen 1.25) dropped DownloadsCommon.strings for Fluent ids in
-  // browser/downloads.ftl; older builds still have the string bundle.
   const DOWNLOAD_TEXT = {
     fileDeleted: "downloads-file-deleted", fileMovedOrMissing: "downloads-file-moved-or-missing",
     statePaused: "downloads-state-paused", stateBlockedParentalControls: "downloads-state-blocked-parental-controls",
@@ -286,9 +260,6 @@
         </vbox>
         <toolbarbutton class="toolbarbutton-1 zen-library-download-action no-squircles" />
       </div>`).firstElementChild;
-    // Zen's stack methods are private. Borrow one existing row's synchronous
-    // event handlers with the real Download, then restore it before returning.
-    // Native menus capture that Download in their command closures.
     const forward = (event, action = false) => {
       const native = document.querySelector(`#zen-library-download-list > .zen-library-download-list-download:not(.${EXTRA})`);
       if (window[INSTANCE_KEY] !== instance || !native || !row.download || !row.isConnected) return;
@@ -307,8 +278,6 @@
           : event.type === "command" ? new Event("command", options) : new MouseEvent(event.type, options);
         target.dispatchEvent(cloned);
         if (popups) {
-          // Native handlers retain the actual Download. Recheck command state
-          // at execution when a file disappears or a transfer changes meanwhile.
           const popup = [...document.getElementById("mainPopupSet").children].find(p => !popups.has(p));
           if (popup) {
             popup.zziconDownload = download;
@@ -353,7 +322,7 @@
     const nativeCount = list.querySelectorAll(`:scope > .zen-library-download-list-download:not(.${EXTRA}):not([hidden])`).length;
     const want = view ? Math.max(0, Math.min(8, pref("zzlib.stack.count", 4)) - nativeCount) : 0;
     const end = Math.max(0, downloads.length - nativeCount);
-    const older = want ? downloads.slice(Math.max(0, end - want), end) : []; // bounded slice, oldest first
+    const older = want ? downloads.slice(Math.max(0, end - want), end) : [];
     const rows = [...list.querySelectorAll(`:scope > .${EXTRA}`)];
     while (rows.length > older.length) rows.shift().remove();
     while (rows.length < older.length) { const row = makeRow(); list.prepend(row); rows.unshift(row); }
@@ -380,9 +349,6 @@
     });
     measure(list);
   }
-  // Zen masks the tab list down to the list's height, measured when a
-  // download changes; rows added or hidden here change that height, and
-  // retiring measures Zen's own rows again.
   let measured = false;
   function measure(list, retiring = false) {
     window.promiseDocumentFlushed(() => list.getBoundingClientRect().height).then(height => {
@@ -391,27 +357,16 @@
       document.getElementById("TabsToolbar-customization-target")?.style.setProperty("--zen-library-stack-height", `${height}px`);
     }).catch(() => {});
   }
-  // Zen marks the list open on the foot buttons, where stackOpen() reads it.
   const footWatch = new MutationObserver(() => { if (stackOpen()) { watchDownloads(); fillExtras(); } });
   if (foot()) footWatch.observe(foot(), { attributes: true, attributeFilter: ["zen-library-stack-open"] });
 
-  // ---- Get the Library ready after startup ----
-  // Zen builds the Library the first time it opens, so the first open of a
-  // session waits on loading its code and stylesheet and building its page.
-  // 2 builds it once the browser has settled (the page then stays built,
-  // and up to date, until the Library is first opened and closed, as Zen
-  // keeps it for 30 seconds after any close); 1 only loads the code and
-  // stylesheet; 0 leaves it to Zen.
-  // ponytail: native entry import upgrades the Library element and starts its
-  // observers. Keep this bounded list for code-only warming until Zen exports
-  // a side-effect-free preload/section registry; review it on Zen releases.
   const SECTIONS = ["History", "Downloads", "Boosts", "Media", "Spaces", "Search", "SpaceRouting"];
   let warmTimer = null, warmIdle = null, preload = null, warmDue = false;
   function warmLibrary() {
     warmIdle = null;
     if (gBrowser.selectedTab?.hasAttribute("busy")) { warmDue = true; return; }
     warmDue = false;
-    window.removeEventListener("TabAttrModified", warmReady, true);   // warms once
+    window.removeEventListener("TabAttrModified", warmReady, true);
     const how = pref("zzlib.warm", 2);
     if (window[INSTANCE_KEY] !== instance || !how || !pref("zen.library.enabled", true) || libraryNode()) return;
     const load = url => ChromeUtils.importESModule(url, { global: "current" });
@@ -421,7 +376,7 @@
         return;
       }
       for (const name of SECTIONS) {
-        try { load(`moz-src:///zen/library/sections/ZenLibrary${name}Section.mjs`); } catch {}   // a section a later Zen renames
+        try { load(`moz-src:///zen/library/sections/ZenLibrary${name}Section.mjs`); } catch {}
       }
       preload = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
       Object.assign(preload, { rel: "preload", as: "style", href: "chrome://browser/content/zen-styles/zen-library.css" });
@@ -449,7 +404,6 @@
   syncButton();
   Services.prefs.addObserver(PREFIX, observer);
   Services.prefs.addObserver("zen.tabs.vertical.right-side", sideObserver);
-  // Sine cleanup and window unload can both run; retire this copy once.
   let retired = false;
   const cleanup = () => {
     if (retired) return;
@@ -477,7 +431,6 @@
       lib.style.removeProperty("opacity");
       lib.openProgress = lib.openProgress;
     }
-    // The stack this copy opened for its own rows, and its root variables.
     if (stackOpenedHere && !document.querySelector("#zen-library-download-list > .zen-library-download-list-download:not([hidden])"))
       for (const host of [foot(), document.getElementById("TabsToolbar-customization-target")]) host?.removeAttribute("zen-library-stack-open");
     for (const name of [...root.style].filter(n => n.startsWith("--zzlib-"))) root.style.removeProperty(name);
@@ -485,5 +438,5 @@
   };
   instance.retire = cleanup;
   window.addEventListener("unload", cleanup, { once: true });
-  try { window.addUnloadListener?.(cleanup); } catch {}   // Sine disable or update
+  try { window.addUnloadListener?.(cleanup); } catch {}
 })();

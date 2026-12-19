@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Exercise the passive freeze collector in two disposable Zen windows.
-
-python3 tools/zen-freeze-smoke.py --zen /path/to/zen --output /tmp/zen-freeze-check
-Does not attach to a user's profile. This tests the collector, not Windows lag.
-"""
 import argparse
 import json
 import os
@@ -90,8 +85,6 @@ with tempfile.TemporaryDirectory(prefix='zen-freeze-check-') as temporary:
             browser.script('window.freezeResult=null;window.freezePromise=' + source
                            + '\nfreezePromise.then(r=>{window.freezeResult=r;});return true;')
             time.sleep(1)
-            # Known main-thread pause proves that the passive timer detects a stall.
-            # It is not evidence that production code caused the user's freeze.
             browser.script('const until=performance.now()+160;while(performance.now()<until){};'
                            'for(const w of [window,freezeSecond])w.dispatchEvent(new CustomEvent("ZenWorkspacesUIUpdate"));return true;')
             deadline = time.monotonic() + 45

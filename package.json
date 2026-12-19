@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "lint": "node tools/lint.mjs", "test": "node --test tools/*.test.mjs" },
+  "devDependencies": { "acorn": "8.14.0" }
+}

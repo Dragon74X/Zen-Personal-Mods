@@ -13,8 +13,6 @@ test("every mod supplies the explicit release timestamp Sine uses for updates", 
 
 test("the old zenslop folder forwards installs to Mediaflow", async () => {
   const read = path => readFile(new URL(`../${path}/theme.json`, import.meta.url), "utf8");
-  // An installed zz-zenslop reads this file, sees a newer release, and takes
-  // its homepage, files and settings from mediaflow while keeping its id.
   assert.equal(await read("zenslop"), await read("mediaflow"));
   assert.match(JSON.parse(await read("zenslop")).homepage, /\/tree\/main\/mediaflow$/);
 });

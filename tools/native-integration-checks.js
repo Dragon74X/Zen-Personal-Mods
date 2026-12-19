@@ -1,4 +1,3 @@
-// Loaded by zen-smoke.py in a disposable Zen profile, never a user profile.
 return (async () => {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const check = (ok, message, details = null) => { if (!ok) throw Error(message + ': ' + JSON.stringify(details)); };
@@ -103,8 +102,6 @@ return (async () => {
       clientX:point.left+20,clientY:Math.min(point.bottom,scrollbox.scrollClientRect.bottom)-12,
       deltaY:body.scrollHeight,deltaMode:0}));
     await wait(400);
-    // The folder scrolls, and the selected tab stays in view at its edge
-    // (Groupflow holds it there), so Zen's jump-to-tab pill has nothing to do.
     check(body.scrollTop>40,'Nested fixture did not scroll',{scrollTop:body.scrollTop});
     check(inside(selected,body),'Selected tab was scrolled out of its folder',
       {body:body.getBoundingClientRect().toJSON(),tab:selected.getBoundingClientRect().toJSON(),scrollTop:body.scrollTop});
@@ -119,8 +116,6 @@ return (async () => {
     const target=opened[right?20:21];
     check(gBrowser.discardBrowser(target,true),'Library fixture tab did not unload');
     await until(()=>target.hasAttribute('pending'),'Fixture pending state absent');
-    // Groupflow's folder order moves an unloaded tab; let it land before the
-    // Library copies the folders (a move while it is open rebuilds them).
     await wait(400);
     const realCount=gBrowser.tabs.length;
     ZenLibrary.toggle('spaces');
@@ -187,7 +182,6 @@ return (async () => {
     check(Services.prefs.getStringPref('zzgroup.label.color')==='#777777','Accessible mode rewrote saved colour');
     return out;
   };
-  // Reproduced separately in stock Zen 1.24 with no mod scripts/styles loaded.
   result.nativeWarnings=integrationErrors.filter(e=>e==='ResizeObserver loop completed with undelivered notifications.');
   check(integrationErrors.length===result.nativeWarnings.length,'Uncaught native errors',integrationErrors);
   result.checks.push('Nested selected-tab return and native Library copies on both sides, including unloaded rows');

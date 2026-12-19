@@ -11,7 +11,7 @@ test("Keep Loaded marks the tabs it is used on undiscardable for this window onl
     hasAttribute(a) { return this.attrs.has(a); }, toggleAttribute(a, on) { on ? this.attrs.add(a) : this.attrs.delete(a); },
     removeAttribute(a) { this.attrs.delete(a); } });
   const a = tab("a"), b = tab("b"), held = tab("held");
-  held.undiscardable = true;                                   // held by Firefox or an add-on
+  held.undiscardable = true;
   const ctx = vm.createContext({ window: { TabContextMenu: { contextTab: a } }, gBrowser: { selectedTabs: [a, b] },
     note: () => {}, allTabs: () => [a, b, held], document: { getElementById: () => null } });
   vm.runInContext(body + "\nthis.toggleKeep = toggleKeep; this.removeKeepItem = removeKeepItem; this.kept = kept;", ctx);

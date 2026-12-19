@@ -1,5 +1,3 @@
-// Paste in Zen's Browser Console, then hover/click icons and open a context
-// menu. Read-only; copies the report after 20 seconds and removes all hooks.
 (() => {
   const w = Services.wm.getMostRecentWindow('navigator:browser');
   w.__zzIconHoverProbe?.stop();
@@ -25,7 +23,6 @@
   for (const name of ['iconflow', 'glassflow', 'mediaflow'])
     w.fetch(`chrome://sine/content/zz-${name}/theme.json`).then(r => r.json())
       .then(j => { report.versions[name] = j.version; }).catch(() => {});
-  // Native counters only: never change graphics prefs or take over a profiler.
   const read = fn => { try { return fn(); } catch (e) { return {unavailable:String(e)}; } };
   const utils = w.windowUtils;
   report.graphics = read(() => {
@@ -86,8 +83,6 @@
     if (!active || stopped) return;
     const {el, host, run, start} = active, now = w.performance.now();
     if (!el.isConnected) { finishRun(); return; }
-    // Record every callback, including displays faster than 60 Hz. Style/box
-    // reads remain throttled. These are main-thread timings, not GPU present times.
     if (Number.isFinite(stamp)) {
       if (active.previousFrame !== undefined) run.frameIntervals.push(+(stamp-active.previousFrame).toFixed(2));
       active.previousFrame = stamp;

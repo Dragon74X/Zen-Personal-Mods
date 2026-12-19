@@ -6,17 +6,13 @@
 
 (function () {
   if (window.__zzMediaflowLoaded) return;
-  // Everything this copy adds to the window is undone from here when Sine
-  // disables or updates the mod, as well as when the window closes.
   const undo = [];
   let retired = false;
   const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); undo.push(() => target.removeEventListener(type, fn, opts)); };
   const watching = observer => { undo.push(() => observer.disconnect()); return observer; };
 
   const LOG_PREFIX = "[Mediaflow]";
-  // Gecko caches actor modules across unregister/re-register. Bump with actor
-  // changes so Sine updates load replacement code without a browser restart.
-  const ACTOR_VERSION = "2.8.18";
+  const ACTOR_VERSION = "2.8.19";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -42,8 +38,6 @@
     ANIM_TAIL_MS: 350,
     DEFAULT_ASPECT: 16 / 9,
   });
-  // Preview geometry shares one transition, including the return from its
-  // held hover anchor to the music bar. Captions follow the bar directly.
   const LAYOUT_TRANSITION =
     `bottom ${CONFIG.LAYOUT_ANIM_MS}ms ease-out, ` +
     `left ${CONFIG.LAYOUT_ANIM_MS}ms ease-out, ` +
@@ -83,8 +77,6 @@
       contain: strict;
       z-index: 10;
       pointer-events: auto;
-      /* This overlay can cover Zen's draggable empty tab strip. DOM hit
-         testing alone does not exclude that underlying native drag region. */
       -moz-window-dragging: no-drag;
       transform-origin: 50% 100%;
       transition: ${LAYOUT_TRANSITION};
@@ -161,10 +153,6 @@
     .zen-media-card:not([can-pip]) .zen-sidebar-pip-toggle {
       display: none !important;
     }
-    /* The preview's controls, after Firefox's Picture-in-Picture window:
-       close and pop-out at the top, skip and play in the middle, the
-       timeline and mute along the bottom. They show while pointing at the
-       preview, and stay while it is paused from them. */
     .zzmf-pip-controls {
       position: absolute;
       inset: 0;
@@ -267,8 +255,6 @@
 
   const pipContainer = document.createElement("div");
   pipContainer.id = "zen-sidebar-pip-container";
-  // The native URL bar follows Firefox's resource moves. Keep a visible
-  // fallback for windows where a custom toolbar removes its icon.
   const fallbackPipImage = Services.vc.compare(Services.appinfo.platformVersion, "162.0a1") >= 0
     ? 'url("resource://content-accessible/media/picture-in-picture-open.svg")'
     : 'url("chrome://global/skin/media/picture-in-picture-open.svg")';
@@ -296,7 +282,7 @@
   let userHidden = false;
   let scheduled = false;
   let activeUntil = 0;
-  let playerSeen = true;                    // the music bar is on screen (syncPosition)
+  let playerSeen = true;
   let animating = false;
   let videoAspect = CONFIG.DEFAULT_ASPECT;
   let captionText = "";
@@ -324,8 +310,6 @@
     safe(() => canvasCtx.clearRect(0, 0, canvasEl.width, canvasEl.height));
   }
 
-  // A source sets only the preview's shape: frames size the canvas, and a
-  // resize would clear the frame it shows.
   function setSourceDimensions(w, h) {
     if (!(w > 0) || !(h > 0)) return;
     const nextAspect = w / h;
@@ -336,11 +320,6 @@
     }
   }
 
-  // Room for the preview is made above the music bar, as a top margin, so
-  // the tab list gives it up wherever the bar sits. Sizing the tab list
-  // instead looped wherever the bar follows the list (Zen 1.23 puts a spring
-  // after it): the list shrank, the bar rose with it, the preview rose and
-  // the list shrank again, until no tab was left.
   let lastReserve = -1;
   function clearReserve() {
     musicPlayerUI.removeAttribute("zzmf-reserve");
@@ -358,7 +337,6 @@
   function getMediaTopEdge() {
     const baseRect = musicPlayerUI.getBoundingClientRect();
     let top = baseRect.top;
-    // Zen's cards hold every row that rises on hover, so their edges are enough.
     const kids = musicPlayerUI.querySelectorAll(".zen-media-card");
     for (let i = 0; i < kids.length; i++) {
       const kid = kids[i];
@@ -396,8 +374,6 @@
     if (r.width === 0 || r.height === 0) {
       return { visible: false, opacity: 0 };
     }
-    // Compact mode slides the hidden sidebar off the window, still laid out:
-    // the layout stays, but nothing there can be seen.
     const onScreen = r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight;
     return { visible: true, opacity: parseFloat(cs.opacity), onScreen };
   }
@@ -407,8 +383,6 @@
     if (!isStreaming) return;
 
     const { visible, opacity, onScreen } = getMediaPlayerVisibility();
-    // No frames are copied, and no captions read, while the music bar cannot
-    // be seen (compact mode's hidden sidebar, a collapsed or hidden bar).
     const seen = visible && opacity > 0.01 && onScreen && !sidebarAway() && !downloadsCovering();
     if (seen !== playerSeen) {
       playerSeen = seen;
@@ -475,14 +449,10 @@
           captionContainer.style.display = "none";
         }
 
-        // Hold from pointer entry, including the growth delay: the bar can
-        // fold its rows away as the pointer crosses from below into the video.
         if (preview.bottom !== null) videoBottom = preview.bottom;
 
         let height = 0;
         if (pipVisible) {
-          // The bar's width, at the video's shape: never taller than wide,
-          // nor than half the window.
           let width = playerWidth;
           height = width / videoAspect;
           const maxHeight = Math.max(2, Math.min(playerWidth, window.innerHeight * 0.5));
@@ -491,9 +461,6 @@
             width = height * videoAspect;
           }
           let adjustedLeft = left + (playerWidth - width) / 2;
-          // Pointed at, it grows over the page, away from the sidebar, with
-          // its bottom edge where it was. The room it keeps above the bar
-          // stays the resting size.
           let shownWidth = width, shownHeight = height;
           const grow = preview.phase === "grown" ? hoverGrowth(width) : 1;
           if (grow > 1) {
@@ -506,8 +473,6 @@
             adjustedLeft = Math.max(4, Math.min(window.innerWidth - shownWidth - 4, adjustedLeft));
           }
 
-          // A focused control must stay under the pointer through press/release
-          // and repeated clicks, even during hover growth or a caption change.
           if (preview.bounds) {
             shownWidth = preview.bounds.width;
             shownHeight = preview.bounds.height;
@@ -542,8 +507,6 @@
             activeUntil = performance.now() + CONFIG.ANIM_TAIL_MS;
           }
         }
-        // Keep a small separation between the final tab and what sits above
-        // the bar, when room is made for it; otherwise it floats over the tabs.
         const above = (pipVisible ? height + CONFIG.GAP : 0) + (captionTop !== null ? captionHeight + CONFIG.GAP : 0);
         if (above && makeRoom) setReserve(Math.ceil(above + CONFIG.TAB_LIST_GAP));
         else clearReserve();
@@ -599,8 +562,6 @@
       captionContainer.removeAttribute("zzmf-caption-visible");
       requestAnimationFrame(() => {
         if (!captionText) return;
-        // syncPosition has now made the caption measurable and positioned it.
-        // Flush that hidden state so the following attribute change transitions.
         void captionContainer.getBoundingClientRect();
         captionContainer.setAttribute("zzmf-caption-visible", "true");
       });
@@ -656,8 +617,6 @@
     _notifyTickState();
   }
 
-  // Pointing at the preview grows it (Grow on hover); clicking it goes to the
-  // tab the video plays in.
   const preview = { phase: "rest", bottom: null, bounds: null, enteredAt: 0 };
   const HOVER_PREF = "zzmedia.preview.hover-size", CLICK_PREF = "zzmedia.preview.click-to-tab";
   function hoverGrowth(width) {
@@ -670,11 +629,7 @@
   syncClickable();
   safe(() => Services.prefs.addObserver(CLICK_PREF, syncClickable));
   undo.push(() => safe(() => Services.prefs.removeObserver(CLICK_PREF, syncClickable)));
-  // Off (the default), the preview sits in front of the tabs; on, the tab
-  // list ends above it.
   const ROOM_PREF = "zzmedia.preview.make-room";
-  // Grow on hover, Make room and compact mode's settings (sidebarAway) are
-  // read on every frame syncPosition runs, so they are kept up to date here.
   const LAYOUT_PREFS = [HOVER_PREF, ROOM_PREF, "zen.view.compact.hide-tabbar", "zen.view.use-single-toolbar"];
   let hoverSize, makeRoom, compactHides;
   const syncLayoutPrefs = () => {
@@ -689,10 +644,6 @@
     safe(() => Services.prefs.addObserver(p, syncLayoutPrefs));
     undo.push(() => safe(() => Services.prefs.removeObserver(p, syncLayoutPrefs)));
   }
-  // In compact mode Zen hides the sidebar once the pointer leaves it, and the
-  // preview (growing over the page) sits outside it: pointing at the preview
-  // keeps the sidebar open, through Zen's own hover state, and leaving it
-  // starts Zen's usual countdown. Docked and other modes are untouched.
   const SIDEBAR_SHOW_ATTRS = ["zen-has-hover", "zen-user-show", "zen-has-empty-tab",
     "flash-popup", "has-popup-menu", "movingtab", "zen-compact-mode-active"];
   let holdTimer = null;
@@ -707,8 +658,6 @@
     };
     if (hold) {
       keep();
-      // Zen checks the sidebar a moment after the pointer left it and starts
-      // its hide countdown then; cancel that one too.
       holdTimer = setTimeout(() => { if (preview.phase !== "rest") keep(); }, (cm.HOVER_HACK_DELAY || 0) + 40);
     } else if (!side.matches(":hover") && !sidebarAway()) {
       const ms = safe(() => Services.prefs.getIntPref("zen.view.compact.sidebar-keep-hover.duration", 0)) ?? 0;
@@ -716,8 +665,6 @@
     }
   }
   undo.push(() => clearTimeout(holdTimer));
-  // Wait before expanding: the preview grows, and the music bar's rows rise
-  // (userChrome.css), only once the pointer has stayed a moment.
   const DELAY_PREF = "zzmedia.bar.hover-delay";
   let hoverDelay = 0, growTimer = null;
   const syncDelay = () => {
@@ -732,9 +679,6 @@
     resetPreview();
     musicPlayerUI.style.removeProperty("--zzmf-hover-delay");
   });
-  // One interaction state owns the delay, anchor and frozen control bounds.
-  // Read CSS layout coordinates: getBoundingClientRect includes the entrance
-  // transform, and feeding it back into `bottom` applies that movement twice.
   function previewBounds() {
     const s = getComputedStyle(pipContainer);
     return { width: parseFloat(s.width), height: parseFloat(s.height),
@@ -751,8 +695,6 @@
     pipContainer.toggleAttribute("zzmf-interacting", phase === "held");
     if (phase === "waiting") growTimer = setTimeout(() => previewPhase("grown"),
       Math.max(0, preview.enteredAt + hoverDelay * 1000 - performance.now()));
-    // The sidebar is held and released only as the preview leaves rest or
-    // returns to it: each release flashes the compact sidebar open.
     if (wasRest !== (phase === "rest")) holdSidebar(phase !== "rest");
     bump();
   }
@@ -763,8 +705,6 @@
     if (preview.phase !== "held") previewPhase("waiting");
   });
   on(pipContainer, "mouseleave", event => {
-    // Clicking a button leaves DOM focus behind. That is not pointer hover:
-    // only an unfinished press/drag may keep its target fixed after exit.
     if (preview.phase !== "held" || !(event.buttons & 1)) resetPreview();
   });
   function holdPreview() {
@@ -792,19 +732,13 @@
     const browser = safe(() => sourceBC?.top?.embedderElement);
     const tab = browser && gBrowser.getTabForBrowser(browser);
     if (!tab) return;
-    // A tab in another workspace needs that workspace first; selecting it
-    // alone leaves you where you are. Zen's own music card does the same.
     if (window.gZenWorkspaces?.switchTabIfNeeded) window.gZenWorkspaces.switchTabIfNeeded(tab);
     else gBrowser.selectedTab = tab;
   });
 
-  // Controls on the preview (Controls on the preview). They act on the video
-  // through its actor; mute is the tab's, like Zen's own mute button.
   const CONTROLS_PREF = "zzmedia.preview.controls", STEP_PREF = "zzmedia.preview.seek-step";
   const controls = document.createElement("div");
   controls.className = "zzmf-pip-controls";
-  // Hover continues the same growth over canvas and controls. Freeze only on
-  // press/focus, so moving across a button cannot strand an intermediate size.
   on(controls, "pointerdown", holdPreview);
   on(controls, "keydown", holdPreview);
   on(controls, "mouseleave", releasePreview);
@@ -863,7 +797,6 @@
     const s = Math.max(0, Math.floor(t)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = String(s % 60).padStart(2, "0");
     return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
   };
-  // Dragging along the timeline shows where it will land; letting go seeks.
   let dragging = false, lastDuration = 0, lastPlaybackState = null;
   on(track, "click", e => e.stopPropagation());
   on(track, "input", () => {
@@ -925,9 +858,6 @@
     attributeFilter: ["hidden", "style", "class", "open"],
   });
   on(window, "resize", bump);
-  // Compact mode shows the hidden sidebar while one of these is on it (the
-  // same test Glassflow uses); recheck as they change, so copying stops while
-  // the sidebar is away and resumes as it comes back.
   function sidebarAway() {
     const root = document.documentElement, toolbox = document.getElementById("navigator-toolbox");
     if (root.getAttribute("zen-compact-mode") !== "true" || !toolbox || root.hasAttribute("customizing")) return false;
@@ -988,8 +918,6 @@
 
   let sourceBC = null;
   let sourceTabActive = false;
-  // Keep the active entry too, so a pre-empted (including held-paused) source
-  // remains eligible until its actor reports VideoStopped.
   const availableSources = new Map();
   let chosenSource = null;
   const downloadsCovering = () => !!document.querySelector("#zen-sidebar-foot-buttons[zen-library-stack-open], #TabsToolbar-customization-target[zen-library-stack-closing]");
@@ -1030,7 +958,6 @@
       }
       const source = sourceForToggle(nativeButton);
       const showing = source?.bc.id === sourceBC?.id && !userHidden;
-      // Runs on every media card update: write only what changed.
       const put = (name, value) => { if (toggle.getAttribute(name) !== value) toggle.setAttribute(name, value); };
       const label = showing ? "Hide sidebar video" : "Show this video in sidebar";
       put("aria-label", label); put("tooltiptext", label);
@@ -1124,8 +1051,6 @@
   }
 
   placeToggles();
-  // The bar's own ticking (time and title text) and this mod's writes to its
-  // toggles change nothing a toggle depends on.
   const affectsToggles = r => r.type === "childList"
     ? [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1)
     : !r.target.hasAttribute?.("zzmf-toggle");
@@ -1242,10 +1167,6 @@
       const { buf, width, height } = frame;
       safe(() => updateControls(frame));
       try {
-        // Adaptive capture resolution is independent from layout. The source
-        // aspect is established by MirrorStarted/offerVideo; using each
-        // downscaled frame here created a resolution -> aspect -> layout
-        // feedback loop because even-number rounding slightly changes ratios.
         setCanvasDimensions(width, height);
         const img = new ImageData(new Uint8ClampedArray(buf), width, height);
         canvasCtx.putImageData(img, 0, 0);
@@ -1278,8 +1199,6 @@
       _notifyTickState();
     },
     isSource(id, owner) { return actorRegistry.get(id)?.owner === owner; },
-    // The actor follows registering with offerVideo and unregistering with
-    // notifySourceStopped, and those place the toggles.
     registerSource(id, callbacks) {
       const old = actorRegistry.get(id);
       if (old && old.owner !== callbacks.owner) { old.stopTick(); old.setProcessingActive(false, "off", false); }
@@ -1304,10 +1223,6 @@
       placeToggles();
       if (chosenSource !== null && chosenSource !== id && availableSources.has(chosenSource)) return;
 
-      // Only defer when a *different* tab is already mirroring. A re-offer from
-      // the same tab (e.g. YouTube swapping an ad for the real video on the same
-      // <video>, which fires emptied -> playing) must re-activate immediately
-      // instead of queuing behind its own in-flight hide animation.
       if (chosenSource === null && sourceBC && sourceBC.id !== id && isTabPlaying(sourceBC)) {
         log("source queued (existing still playing):", id, "active:", sourceBC.id);
         return;
@@ -1424,8 +1339,6 @@
         lastCaptionOpacity = NaN;
         lastVisible = null;
 
-        // A source still waiting, queued behind this one or offered during the
-        // hide, takes over rather than waiting for its next pause/play.
         if (availableSources.size > 0) {
           const next = availableSources.get(chosenSource) || availableSources.values().next().value;
           this._activateSource(next.width, next.height, next.bc);
@@ -1489,10 +1402,6 @@
   }
 
   try {
-    // The mod's own folder, wherever Sine or Cosine keeps it: its chrome URL
-    // resolves to the files on disk. The folder is named after the installed
-    // id, which is still zz-zenslop for copies installed before the rename,
-    // so read it from this script's own URL. The profile path is the fallback.
     const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(Components.stack.filename)?.[1] || "zz-mediaflow";
     let modUri;
     try {
@@ -1541,15 +1450,8 @@
       err("Failed to register JSWindowActor:", e);
   }
 
-  // A page's actor starts with the first event or message it gets, and a
-  // video already playing (restored, or playing before this window's copy
-  // loaded) sends no more events: ask every open document to look. The
-  // registration reaches each content process ahead of these messages.
   scanOpenDocuments();
 
-  // Sine writes a setting's default only once its settings page is built,
-  // and -moz-pref() in userChrome.css has no fallback: every declared default
-  // goes on the default branch, where any value already set still wins.
   fetch("resource://zz-mediaflow/preferences.json").then(r => r.json()).then(rows => {
     const defaults = Services.prefs.getDefaultBranch("");
     for (const { property, defaultValue } of rows) {
@@ -1558,10 +1460,6 @@
     }
   }).catch(e => warn("Could not read the default settings:", e));
 
-  // ---- music bar ----------------------------------------------------------
-  // Zen measures the player's height once, when it appears, and floats the
-  // hover rows above that height. Always expanded, those rows are part of the
-  // player, so measure again whenever the front card's size changes.
   const EXPANDED_PREF = "zzmedia.bar.always-expanded";
   const remeasure = () => {
     if (retired || musicPlayerUI.hidden || musicPlayerUI.matches(":hover")) return;
@@ -1589,7 +1487,6 @@
         attributeFilter: ["zen-removing", "zen-hiding"] });
       watchCards();
     }
-    // Folding still needs one settled native height, with no ongoing subscriptions.
     remeasureTimer = setTimeout(() => { remeasureTimer = null; remeasure(); }, 350);
   };
   Services.prefs.addObserver(EXPANDED_PREF, onPref);
@@ -1599,12 +1496,6 @@
     sizes.disconnect(); cards.disconnect(); clearTimeout(remeasureTimer);
   });
 
-  // Zen makes a card only as a tab starts making sound, and only if the
-  // tab's media controller is active at that moment. A video whose
-  // controller wakes a little later, or whose card went with a page change
-  // while the sound played on, is left with no bar. Ask Zen again for a
-  // while after each sound change or lost card; it skips a tab that
-  // already has a card.
   let tries = 0, retry = null;
   const askZen = () => {
     retry = null;
@@ -1626,10 +1517,6 @@
   askSoon();
   undo.push(() => { window.removeEventListener("TabAttrModified", onSound); clearTimeout(retry); });
 
-  // Retire: stop every source this window drives, put Zen's own controls
-  // back, remove what was added, and release the actor once no window
-  // still uses it. Sine calls this on disable and before an update loads
-  // the new copy; the window's unload calls it too.
   const retire = () => {
     if (retired) return;
     retired = true;

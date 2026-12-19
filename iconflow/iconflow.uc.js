@@ -7,7 +7,6 @@
 (() => {
   "use strict";
 
-  // Sine can inject a second copy on a rebuild; retire the first.
   const INSTANCE_KEY = "__zziconInstance";
   const previous = window[INSTANCE_KEY];
   try { previous?.retire?.(); } catch {}
@@ -19,9 +18,6 @@
   const root = document.documentElement;
   let retired = false;
 
-  // Strings and ints become --zzicon-foo-bar on the root, as Sine names them,
-  // written now rather than after Sine's async read. Booleans are read with
-  // -moz-pref() and never written; reading one as a string would log an error.
   function write(full) {
     const P = Services.prefs, name = "--" + full.replace(/\./g, "-");
     let value = null;
@@ -37,8 +33,6 @@
     try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch {}
   };
 
-  // Sine writes declared defaults only once its settings page is opened, so a
-  // default-on checkbox would read as off until then. Write each unset one.
   async function seedDefaults() {
     const res = await fetch(`chrome://sine/content/${MOD_ID}/preferences.json`);
     const S = Services.prefs;
@@ -52,12 +46,6 @@
     }
   }
 
-  // ---- Zen's icon picker -----------------------------------------------------
-  // Zen draws any workspace, folder or new-space icon whose value ends in
-  // ".svg" as a picture, so Iconflow's coloured icons go at the top of the
-  // picker's SVG page as self-contained data (they keep working without
-  // Iconflow), with a style, a colour and a search above them, then the
-  // icons of sites open in this workspace.
   const COLOURS = {
     aurora: ["#5ee0c8", "#9a7bff"], frost: ["#ffffff", "#a9c6dd"], silver: ["#f4f6fa", "#8a94a6"],
     graphite: ["#d9dee8", "#5b6b86"], sapphire: ["#8fc2ff", "#2c4fd6"], aquamarine: ["#b6f4ff", "#2aa8c4"],
@@ -74,8 +62,6 @@
   }
   let iconData = null;
   const loadIcons = () => iconData ??= fetch(`chrome://sine/content/${MOD_ID}/workspace-icons.json`).then(r => r.json()).then(j => j.icons).catch(() => (iconData = null, []));
-  // A site's icon as it is; the switcher's button is its plate. Pictures
-  // can't load anything from inside an icon, so it is copied in as PNG.
   async function siteIcon(src) {
     const img = new Image();
     img.src = src;
@@ -101,7 +87,6 @@
     return out;
   }
   function item(url, tip) {
-    // The emoji class makes Zen select the label as the icon.
     const b = document.createXULElement("toolbarbutton");
     b.className = "toolbarbutton-1 zen-emojis-picker-emoji zzicon-ws";
     b.setAttribute("label", url);
@@ -114,7 +99,6 @@
   async function fillPicker(event) {
     const panel = event.target, list = document.getElementById("PanelUI-zen-emojis-picker-svgs");
     if (panel.id !== "PanelUI-zen-emojis-picker" || !list || !Services.prefs.getBoolPref(PREFIX + "picker.enabled", true)) return;
-    // Pinned tabs wrap whatever is picked as emoji text; leave them Zen's icons.
     const target = document.querySelector("[zen-emoji-open]");
     if (target?.closest(".tabbrowser-tab")) return;
     const eligible = () => !retired && !["closed", "hiding"].includes(panel.state) &&
@@ -167,8 +151,6 @@
   const onPicker = e => { fillPicker(e).catch(err => console.error("[Iconflow] icon picker:", err)); };
   document.getElementById("PanelUI-zen-emojis-picker")?.addEventListener("popupshowing", onPicker);
 
-  // Confirmed native successes only. Individual scale composes with hover
-  // transforms; only transparent glyph elements move, never button backgrounds.
   const completions = new Map(), completionUndo = [];
   function completion(setting, selector) {
     const S = Services.prefs, choice = S.getIntPref(PREFIX + (setting === "library" ? "library.style" : "button." + setting), 0);
@@ -187,7 +169,6 @@
     if (nativeToast) {
       const toast = function(id, ...args) {
         const result = nativeToast.call(this, id, ...args);
-        // Zen 1.25 renamed these toasts (copying several selected tabs' addresses).
         if (["zen-copy-current-url-confirmation", "zen-copy-current-url-as-markdown-confirmation",
           "zen-copy-urls-confirmation", "zen-copy-urls-as-markdown-confirmation"].includes(id)) completion("share", "#zen-copy-url-button .urlbar-icon, #zen-copy-current-url-button .toolbarbutton-icon");
         return result;
@@ -230,11 +211,10 @@
     try { Services.prefs.removeObserver(PREFIX, observer); } catch {}
     window.removeEventListener("unload", cleanup);
     document.getElementById("PanelUI-zen-emojis-picker")?.removeEventListener("popupshowing", onPicker);
-    // The variables written above go with the mod (an update writes them again).
     for (const name of [...root.style]) if (name.startsWith("--zzicon-")) root.style.removeProperty(name);
     if (window[INSTANCE_KEY] === instance) delete window[INSTANCE_KEY];
   };
   instance.retire = cleanup;
   window.addEventListener("unload", cleanup, { once: true });
-  try { window.addUnloadListener?.(cleanup); } catch {}   // Sine disable or update
+  try { window.addUnloadListener?.(cleanup); } catch {}
 })();

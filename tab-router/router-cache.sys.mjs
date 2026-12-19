@@ -1,5 +1,3 @@
-// One profile store shared by all windows. Native JSONFile coalesces writes and
-// flushes them at shutdown; cache preferences left from before are moved in once.
 let opening;
 export function openRouterCache({ Services, IOUtils, PathUtils, JSONFile }) {
   return opening ||= (async () => {
@@ -17,19 +15,13 @@ export function openRouterCache({ Services, IOUtils, PathUtils, JSONFile }) {
       }
     }
     if (migrated.size) {
-      // Do not clear a single legacy byte until its replacement is durable.
       await IOUtils.writeJSON(path, data, { tmpPath: path + ".tmp" });
       for (const [key, text] of migrated) if (Services.prefs.getStringPref("zzrouter." + key, "") === text) Services.prefs.clearUserPref("zzrouter." + key);
     }
     const file = new JSONFile({ path, saveDelayMs: 500 });
     await file.load();
-    // History off (Firefox's "Never remember history" or history disabled):
-    // nothing new reaches the disk; windows keep what they learn in memory.
     const historyOn = () => { try { return Services.prefs.getBoolPref("places.history.enabled", true); } catch { return true; } };
     const changed = key => Services.obs.notifyObservers(null, "zzrouter-cache-changed", "zzrouter." + key);
-    // Clearing history and forgetting a site reach the file here, once per
-    // process, so they also apply when they run after the last window has
-    // closed (clear-on-quit).
     const within = (host, domain) => host === domain || host.endsWith("." + domain);
     const mentions = (text, domain) => {
       for (const m of String(text).matchAll(/https?:\/\/([^/?#\s"'\\:]+)/gi)) if (within(m[1].toLowerCase(), domain)) return true;

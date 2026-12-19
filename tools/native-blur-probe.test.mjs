@@ -3,8 +3,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {test} from 'node:test';
 const source=await readFile(new URL('./native-blur-probe.js',import.meta.url),'utf8');
-const guide=await readFile(new URL('./NATIVE-BLUR-PROBE.md',import.meta.url),'utf8');
-const loader=guide.match(/```js\n([\s\S]*?)\n```/)[1];
+const loader=(await readFile(new URL('./native-blur-probe-loader.js',import.meta.url),'utf8')).trim();
 
 for(const failure of [null,'fetch','http','write','compile','run','remove'])test('Documented blur loader: '+(failure||'success'),async()=>{
   const files=new Map(),trace=[];

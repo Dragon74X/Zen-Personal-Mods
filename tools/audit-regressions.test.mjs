@@ -1,4 +1,3 @@
-// Execute affected production paths with browser fakes; no profile or network IO.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -97,7 +96,7 @@ test("Library extra rows delegate blocked downloads to native confirmation witho
   const context = vm.createContext({ window, instance, INSTANCE_KEY: "owner", lazy, EXTRA: "zzlib-extra", console,
     document: { querySelector: () => native }, MouseEvent: class { constructor(type, options) { this.type = type; Object.assign(this, options); } },
   });
-  vm.runInContext(source.slice(source.indexOf("  // Firefox 161 (Zen 1.25) dropped"), source.indexOf("  function fillExtras()")), context);
+  vm.runInContext(source.slice(source.indexOf("  const DOWNLOAD_TEXT = {"), source.indexOf("  function fillExtras()")), context);
   const row = context.makeRow();
   for (const verdict of ["uncommon", "insecure", "potentially_unwanted", "malware"]) {
     calls.length = 0;
@@ -113,7 +112,7 @@ test("Library extra rows delegate blocked downloads to native confirmation witho
     assert.equal(action, "confirm");
     assert.equal(target, download);
     assert.equal(owner, window);
-    await open(download); // Native helper invokes this only after the user chooses Open.
+    await open(download);
     assert.deepEqual(calls[1], ["open", download]);
   }
   assert.equal(context.status({ stopped: true, error: { becauseBlockedByParentalControls: true } }), "parental");
@@ -140,7 +139,6 @@ test("Library extra rows delegate blocked downloads to native confirmation witho
   action.command({type: "command", stopPropagation() {}});
   assert.equal(delegated, row.download);
   assert.equal(native.download, null, "native row identity restored synchronously");
-  // Firefox 161 has no string bundle: the same states come from downloads.ftl.
   delete lazy.DownloadsCommon.strings;
   const asked = [];
   context.Localization = class {
@@ -329,19 +327,18 @@ test("Mediaflow: inactive actor state, frames, and stops cannot change active co
 
 test("Mediaflow: actor timers are cleared on the window that created them after the browser moves", () => {
   const { actor } = mediaActor("parent-actor.sys.mjs", "ZzMediaflowParent", "JSWindowActorParent");
-  // Each window numbers its own timers, so ids collide across windows.
   const chromeWindow = () => { const live = new Map(); let next = 0;
     return { live, closed: false, performance: { now: () => 0 },
       setTimeout(fn) { live.set(++next, fn); return next; }, setInterval(fn) { live.set(++next, fn); return next; },
       clearTimeout(id) { live.delete(id); }, clearInterval(id) { live.delete(id); } }; };
   const first = chromeWindow(), second = chromeWindow();
-  second.setTimeout(() => {});   // another mod's timer, sharing the caption clock's id
+  second.setTimeout(() => {});
   actor.browsingContext = { id: 7, topChromeWindow: first };
   actor._setProcessingActive(true, "youtube", true);
   actor._startTicking(first);
   actor._stopTicking();
   assert.equal(first.live.size, 1, "the caption clock keeps running for captions");
-  actor.browsingContext.topChromeWindow = second;   // ZenWindowSync moved the browser
+  actor.browsingContext.topChromeWindow = second;
   actor._setProcessingActive(false, "off", false);
   assert.equal(first.live.size, 0, "the caption clock is stopped where it runs");
   assert.equal(second.live.size, 1, "and an unrelated timer with the same id survives");
@@ -425,7 +422,6 @@ test("A window closed before delayed startup drops its startup observer", () => 
     "zen-turbo/zen-turbo.uc.js", "peekflow/peekflow.uc.js", "tab-router/tab-router.uc.js"]) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const wait = source.slice(source.lastIndexOf('Services.obs.addObserver(obs, "browser-delayed-startup-finished")'));
-    // Peekflow runs cleanup() on unload from the start, and cleanup() stops the wait.
     if (file === "peekflow/peekflow.uc.js") assert.match(source.slice(source.indexOf("function cleanup()")), /^[^]{0,120}stopWaiting\(\);/, file);
     else assert.match(wait, /^[^]{0,300}window\.addEventListener\("unload", stopWaiting, \{ once: true \}\)/, file);
     const stop = source.slice(source.indexOf("const stopWaiting"), source.indexOf("const stopWaiting") + 400);
@@ -439,7 +435,7 @@ test("Groupflow settles a folder already at its target without a glide", () => {
   const env = vm.createContext({ performance: { now: () => 0 }, markEdges: box => edges.push(box.scrollTop),
     window: { matchMedia: () => ({ matches: false }) },
     requestAnimationFrame: fn => frames.push(fn), cancelAnimationFrame: () => {} });
-  vm.runInContext(source.slice(source.indexOf("  const glides = new Map();"), source.indexOf("  // What is out of view.")) +
+  vm.runInContext(source.slice(source.indexOf("  const glides = new Map();"), source.indexOf("  function markEdges(box, scrolls, max) {")) +
     "\nthis.scrollBox = scrollBox; this.glides = glides;", env);
   const box = { top: 120, scrollHeight: 1000, clientHeight: 400, style: { setProperty() {} },
     get scrollTop() { return this.top; }, set scrollTop(v) { this.top = Math.max(0, Math.min(600, v)); } };

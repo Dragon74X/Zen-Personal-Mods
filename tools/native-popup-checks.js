@@ -1,4 +1,3 @@
-// Disposable Zen chrome only. No claim about Windows Mica or screen pixels.
 return (async () => {
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const check=(ok,message,data)=>{if(!ok)throw Error(message+': '+JSON.stringify(data));};
@@ -12,8 +11,6 @@ return (async () => {
   };
   const ss=Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService);
   const sheet=css=>{const uri=Services.io.newURI('data:text/css,'+encodeURIComponent(css));ss.loadAndRegisterSheet(uri,1);return uri;};
-  // Exact competing fill and stagger from Arc 2.0 at eaf001a7a2d9c797ba3af41fd50feefc657679b2:
-  // modules/chrome/general.css 41–68; modules/chrome/animations.css 341–402.
   const arc=`.menupopup-arrowscrollbox {
     box-shadow:none!important;
     background-color:var(--arc-menu-opacity-value,light-dark(rgb(255 255 255 / 0%),rgb(0 0 0 / 0%)))!important;
@@ -45,9 +42,7 @@ return (async () => {
     swatch.style.cssText='color-scheme:only '+scheme+';background:Canvas;color:CanvasText';
     return {menu,canvas:{fill:getComputedStyle(swatch).backgroundColor,color:getComputedStyle(swatch).color}};
   };
-  // Keep the root dark to reproduce a theme that ignores the old ui override.
   document.documentElement.style.setProperty('color-scheme','only dark','important');
-  // A fixed theme color must not replace the accessible system foreground.
   document.documentElement.style.setProperty('--panel-color','#161616');
   Services.prefs.setStringPref('zzglass.popups.opacity','37%');
   for(const order of ['arc-first','arc-last']) {
@@ -55,9 +50,6 @@ return (async () => {
     try {
       for(const mica of [true,false])for(const scheme of ['light','dark'])for(const mode of ['normal','reduced','contrast']) {
         Services.prefs.setBoolPref('test.mica',mica);
-        // Windows nsLookAndFeel returns alpha 153/255 for Menu with Mica.
-        // Exercise that native system-color input on Linux too; merely comparing
-        // the output to Menu would incorrectly accept a translucent fallback.
         for(const [pref,color] of [['ui.menu','#ffffff99'],['ui.menu.dark','#00000099']]) {
           if(mica)Services.prefs.setStringPref(pref,color);else Services.prefs.clearUserPref(pref);
         }
@@ -75,7 +67,6 @@ return (async () => {
             host.openPopupAtScreen(mozInnerScreenX+400,mozInnerScreenY+180,false);
             for(let n=0;n<40&&host.state!=='open';n++)await wait(25);
             check(host.state==='open','Popup did not open');
-            // Finite transitions are allowed to finish, never disabled for the test.
             await settle(host);
             const name=host===popup?'menu':'panel',paint=inspect(host);
             const key=name+enabled;

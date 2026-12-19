@@ -7,11 +7,6 @@
 (() => {
   "use strict";
 
-  // ---- single instance ---------------------------------------------------
-  // Sine has two injection paths and only one of them checks whether this
-  // script is already in the window, so a rebuild can install a second copy.
-  // Retire whatever is here, then claim the window. instance.retire is the
-  // pending startup observer until start() swaps in the real cleanup.
   const INSTANCE_KEY = "__zzunloadInstance";
   const previous = window[INSTANCE_KEY];
   try { previous?.retire?.(); } catch {}
@@ -20,10 +15,6 @@
 
   const P = "zzunload.";
 
-  // Types are CHECKED, never guessed by attempting reads. Calling
-  // getIntPref on a string pref (or getStringPref on a bool) throws
-  // NS_ERROR_UNEXPECTED, and Firefox logs every one even when it is
-  // caught -- and num() runs per tab per sweep, so that logs continuously.
   function prefNum(full, d) {
     const S = Services.prefs;
     let t;
@@ -45,8 +36,8 @@
   const bool = (k, d) => { try { return Services.prefs.getBoolPref(P + k, d); } catch { return d; } };
   const str  = (k, d) => { try { return Services.prefs.getStringPref(P + k, d); } catch { return d; } };
 
-  let timer = null;        // setInterval handle for the sweep loop
-  let kick  = null;        // setTimeout handle for the first sweep after a reschedule
+  let timer = null;
+  let kick  = null;
   let log = [];
   let sweeping = false, retired = false;
 
@@ -56,39 +47,21 @@
     if (bool("debug", false)) console.log("[TabUnloader]", msg);
   }
 
-  // browser.js defines SessionStore as a lazy window global.
   const sessionStore = () => typeof SessionStore === "undefined" ? null : SessionStore;
 
-  // Keep tabs when form protection is enabled but session state is unreadable.
-  // SessionStore records any field it considers changed -- which is far more
-  // than "text the user would lose". Measured on a real profile: YouTube stores
-  // its EMPTY comment textarea, Nexus stores 28 empty reply boxes,
-  // about:preferences stores ~300 checkboxes and dropdowns. Every one of those
-  // pinned a tab permanently under the old rule, which is why YouTube tabs
-  // never unloaded no matter how long they sat.
-  //
-  // What separates real work from that noise is the VALUE, not the key. A
-  // checkbox stores a boolean, a select stores an index or its option value, a
-  // touched-but-empty textarea stores "". Only a non-empty string is something
-  // a person typed and could lose.
   function meaningful(v) {
     if (typeof v === "string") return v.trim() !== "";
     if (Array.isArray(v)) return v.some(meaningful);
-    // Objects cover nested shapes such as contenteditable's { innerHTML }.
     if (v && typeof v === "object") {
-      // A <select> is stored as { selectedIndex, value }. Picking an option is
-      // a choice, not text you would lose, and its option string would
-      // otherwise read as typing -- which is how about:preferences ended up
-      // looking like 300 fields of unsaved work.
       if ("selectedIndex" in v) return false;
       return Object.values(v).some(meaningful);
     }
-    return false;                        // booleans and numbers are state, not text
+    return false;
   }
 
   function hasFields(fd) {
     if (!fd || typeof fd !== "object") return false;
-    if (meaningful(fd.innerHTML)) return true; // Firefox's designMode documents.
+    if (meaningful(fd.innerHTML)) return true;
     if (Object.values(fd.id || {}).some(meaningful)) return true;
     if (Object.values(fd.xpath || {}).some(meaningful)) return true;
     return Array.isArray(fd.children) && fd.children.some(hasFields);
@@ -104,8 +77,6 @@
     }
   }
 
-  // Two comma-separated URL-fragment lists, parsed once each; the pref
-  // observer drops only the changed list.
   const lists = {};
   function urlMatches(tab, prefKey) {
     const list = lists[prefKey] ??= str(prefKey, "").split(",").map(s => s.trim()).filter(Boolean);
@@ -117,13 +88,7 @@
   const formExempt = (tab) => urlMatches(tab, "forms-ignore-urls");
   const urlExcluded = (tab) => urlMatches(tab, "exclude-urls");
 
-  // ---- last tab per workspace --------------------------------------------
-  // Switching workspaces leaves the tab you were on selected in ITS
-  // workspace, so remembering the last tab selected in each workspace is
-  // exactly "the one you switched away from". Recorded on TabSelect, and
-  // dropped on TabClose so a closed tab cannot pass its protection on --
-  // the anchor is a specific tab, never a slot that something else fills.
-  const anchors = new Map();   // workspace id -> tab
+  const anchors = new Map();
 
   const workspaceOf = (tab) =>
     tab?.getAttribute?.("zen-workspace-id") ||
@@ -150,9 +115,6 @@
     return held === tab;
   }
 
-  // A workspace that already keeps a tab loaded because it is playing,
-  // in picture-in-picture or sharing has that tab to come back to, so its
-  // anchor need not hold a second one.
   function workspaceKeepsAnother(tab, cfg) {
     const ws = workspaceOf(tab);
     return allTabs().some(t => t !== tab && workspaceOf(t) === ws && !t.hasAttribute("pending") &&
@@ -160,9 +122,6 @@
        (cfg.sharing && t.hasAttribute("sharing"))));
   }
 
-  // whyKeep was reading a dozen prefs PER TAB. On a 73-tab window that is
-  // roughly nine hundred pref reads per sweep to decide something that does
-  // not change between tabs. Read them once and pass them down.
   function sweepConfig() {
     return {
       idleSec: Math.max(5, num("idle-seconds", 1800)),
@@ -183,7 +142,6 @@
     if (!tab || !tab.isConnected) return "gone";
     if (tab.closing) return "closing";
     if (tab.selected) return "active tab";
-    // Zen sets zenModeActive on the browser of a visible split or glance tab.
     if (tab.undiscardable || tab.linkedBrowser?.zenModeActive) return "browser-protected tab";
     if (tab.hasAttribute("pending")) return "already unloaded";
     if (!tab.linkedBrowser) return "no browser";
@@ -203,7 +161,6 @@
     if (cfg.split && (tab.hasAttribute("split-view") ||
         tab.group?.hasAttribute("split-view-group"))) return "split view";
     if (urlExcluded(tab)) return "url excluded";
-    // Last: SessionStore.getTabState() serialises the tab's whole state.
     if (cfg.forms && !formExempt(tab) && hasFormData(tab))
       return "unsubmitted form data";
 
@@ -211,33 +168,18 @@
   }
 
   function allTabs() {
-    // Native tabs all have this class. Querying the document includes every
-    // workspace and Glance; gBrowser.tabs covers only the current workspace.
-    // Zen's library clones each strip; those clones are not tabs.
     return [...document.querySelectorAll(".tabbrowser-tab:not(zen-library *)")];
   }
   const loadedCount = (tabs = allTabs()) => tabs.filter(t => !t.hasAttribute("pending") && !t.closing).length;
 
-  // Deferring on Zen's animation markers has to be BOUNDED. Zen sets
-  // animating-background from more than one code path but removes it from only
-  // one, and its own source calls the animation "stuck" as a known hazard
-  // (desktop issue 9334) -- it races a timeout against it for exactly that
-  // reason. An unbounded wait means one stuck attribute silently retires the
-  // unloader for the rest of the session, which looks identical to the mod
-  // being broken. Past the cap, sweep anyway: a little animation stutter is a
-  // far better failure than never unloading again.
   const MAX_DEFER_MS = 10000;
   let deferredSince = 0, deferredTimer = null;
-  // Zen marks a trackpad swipe on the tab scroller (ZenSpacesSwipe.mjs) and a
-  // workspace slide on #navigator-toolbox, never on :root.
   const swiping = () => !!document.getElementById?.("tabbrowser-arrowscrollbox")?.hasAttribute("swipe-gesture");
   const sliding = () => !!document.getElementById?.("navigator-toolbox")?.hasAttribute("animating-background") || swiping();
 
   async function sweep(scope = null) {
     const manual = !!scope;
     if (sweeping || retired || (!manual && !bool("enabled", false))) return;
-    // discardBrowser during a workspace slide or swipe adds to its stutter,
-    // so wait for it to end, for up to MAX_DEFER_MS.
     if (!manual && sliding()) {
       if (!deferredSince) deferredSince = Date.now();
       const waited = Date.now() - deferredSince;
@@ -259,15 +201,6 @@
     if (floor > 0) budget = Math.min(budget, Math.max(0, loadedCount(tabs) - floor));
     if (budget <= 0) { note(`sweep: budget 0 (floor ${floor}); nothing to do`); return; }
 
-    // Oldest first, then stop as soon as the budget is filled.
-    //
-    // This used to run whyKeep() over EVERY tab, sort the survivors, and
-    // unload the oldest few -- so on a 73-tab window it paid for 73 full
-    // evaluations, including 73 SessionStore.getTabState() serialisations,
-    // to unload at most five tabs. Sorting by age first and evaluating
-    // lazily gives exactly the same tabs: the oldest N eligible is the same
-    // set whether you filter then sort, or sort then take the first N that
-    // pass. It just stops doing the work once it has them.
     const cfg = sweepConfig();
     if (manual) cfg.idleSec = 0;
     const byAge = tabs
@@ -283,7 +216,6 @@
         examined++;
         if (whyKeep(tab, now, cfg) !== null) continue;
         try {
-          // Firefox's native unloader flushes current form/session state first.
           await gBrowser.prepareDiscardBrowser(tab);
           if (retired || (!manual && !bool("enabled", false))) break;
           const latest = sweepConfig();
@@ -310,31 +242,18 @@
   function reschedule(firstDelay = 500) {
     clearTimeout(deferredTimer); deferredTimer = null; deferredSince = 0;
     if (timer) { clearInterval(timer); timer = null; }
-    // A pending first sweep from a previous reschedule must be dropped too,
-    // or toggling settings quickly queues one sweep per toggle.
     if (kick) { clearTimeout(kick); kick = null; }
     if (!bool("enabled", false)) { note("disabled"); return; }
     const every = Math.max(2, num("check-seconds", 60));
     timer = setInterval(sweep, every * 1000);
     note(`running every ${every}s, idle threshold ${Math.max(5, num("idle-seconds", 1800))}s, ` +
       `cap ${num("max-per-sweep", 5)}/sweep, floor ${num("keep-loaded", 0)}`);
-    // Do not make the user wait a whole interval to see the first result --
-    // but do not land the first sweep in the middle of session restore
-    // either. At startup Zen is still rebuilding tabs, and a sweep there
-    // competes with it for the main thread at the worst possible moment.
-    // A settings change still gets near-instant feedback.
     kick = setTimeout(() => { kick = null; sweep(); }, Math.max(0, firstDelay));
   }
 
-  // Arc 2.0 unloads on its own timer and can close unloaded tabs ("auto
-  // clean"), ignoring every exclusion here. While unloading is on and the
-  // switch is on, those are set to off; the values found are saved and put
-  // back when either goes off. Only settings Arc has written are touched,
-  // and one changed by hand since is left alone.
   const ARC = [["arc-tab-auto-unload", "0"], ["arc-tab-auto-unload-pinned", false],
                ["arc-tab-auto-clean", "0"], ["arc-tab-auto-clean-pinned", false]];
-  const ARC_SAVED = "zzunload-saved.arc";           // outside P: not a setting
-  // release: Tab Unloader is being disabled or removed, so Arc gets its settings back.
+  const ARC_SAVED = "zzunload-saved.arc";
   function syncArc(release = false) {
     if (!release && Services.wm.getMostRecentWindow("navigator:browser") !== window) return;
     const S = Services.prefs, on = !release && bool("enabled", false) && bool("other.arc", true);
@@ -378,9 +297,6 @@
     return [...group.tabs].some(tab => whyKeep(tab, Date.now(), cfg) === null);
   }
   const folderItems = new Set();
-  // While a folder menu with items is open, these tab changes can make an item
-  // ineligible, and updateFolderMenu() then removes it. A submenu's
-  // popuphidden bubbles to the menu, hence the target check.
   const FOLDER_EVENTS = ["TabClose", "TabSelect", "TabAttrModified", "TabBrowserDiscarded"];
   let folderPopup = null;
   function watchFolderMenu(popup) {
@@ -423,10 +339,6 @@
     add("unload-folder", "Unload eligible tabs in folder", () => canUnloadFolder(group), () => sweep(group));
     if (folderItems.size) watchFolderMenu(popup);
   }
-  // "Keep loaded" on the tab menu: Firefox's own undiscardable flag, which
-  // this mod's sweeps and Firefox's low-memory unloader both honour. It is
-  // not saved with the session, so it lasts until the window closes. An
-  // explicit unload you choose yourself still unloads.
   const KEEP = "zzunload-keep";
   let keepItem = null;
   const menuTabs = () => {
@@ -440,12 +352,9 @@
     const tabs = menuTabs().filter(t => !t.closing);
     keepItem.hidden = !tabs.length;
     if (!tabs.length) return;
-    // The state reads in the label as well as the check, which some menu
-    // themes do not draw.
     const on = tabs.every(kept), some = !on && tabs.some(kept);
     keepItem.setAttribute("checked", String(on));
     keepItem.setAttribute("label", `Keep Loaded: ${on ? "On" : some ? "Some" : "Off"}`);
-    // Firefox or another add-on may hold a tab loaded itself; leave those be.
     keepItem.disabled = tabs.every(t => t.undiscardable && !t.hasAttribute(KEEP));
   }
   function toggleKeep() {
@@ -482,12 +391,9 @@
     try { addKeepItem(); } catch (e) { note(`keep-loaded menu failed: ${e}`); }
     Services.prefs.addObserver(P, observer);
     try { syncArc(); } catch (e) { note(`arc sync failed: ${e}`); }
-    // Seed from the tab that is already selected, so the current
-    // workspace is protected before any switch happens.
     try { if (gBrowser.selectedTab) onTabSelect({ target: gBrowser.selectedTab }); } catch {}
     gBrowser.tabContainer.addEventListener("TabSelect", onTabSelect);
     gBrowser.tabContainer.addEventListener("TabClose", onTabClose);
-    // Startup: hold the first sweep well clear of session restore.
     reschedule(FIRST_SWEEP_MS);
 
     window.TabUnloader = {
@@ -502,7 +408,6 @@
           verdict: whyKeep(t, now, cfg) ?? "ELIGIBLE",
         }));
       },
-      // Which tab is currently protected in each workspace.
       anchors: () => Object.fromEntries(
         [...anchors].map(([ws, t]) => [ws, t?.label ?? "(gone)"])),
       settings: () => ({
@@ -518,7 +423,6 @@
     };
     note("loaded");
 
-    // Sine cleanup and window unload can both run; retire this copy once.
     const cleanup = () => {
       if (retired) return;
       retired = true;
@@ -536,36 +440,11 @@
       try { clearTimeout(kick); kick = null; } catch {}
     };
     window.addEventListener("unload", cleanup, { once: true });
-    // Registered with Sine, so an update re-injects this script live, no
-    // restart: Sine calls cleanup, then loads the new file into the same
-    // window, and the instance guard at the top retires whatever copy is
-    // still here. Safe now that start() is contained and the top level
-    // does nothing that can throw; the DOM unload listener above still
-    // releases everything when the window closes.
-    // A release (disable or removal) also gives Arc its settings back and
-    // clears the Keep Loaded marks. An update or a closing window keeps both:
-    // the next copy re-applies them.
     try { window.addUnloadListener?.(() => { cleanup(); if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-tab-unloader") === "release") { try { syncArc(true); } catch {} try { removeKeepItem(true); } catch {} } }); } catch {}
     instance.retire = cleanup;
   }
 
 
-  // ---- declared defaults --------------------------------------------------
-  // Sine does not write the defaults declared in preferences.json into the
-  // profile. manager.sys.mjs says so outright: "TODO: Apply default
-  // preferences." So an unset pref reads as whatever the READER falls back
-  // to, and the readers disagree with each other.
-  //
-  // A mod's own reader falls back one way (this script's bool(name, true)),
-  // Sine's settings panel another (getBoolPref(name, false) when deciding
-  // whether a conditioned row shows), and a -moz-pref() media query in the
-  // stylesheet a third. Each is reasonable alone; together they produce a mod
-  // behaving as if a setting is on while every row it governs is hidden as if
-  // it were off.
-  //
-  // Writing each declared default once, and only when the pref has never
-  // been set, removes the disagreement for all three at once. Nothing that
-  // was already chosen is touched.
   const MOD_ID = "zz-tab-unloader";
   async function seedDefaults() {
     let declared;
@@ -581,7 +460,7 @@
       const value = pref?.defaultValue;
       if (!name || !name.startsWith(P) || value === undefined || value === null) continue;
       try {
-        if (S.getPrefType(name) !== S.PREF_INVALID) continue;   // already chosen
+        if (S.getPrefType(name) !== S.PREF_INVALID) continue;
         if (typeof value === "boolean") S.setBoolPref(name, value);
         else if (typeof value === "number") S.setIntPref(name, value);
         else if (typeof value === "string") S.setStringPref(name, value);
@@ -589,13 +468,6 @@
     }
   }
 
-  // ---- startup ------------------------------------------------------------
-  // browser-delayed-startup-finished fires once. A script injected after it
-  // -- Sine's rebuild path does that -- would wait forever, so the observer
-  // is backed by a bounded poll and startOnce() makes whichever loses a
-  // no-op. start() is wrapped: a throw here escapes into Sine's injection
-  // loop, which does not catch, and every mod queued after this one is never
-  // injected.
   let started = false;
   let waitTimer = null;
   let obs = null;
@@ -608,13 +480,9 @@
     if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
   };
 
-  // Seed before starting where possible. start() reads prefs immediately, so
-  // a mod that starts first would run one session on the wrong fallbacks.
   seedDefaults().catch(() => {});
 
   const startOnce = () => {
-    // A newer copy of this script may have claimed the window while this one
-    // was waiting; that copy owns the registrations, so this one stays quiet.
     if (started || window[INSTANCE_KEY] !== instance) return;
     started = true;
     stopWaiting();
@@ -623,18 +491,11 @@
     }
   };
 
-  // Read through the window first, then the bare global. A sub-script loaded
-  // with the window as its target sees the same object either way, but that
-  // is a property of how Sine loads us, not a guarantee -- and reading only
-  // one of the two is how this check silently returns false in a window that
-  // is in fact ready.
   const windowReady = () => {
     try { return !!(window.gBrowserInit ?? gBrowserInit)?.delayedStartupFinished; }
     catch { return false; }
   };
 
-  // Until start() swaps in the real cleanup, releasing this copy means
-  // dropping whatever it is waiting on.
   instance.retire = stopWaiting;
 
   if (windowReady()) {
@@ -644,13 +505,8 @@
       if (topic === "browser-delayed-startup-finished" && subject === window) startOnce();
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
-    // A window closed before delayed startup never fires the topic, and the
-    // observer service would keep this whole window alive for the session.
     window.addEventListener("unload", stopWaiting, { once: true });
 
-    // The backstop. In the failure above the window is ALREADY past delayed
-    // startup, so the first tick starts the mod half a second later. Bounded,
-    // because a window that never gets there is not one this mod belongs in.
     const deadline = Date.now() + 60000;
     waitTimer = setInterval(() => {
       if (windowReady()) startOnce();

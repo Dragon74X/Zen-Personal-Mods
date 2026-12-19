@@ -1,17 +1,8 @@
-// Identical copy shipped with each mod so every folder installs independently.
-// Sine fb0bd4c: updateMods runs processModUpdate concurrently, but syncModData
-// stages every host-repository mod through the same sine-mods/temp directory.
-// Keep this in a background module: queues must outlive any browser window.
-// Sine already registers sine-mods as chrome://sine/content/. Its generated
-// chrome sheet instead imports file URLs, where stroked context-fill SVGs
-// (including CMI ZenUI) paint nothing with the default SVG content policy.
 export function fixChromeStylesheetImports(utils, { IOUtils, PathUtils } = globalThis) {
   if (utils.__zenPersonalModsChromeImports || !utils.chromeFile || !utils.modsDir ||
       !IOUtils?.writeUTF8 || !PathUtils?.toFileURI) return false;
   const prefix = `@import "${PathUtils.toFileURI(utils.modsDir)}/`;
   const write = IOUtils.writeUTF8;
-  // ponytail: only Sine's generated chrome entrypoint; remove when upstream
-  // emits chrome imports. Content sheets, external URLs and ordering stay native.
   IOUtils.writeUTF8 = function (file, source, ...args) {
     if (file === utils.chromeFile && typeof source === "string")
       source = source.replaceAll(prefix, '@import "chrome://sine/content/');
@@ -27,21 +18,18 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
   const names = ["updateMods", "processModUpdate", "installMod", "syncModData"];
   if (names.some(name => typeof manager[name] !== "function") ||
       typeof utils.getModPreferences !== "function" || typeof utils.getMods !== "function") return false;
-  // Do not wrap an engine that no longer uses the shared staging path.
   if (!/PathUtils\.join\(\s*utils\.modsDir,\s*["']temp["']\s*\)/.test(
     Function.prototype.toString.call(manager.syncModData))) return false;
 
   const original = Object.fromEntries(names.map(name => [name, manager[name]]));
   const getPrefs = utils.getModPreferences;
   const writes = new Set();
-  // ponytail: serialize engine operations while Sine has one shared temp path;
-  // remove this guard when upstream uses transaction-local staging directories.
   const serial = () => {
     let tail = Promise.resolve();
     const enqueue = job => {
       const result = tail.then(job);
-      tail = result.catch(() => {}); // A failed operation must not block the next.
-      return result;               // The caller still receives the rejection.
+      tail = result.catch(() => {});
+      return result;
     };
     enqueue.drain = () => tail;
     return enqueue;
@@ -49,9 +37,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
   const operations = serial();
   const updates = serial();
   let batchErrors = null;
-  // Sine's settings caller clears its busy paragraph only on success. Track
-  // its actual paragraph, so an older request cannot overwrite a newer one.
-  // ponytail: retire when the upstream settings caller handles rejection.
   const indicators = new Map();
   function attachSettings(win) {
     const doc = win?.document;
@@ -59,15 +44,11 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     if (!indicator || indicators.has(indicator)) return;
     indicators.set(indicator, null);
     win.addEventListener("unload", () => indicators.delete(indicator), { once: true });
-    // Sine registers only the initializer. Zen 1.24 also looks up the module
-    // when navigating. Use the native registrar and retain Sine's initializer.
     const sine = win.gCategoryInits?.get("paneSineMods");
     if (sine && win.gCategoryModules && !win.gCategoryModules.has("paneSineMods")) {
       if (typeof win.register_module === "function") win.register_module("paneSineMods", sine);
       else win.gCategoryModules.set("paneSineMods", sine);
     }
-    // Search initializes every pane, including the marketplace Sine removed.
-    // Leave the real marketplace alone wherever its tab or backend still exists.
     const retired = win.gCategoryInits?.get("paneZenMarketplace");
     const browser = win.browsingContext?.topChromeWindow;
     if (retired && browser && !browser.gZenMods && !win.gZenMods &&
@@ -81,8 +62,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       return load.call(this, win, ...args);
     };
   }
-  // Queue before updateMods/installMod read mods.json, preventing stale copies
-  // from separate user actions overwriting each other's installed-mod entries.
   manager.updateMods = function (...args) {
     const waiting = [];
     for (const [indicator, previous] of indicators) {
@@ -116,14 +95,8 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
   };
   manager.processModUpdate = function (...args) {
     return updates(async () => {
-      // Earlier mods may have installed dependencies absent from the batch's
-      // original registry snapshot. Preserve those entries in the next write.
       try {
         args[1] = await utils.getMods();
-        // Sine compares only updatedAt. Several store entries never get one,
-        // or change version without a new date, so they never update. For
-        // store mods, only a newer version may supply a missing/stale date.
-        // A cached older store entry must not undo an installed correction.
         const [mod, , store] = args, entry = mod?.origin === "store" && store?.[mod.id];
         if (entry?.version && mod.version && entry.version !== mod.version &&
             Services?.vc?.compare(entry.version, mod.version) > 0 &&
@@ -134,14 +107,11 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       }
       catch (error) {
         if (!batchErrors) throw error;
-        // Let native Promise.all await producers still fetching marketplace
-        // data before releasing the outer operation queue; report afterward.
         batchErrors.push(error);
         return { changed: false };
       }
     });
   };
-  // These UI actions also write mods.json and can overlap auto-updates.
   for (const name of ["removeMod", "toggleTheme"]) {
     const fn = manager[name];
     if (typeof fn !== "function") continue;
@@ -152,9 +122,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       });
     };
   }
-  // Native extraction owns the shared staging path; this transaction owns
-  // backup lifetime. A completed copy is the only evidence of a valid backup.
-  // Keep it through relocation, dependency installation and registry commit.
   const transactions = new Map();
   const snapshots = new WeakMap();
   const registryWrites = serial();
@@ -195,7 +162,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     };
     IOUtils.writeJSON = function (file, value, ...args) {
       if (file !== utils.modsDataFile) return nativeIO.writeJSON(file, value, ...args);
-      // Includes Sine's Disable updates button, which bypasses manager methods.
       const before = snapshots.get(value);
       const intended = clone(value);
       return registryWrites(async () => {
@@ -207,8 +173,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
           const folder = transaction.folder;
           const required = new Set([mod.preferences, ...Object.values(mod.style || {}), ...Object.keys(mod.scripts || {})].filter(Boolean));
           for (const name of required) {
-            // Sine stores archive-relative paths with '/'. Gecko join() takes
-            // individual components; passing a nested name as one leaf fails.
             const parts = typeof name === "string" ? name.split("/") : [];
             if (!parts.length || parts.at(-1) === "." || parts.some(p =>
               !p || /[\\:\x00-\x1f]/.test(p) || (p !== "." && /[. ]$/.test(p))))
@@ -219,7 +183,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
               throw new Error(`Invalid preferences: ${transaction.id}`);
           }
           if (transaction.hadPreferences && !mod.preferences) throw new Error(`Missing preferences: ${transaction.id}`);
-          // Updating code must not reset the user's install controls.
           for (const key of ["enabled", "no-updates"]) if (Object.hasOwn(current[transaction.id] || {}, key)) merged[transaction.id][key] = current[transaction.id][key];
         }
         await nativeIO.writeJSON(file, merged, ...args);
@@ -231,9 +194,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     };
   }
   manager.syncModData = function (...args) {
-    // Native sync starts sibling dependencies with Promise.all. Serialize
-    // siblings inside this transaction; each child gets its own queue for
-    // grandchildren, avoiding both shared-temp races and recursive deadlock.
     const dependencies = serial();
     const receiver = Object.create(this);
     receiver.installMod = (...childArgs) =>
@@ -268,8 +228,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       } finally {
         if (transaction) {
           transactions.delete(backup);
-          // Failed backup creation never touched the installed folder. Failed
-          // restoration retains the complete backup for recovery, even on retry.
           if (transaction.phase !== "recovery-required") {
             try { await nativeIO.remove(backup, { recursive: true, ignoreAbsent: true }); }
             catch (error) { console.warn(`[Zen Personal Mods] Retained backup at ${backup}:`, error); }
@@ -283,14 +241,9 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     return result;
   };
   utils.getModPreferences = async function (...args) {
-    // A settings/style rebuild can read while syncModData has temporarily
-    // removed the installed folder. Wait for replacements, never hide errors.
     while (writes.size) await Promise.allSettled([...writes]);
     return getPrefs.apply(this, args);
   };
-  // Sine invokes identical callbacks for window close, rebuild and removal.
-  // Carry the actual lifetime through those entrypoints; a browser preference
-  // belongs to the installed feature, not to the window receiving cleanup.
   if (manager.removeListenersForDOM && manager.removeUnloadListeners && manager.triggerUnloadListener) {
     const close = manager.removeListenersForDOM, unload = manager.removeUnloadListeners;
     const replace = manager.triggerUnloadListener;
@@ -314,19 +267,10 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       finally { reasons(window).delete(id); }
     };
   }
-  // All standalone copies share one owner. The recovery check can distinguish
-  // this revision from an older guard still resident until browser restart.
-  // Deliberately session-scoped: no window unload may abandon pending updates.
   Object.defineProperty(manager, marker, { value: 2 });
   return true;
 }
 
-// Sine builds each settings row before adding it to the page, and checks the
-// row's conditions at that moment, when the row cannot be found yet. So every
-// conditional row shows when a mod's settings open, until one of the settings
-// it depends on changes. Sine's own observers stay registered and handle
-// later changes; check visibility once more when the row is on the page,
-// with the same rules (preferences.sys.mjs), registering nothing.
 const holds = cond => {
   const c = cond.if || cond.not, P = Services.prefs;
   const v = typeof c.value === "boolean" ? P.getBoolPref(c.property, false)
@@ -339,7 +283,6 @@ const allHold = (conditions, operator = "AND") => {
   const results = list.map(c => c.if || c.not ? holds(c) : c.conditions ? allHold(c.conditions, c.operator || "AND") : false);
   return operator === "OR" ? results.some(Boolean) : results.every(Boolean);
 };
-// Restrict presentation to metadata returned for these independently installable mods.
 const settingScopes = new Map([
   ["zz-download-prompt", "zzdl."], ["zz-glassflow", "zzglass."],
   ["zz-glassflow-library", "zzlib."], ["zz-groupflow", "zzgroup."],
@@ -366,7 +309,6 @@ export function storedSettingValue(property, value, previous) {
   if (!/^\s*(?:\d+(?:\.\d*)?|\.\d+)\s*%?\s*$/.test(value)) return null;
   const n = parseFloat(value);
   if (n < 0 || n > 100) return null;
-  // Keep previously stored CSS percentages; raw fraction consumers keep fractions.
   return fractionSettings.has(property)
     ? String(previous).includes("%") ? `${n}%` : String(Number((n / 100).toFixed(10)))
     : String(n);
@@ -397,8 +339,6 @@ const settingCSS = `
 .zzsettings-dialog .zzsettings-row > textarea { min-height: 8em; resize: vertical; white-space: pre-wrap; }
 .zzsettings-dialog .zzsettings-rules { flex-direction: column; align-items: stretch; }
 .zzsettings-dialog .zzsettings-rules > :is(.zzsettings-copy, textarea) { flex: auto; width: 100%; }
-/* Zen replaces the native track accent without its contrasting dot colour.
-   Keep Firefox's paired primary-button tokens and native control geometry. */
 .zzsettings-dialog moz-toggle {
   --toggle-background-color-pressed: var(--button-background-color-primary);
   --toggle-background-color-pressed-hover: var(--button-background-color-primary-hover);
@@ -436,21 +376,14 @@ const settingCSS = `
 }
 `;
 
-// One registry per settings document. No timer/polling, and one observer per
-// watched preference, shared by value bindings and conditional rows.
 function settingsDocument(window, retire) {
   const { document } = window, entries = new Set(), watched = new Map();
-  // One native top-layer tooltip avoids clipping inside Sine's scrolling dialog.
-  // Original help stays visually hidden in each control's accessible description.
   const tooltip = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
   tooltip.className = "zzsettings-tooltip"; tooltip.popover = "auto"; tooltip.setAttribute("aria-hidden", "true");
   let hideTimer = 0;
   const hideHelp = () => { window.clearTimeout(hideTimer); hideTimer = 0; if (tooltip.matches(":popover-open")) tooltip.hidePopover(); tooltip.remove(); };
   const helpRow = node => node?.closest?.(".zzsettings-dialog .zzsettings-described");
   const labelOf = row => row.querySelector(".zzsettings-name") || row.querySelector("moz-toggle")?.labelEl;
-  // The "i" (CSS-drawn after the name) sits just past the end of the name's
-  // last line: 6px out, 13px wide. Hovering it, with 4px to spare, is what
-  // shows the help; the rest of the row is left to its controls.
   const iconOf = row => {
     const label = labelOf(row);
     if (!label) return null;
@@ -464,7 +397,6 @@ function settingsDocument(window, retire) {
   const within = (box, event) => !!box && event.clientX >= box.left && event.clientX <= box.right &&
     event.clientY >= box.top && event.clientY <= box.bottom;
   const stay = () => { window.clearTimeout(hideTimer); hideTimer = 0; };
-  // Leaving the "i" for the help itself keeps it open; leaving both closes it.
   const hideSoon = () => { if (!hideTimer && tooltip.isConnected) hideTimer = window.setTimeout(() => { hideTimer = 0; hideHelp(); }, 250); };
   const showHelp = row => {
     stay();
@@ -518,7 +450,6 @@ function settingsDocument(window, retire) {
   const style = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
   style.textContent = settingCSS; document.documentElement.append(style);
   return entry => {
-    // Called after Sine appends the row, so first-open conditions use mounted DOM.
     if (!entry.row.isConnected) { entry.dispose(); return; }
     const card = entry.row.closest(".sineItem");
     if (card?.getAttribute("mod-id") !== entry.mod) { entry.dispose(); return; }
@@ -562,8 +493,6 @@ function presentSetting(pref, row, window, manager, mod, mount) {
     row.style.removeProperty("font-size"); row.style.removeProperty("margin");
     row.classList.remove("zzsettings-row");
   } else if (pref.type === "checkbox") {
-    // Replacing the ROW drops Sine's anonymous parent click handler, as well
-    // as the checkbox's native event ownership. There is exactly one writer.
     row = row.cloneNode(false); row.removeAttribute("checked");
     row.className = "zzsettings-row zzsettings-boolean";
     const toggle = el("moz-toggle", ""), state = el("span", "zzsettings-state");
@@ -573,8 +502,6 @@ function presentSetting(pref, row, window, manager, mod, mount) {
     syncValue = () => { toggle.pressed = !!read(); state.textContent = toggle.pressed ? "On" : "Off"; };
     syncValue();
     on(toggle, "toggle", () => { if (toggle.disabled || !row.isConnected) return; Services.prefs.setBoolPref(pref.property, toggle.pressed); restart(); });
-    // Native graphic stays its original size; surrounding 44px hit area
-    // forwards only otherwise-unhandled pointer clicks to the native button.
     on(toggle, "click", event => {
       if (toggle.disabled || event.defaultPrevented || event.composedPath().some(n => n.localName === "button" || n.localName === "label" || n === description)) return;
       const b = toggle.buttonEl?.getBoundingClientRect();
@@ -589,8 +516,6 @@ function presentSetting(pref, row, window, manager, mod, mount) {
     const converted = fractionSettings.has(pref.property) || pref.property === "zzrouter.nexus-banner-opacity";
     const rules = pref.property === "zzrouter.rules";
     if (pref.type === "dropdown") {
-      // Firefox's XUL combobox discards aria-describedby while closed. A native
-      // HTML select exposes the name, inline help and default without a custom menu.
       const old = control; control = el("select", "");
       for (const option of pref.options) {
         const choice = el("option", "", option.label + (option.value === pref.defaultValue ? " — Default" : ""));
@@ -621,7 +546,6 @@ function presentSetting(pref, row, window, manager, mod, mount) {
           else if (!result.valid) message = result.errors.map(e => `Line ${e.line}, entry ${e.entry}: ${e.message}`).join("\n");
         } else {
           value = storedSettingValue(pref.property, value, read());
-          // Existing CSS expressions remain valid for CSS opacity consumers.
           if (value === null && fractionSettings.has(pref.property) && /^(?:calc|var|clamp|min|max)\(/.test(control.value.trim()) && window.CSS.supports("opacity", control.value)) value = control.value;
           if (value === null) message = "Enter an opacity from 0% to 100%.";
         }
@@ -640,7 +564,6 @@ function presentSetting(pref, row, window, manager, mod, mount) {
       const value = read();
       if (pref.type === "dropdown") {
         const match = pref.options.find(o => String(o.value) === String(value));
-        // Preserve unknown/empty saved values without selecting or writing a replacement.
         let saved = control.querySelector("[data-zzsettings-saved]");
         if (match) saved?.remove();
         else {
@@ -689,10 +612,6 @@ export function fixSettingsConditions(manager, utils) {
     parsePref(pref, ...rest) {
       const window = rest[1], mod = owners.get(pref);
       if (mod) {
-        // Sine mutates labels. Keep source metadata intact and let its original
-        // parser initialize defaults and bind unchanged text inputs.
-        // Conditions use the document registry instead of leaking Sine's
-        // per-row observers across rebuilds; no second observer is installed.
         const parsed = { ...pref, conditions: undefined };
         const row = prefs.parsePref(parsed, ...rest);
         if (!row) return row;
@@ -726,8 +645,6 @@ if (typeof ChromeUtils !== "undefined") {
       console.info("[Zen Personal Mods] Sine update guard skipped: engine does not match the shared-temp implementation.");
     }
     fixSettingsConditions(manager, utils);
-    // Sine checks for updates only at launch. Check again every few hours,
-    // honouring its auto-update setting; one timer however many copies load.
     const timer = "__zenPersonalModsUpdateTimer";
     if (!manager[timer]) {
       const { setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");

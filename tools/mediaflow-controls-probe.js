@@ -1,6 +1,3 @@
-// Run once in Zen's Browser Console, then try Play/Pause, Back and Forward.
-// Records DOM-delivered presses/releases even without a click or preview target.
-// Copies once after 30 seconds, after removing its temporary observers.
 (() => {
   const win = Services.wm.getMostRecentWindow("navigator:browser");
   if (!win) throw new Error("No browser window found");
@@ -39,7 +36,6 @@
     const id = win.setTimeout(() => { timers.delete(id); if (!stopped) fn(); }, ms);
     timers.add(id);
   };
-  // Forward every call unchanged; restore the exact prior property descriptor.
   function observeMethod(target, name, observe) {
     if (!target || typeof target[name] !== "function") return;
     const original = target[name], descriptor = Object.getOwnPropertyDescriptor(target, name);
@@ -127,7 +123,6 @@
   }
   const instance = { stop };
   win.__zzmfControlProbe = instance;
-  // Report the installed version, not a claim about cached actor versions.
   (async () => {
     const resources = Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
     const uri = Services.io.newURI(resources.resolveURI(Services.io.newURI("resource://zz-mediaflow/theme.json")));
@@ -142,7 +137,6 @@
   }));
   if (observed?.error) add("observer-unavailable", observed);
   const input = event => {
-    // No target filter: a moving/hidden preview can expose another chrome node.
     const x = event.clientX, y = event.clientY;
     const hit = Number.isFinite(x) && Number.isFinite(y) ? doc.elementFromPoint(x, y) : null;
     add(event.type, { target: nodeName(event.target), hit: nodeName(hit),

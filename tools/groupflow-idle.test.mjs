@@ -1,4 +1,3 @@
-// Groupflow's idle tabs, run on the production source with tab and folder fakes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load } from "./harness.mjs";
@@ -66,19 +65,16 @@ test("A folder's tabs go idle after the set time unloaded, or when sent; idle on
   assert.deepEqual(state(current), [false, false], "nor the selected one");
   assert.equal(e.box.children.length, 1, "one row at the bottom of the folder");
   assert.equal(e.box.children[0].textContent, "Idle · 1");
-  // Sent by hand: idle and unloaded at once.
   idle.api.sendToIdle([loadedOld]); e.flush();
   assert.deepEqual(state(loadedOld), [true, true]);
   assert.ok(loadedOld.hasAttribute("pending"), "unloaded too");
   assert.equal(e.box.children[0].textContent, "Idle · 2");
-  // The row shows them, the folder unfolded or not.
   e.group.toggleAttribute("zzgf-show-idle", true); idle.api.keepVisible([], true); e.flush();
   assert.deepEqual(state(old), [true, false]);
   assert.equal(e.box.children[0].textContent, "Idle · 2");
-  // Keep visible exempts; opening a tab brings it out.
   idle.api.keepVisible([old], true); e.flush();
   assert.deepEqual(state(old), [false, false]);
-  e.ctx.gBrowser.selectedTab = loadedOld; loadedOld.lastAccessed = 1e12;   // Firefox stamps it when shown
+  e.ctx.gBrowser.selectedTab = loadedOld; loadedOld.lastAccessed = 1e12;
   e.listeners.get("tc:TabSelect")({ target: loadedOld }); e.flush();
   assert.deepEqual(state(loadedOld), [false, false], "selected, and no longer sent");
   e.ctx.gBrowser.selectedTab = current; e.listeners.get("tc:TabSelect")({ target: current }); e.flush();

@@ -1,4 +1,3 @@
-// Execute production functions with browser API fakes; no browser/profile IO.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -125,7 +124,7 @@ test("synchronous fetch failure leaves no timeout or second completion", async (
   e.NetUtil.open = () => { throw new Error("setup failed"); };
   e.h.fetchAnon("https://example.com", 0, body => { assert.equal(body, null); completions++; });
   assert.equal(e.c.timers.size, 0);
-  assert.equal(completions, 1); // Shared transport owns one failure completion.
+  assert.equal(completions, 1);
 });
 
 test("timeout and later network completion invoke callback once", async () => {
@@ -193,7 +192,6 @@ async function turboEnv({ privateWindow = false, rows = Promise.resolve([]), fai
     prefHasUserValue: k => values.has(k), addObserver() {}, removeObserver() {},
   };
   const tabContainer = element(), root = element(), scroller = element(), toolbox = element(), NetUtil = {};
-  // Four workspace strips (the first active) and one essentials strip.
   const spaces = [0, 1, 2, 3].map(i => Object.assign(element(), { localName: "zen-workspace", id: "space" + i }));
   spaces[0].setAttribute("active", "true");
   const essentials = [Object.assign(element(), { localName: "hbox" })], observed = [];
@@ -260,7 +258,6 @@ test("Turbo purge invalidates a pending history query", async () => {
   assert.equal(e.connects.length, 0);
 });
 
-// Firefox already preconnects hovered tabs and page links; Turbo adds no hover warmup.
 test("Turbo leaves tab and page-link hover warmup to Firefox", async () => {
   const e = await turboEnv(), original = e.w.XULBrowserWindow.setOverLink;
   e.h.start();
@@ -276,7 +273,7 @@ test("Turbo connects to a link you rest on (not one you sweep past), in its cont
   const e = await turboEnv(); e.h.start();
   const fire = url => { for (const fn of e.w.listeners?.("OverLink") ?? []) fn({ detail: { url } }); };
   e.h.onOverLink({ detail: { url: "https://swept.example/" } });
-  e.h.onOverLink({ detail: { url: "" } });                       // pointer moved on
+  e.h.onOverLink({ detail: { url: "" } });
   for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); }
   assert.equal(e.connects.length, 0, "a link swept past is not contacted");
   e.h.onOverLink({ detail: { url: "http://plain.example/" } });
@@ -508,8 +505,6 @@ test("Router container changes preserve forms, history, POSTs and vetoed closes"
 });
 
 test("Router never reopens a folder's page tab in another container", async () => {
-  // Groupflow turns the page tab's close into an unload: the old tab stayed,
-  // the replacement was dropped, and the page reloaded and was replaced again.
   const calls = [], fresh = tab("https://www.youtube.com/");
   const e = await routerEnv({ window: { SessionStore: { getTabState: () => JSON.stringify({ entries: [{}] }) } },
     gBrowser: { async prepareDiscardBrowser() { calls.push("flush"); }, addTab() { calls.push("add"); return fresh; },
@@ -520,8 +515,6 @@ test("Router never reopens a folder's page tab in another container", async () =
   page.setAttribute("zzgf-page-tab", "");
   assert.equal(await e.h.reopenInContainer(page, 6, null), page);
   assert.deepEqual(calls, [], "it keeps its container; Groupflow opens it in the folder's");
-  // With Folder pages off, Groupflow keeps the mark but not the page tab, and
-  // closing the tab closes it: its container is repaired like any tab's.
   page.removeAttribute("zzgf-page-tab");
   assert.equal(await e.h.reopenInContainer(page, 6, null), fresh);
   assert.deepEqual(calls, ["flush", "add", "close"]);
@@ -1139,7 +1132,6 @@ async function collapsedVisibilityEnv() {
       constructor(callback) { observer = this; this.callback = callback; }
       observe() {} disconnect() { this.disconnected = true; }
     },
-    // These cases cover the optional last-used retention; the default is tested separately.
     Services: { prefs: { getBoolPref: (k, d) => prefs.has(k) ? prefs.get(k) : d, getIntPref: (k, d) => prefs.has(k) ? prefs.get(k) : d,
       addObserver: (k, fn) => prefObservers.set(k, fn), removeObserver: k => prefObservers.delete(k) } },
   });
@@ -1190,7 +1182,7 @@ test("Groupflow keeps last-used tabs by default and preserves explicit false", a
   e.prefs.delete("zzgroup.collapse-keep-last-used");
   root.collapsed = child.collapsed = true;
   const loaded = new e.Tab(child, 10), last = new e.Tab(child, 30, true);
-  last.setAttribute("visuallyselected", "true"); // native restored pin may retain its old paint state
+  last.setAttribute("visuallyselected", "true");
   const cleanup = e.h.startCollapsedVisibility();
   assert.deepEqual([loaded.visible, last.visible], [true, true]);
   e.prefs.set("zzgroup.collapse-keep-last-used", false); e.notify("zzgroup.collapse-keep-last-used"); e.flush();
@@ -1245,10 +1237,7 @@ test("Groupflow coalesces visibility updates and retires queued work, attributes
 async function groupflowStartupEnv() {
   const c = clock(), w = browser(), ready = deferred(), groups = [], writes = [];
   w.gZenStartup = { promiseInitialized: ready.promise };
-  // These cases exercise the existing ATG coexistence path; the native smoke
-  // check covers Groupflow's standalone controller and its persisted state.
   w.advancedTabGroups = {};
-  // elementFromPoint answers with whatever the test last put under the pointer.
   const document = { documentElement: element(), hit: null, elementFromPoint() { return this.hit; }, getElementById: () => null,
     querySelector: () => null, querySelectorAll: selector => groups.filter(g => selector.split(", ").includes(g.tagName)) };
   const gNavToolbox = { ...element(), contains: () => true };
@@ -1324,8 +1313,6 @@ test("Groupflow pointer gutters measure only their workspace and wheel bursts fo
     getBoundingClientRect() { reads[name]++; return { top: 100, bottom: 300, left: 30 }; },
     computed: { paddingLeft: "8px" },
   });
-  // Inactive spaces can keep the same on-screen geometry in Zen, so reading
-  // their boxes first can also select a folder from the wrong workspace.
   const firstBox = box("first"), secondBox = box("second"), copyBox = box("copy", true);
   const first = { querySelectorAll: () => [firstBox] }, second = { querySelectorAll: () => [secondBox] };
   const library = { querySelectorAll: () => [copyBox] };
@@ -1340,7 +1327,7 @@ test("Groupflow pointer gutters measure only their workspace and wheel bursts fo
   let screen = 0;
   const move = (target, clientY = 150) => {
     e.gNavToolbox.fire("mousemove", { target, clientX: 20, clientY, screenX: ++screen, screenY: clientY });
-    frames.shift()();                 // Run hit testing; the glow's later frame is separate.
+    frames.shift()();
     frames.length = 0;
   };
   move(firstHit);
@@ -1378,7 +1365,6 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
     return intPref(k, d);
   };
   await e.inject();
-  // 25 rows of 40px in a 480px box under a 24px header, in a 400px list.
   const port = { clientHeight: 400, scrollHeight: 400, scrollTop: 0, computed: { paddingTop: "0px" }, getBoundingClientRect: () => ({ top: 76 }),
     addEventListener() {}, removeEventListener() {} };
   const header = { getBoundingClientRect: () => ({ top: 76, bottom: 100, height: 24 }) };
@@ -1404,11 +1390,9 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
   const frames = [];
   e.w.requestAnimationFrame = fn => frames.push(fn);
   const run = () => { let now = 0; while (frames.length) { now += 16; frames.shift()(now); } };
-  // A second space's list, laid out but not on screen: it is never measured.
   let idleReads = 0;
   const idle = { localName: "arrowscrollbox", querySelectorAll: () => [box],
     scrollbox: { ...port, getBoundingClientRect: () => (idleReads++, { top: 76 }) } };
-  // The active space holds the list and the box; refits search inside it.
   const space = { querySelectorAll: selector => selector === "arrowscrollbox" ? [list] : [box] };
   e.document.querySelectorAll = selector => selector === "zen-workspace[active]" ? [space]
     : selector === "zen-workspace[active] arrowscrollbox" ? [list]
@@ -1440,7 +1424,7 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
   const prefs = e.Services.prefs.getBoolPref, realTab = { ...tab, closest: selector => selector === ".tabbrowser-tab" ? realTab : tab.closest(selector) };
   e.Services.prefs.getBoolPref = (k, d) => k === "toolkit.tabbox.switchByScrolling" || prefs(k, d);
   const selected = e.gBrowser.selectedTab;
-  e.gBrowser.tabContainer.contains = () => false;   // this check is about where scrolling starts, not the light
+  e.gBrowser.tabContainer.contains = () => false;
   e.gNavToolbox.fire("mousemove", { target: realTab, screenX: 5, screenY: 5 });
   assert.equal(wheel(realTab, 3), true, "with switch-tabs-by-scrolling on, a scroll over a tab the pointer moved onto starts at that tab");
   assert.equal(e.gBrowser.selectedTab, realTab);
@@ -1456,7 +1440,6 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
   e.gBrowser.tabContainer.fire("DOMMouseScroll", { target: subHeader, stopPropagation() { stopped = true; } });
   assert.equal(stopped, false, "and Firefox's tab switch is let through there");
   e.Services.prefs.getBoolPref = prefs;
-  // The body takes what the header leaves of the list: 375px, trimmed to rows.
   e.document.querySelectorAll = selector => selector === "zen-workspace[active]" ? [space]
     : /^zen-workspace(\[active\])? arrowscrollbox$/.test(selector) ? [list] : [box];
   e.w.fire("TabOpen", { type: "TabOpen" });
@@ -1465,7 +1448,7 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
   assert.equal(wheel(gutter, 100), true); assert.equal(box.scrollTop, 640, "the body scrolls to its last rows");
   assert.equal(wheel(gutter, 3), false, "at its end the body passes the wheel on, so the list keeps scrolling");
   assert.equal(box.scrollTop, 640);
-  for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); } run();   // the light's glide ending
+  for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); } run();
   e.gBrowser.tabContainer.fire("scroll", { target: box });
   assert.equal(e.c.timers.size, 0, "its own scroll is not refitted back to the selected tab");
   box.top = 600;
@@ -1476,7 +1459,7 @@ test("Groupflow scrolls a top-level group's box from anywhere in its body and ke
   const refit = () => { e.w.fire("TabOpen", { type: "TabOpen" }); for (const [id, fn] of [...e.c.timers]) { e.c.clearTimeout(id); fn(); } run(); };
   refit();
   const rest = box.style["--zzgf-glow"];
-  box.getBoundingClientRect = () => ({ top: 300, height: 480, bottom: 780 });   // a folder above it grew
+  box.getBoundingClientRect = () => ({ top: 300, height: 480, bottom: 780 });
   refit();
   assert.equal(box.style["--zzgf-glow"], rest, "a folder that fits goes by its own tabs, so other folders moving it leave its light alone");
   box.scrollHeight = 1000;
@@ -1618,7 +1601,6 @@ test("Groupflow waits for restore, opens roots and folds every nested depth with
   const split = e.group("split", { parent: child, split: true });
   const rootSplit = e.group("root-split", { split: true });
   assert.deepEqual(e.writes, []);
-  // Zen queues saved collapse states while constructing restored folders.
   e.c.setTimeout(() => { child.collapsed = false; });
   e.ready.resolve();
   await Promise.resolve();
@@ -1821,27 +1803,21 @@ test("Turbo resumes tab effects after a stuck workspace marker and on retirement
 });
 
 test("Turbo marks only the strips a workspace switch moves", async () => {
-  // A mark on :root restyled every workspace's strip twice per switch
-  // (+22 ms main thread, style thread x7 per switch on Zen 1.24.1b).
   const e = await turboEnv(); e.values.set("zzturbo.startup-warmup", false); e.h.start();
   const [a, b, c, d] = e.spaces, [ess] = e.essentials;
   const tabsWatch = e.observed.find(([node]) => node === e.tabContainer)?.[1];
   assert.deepEqual({ ...tabsWatch, attributeFilter: [...tabsWatch.attributeFilter] },
     { attributes: true, subtree: true, attributeFilter: ["active"] }, "workspace activation is observed");
-  // Zen moves "active" first (records arrive while nothing slides) ...
   a.removeAttribute("active"); b.setAttribute("active", "true");
   e.h.syncSmoothing([{ attributeName: "active", target: a }, { attributeName: "active", target: b }]);
   assert.equal([a, b, c, d, ess].some(s => s.hasAttribute("zzturbo-smoothing")), false);
-  // ... then marks the slide.
   e.toolbox.setAttribute("animating-background", ""); e.h.syncSmoothing([{ attributeName: "animating-background", target: e.toolbox }]);
   assert.deepEqual([a, b, c, d, ess].map(s => s.hasAttribute("zzturbo-smoothing")), [true, true, false, false, true]);
-  // A second switch during the slide adds the next strip.
   b.removeAttribute("active"); c.setAttribute("active", "true");
   e.h.syncSmoothing([{ attributeName: "active", target: b }, { attributeName: "active", target: c }]);
   assert.deepEqual([a, b, c, d].map(s => s.hasAttribute("zzturbo-smoothing")), [true, true, true, false]);
   e.toolbox.removeAttribute("animating-background"); e.h.syncSmoothing([{ attributeName: "animating-background", target: e.toolbox }]);
   assert.equal([a, b, c, d, ess].some(s => s.hasAttribute("zzturbo-smoothing")), false);
-  // Switches without the pref, or hidden essentials, mark nothing extra.
   ess.setAttribute("hidden", "true"); c.removeAttribute("active"); d.setAttribute("active", "true");
   e.h.syncSmoothing([{ attributeName: "active", target: c }, { attributeName: "active", target: d }]);
   e.toolbox.setAttribute("animating-background", ""); e.h.syncSmoothing();
@@ -1941,12 +1917,11 @@ test("Library code-only warming loads every section, once, without constructing 
   assert.ok(imports.some(url => url.includes('SpaceRouting')) && imports.some(url => url.includes('Search')));
   assert.equal(links.length, 1);
   assert.deepEqual(removed, ['TabAttrModified'], "it stops listening once it has warmed");
-  window.instance = {}; // retired while its idle callback was queued
+  window.instance = {};
   vm.runInContext('warmLibrary();', ctx);
   assert.equal(imports.length, 7);
 });
 
-// A preference store with Firefox's typed API, for the other-mods switches.
 function prefStore(initial) {
   const user = new Map(Object.entries(initial)), BOOL = 128, INT = 64, STRING = 32;
   const type = v => typeof v === "boolean" ? BOOL : typeof v === "number" ? INT : STRING;
@@ -1970,7 +1945,7 @@ test("Other mods: settings that double up are switched off, then restored; hand 
   assert.equal(now("arc-folder-bg"), true, "Groupflow is off, so Arc keeps its folder backgrounds");
   assert.ok(!prefs.user.has("arc-compact-sidebar-bg"), "a setting the other mod never wrote is not created");
 
-  prefs.setBoolPref("arc-grayscale-unloaded-tabs", true);   // changed by hand while managed
+  prefs.setBoolPref("arc-grayscale-unloaded-tabs", true);
   prefs.setBoolPref("zzglass.other.arc", false);
   prefs.setBoolPref("zzglass.pending.enabled", false);
   h.syncOtherMods();
@@ -2019,7 +1994,7 @@ test("Disabling Glassflow or Tab Unloader in Sine hands other mods their setting
   glass.syncOtherMods(); unload.syncArc();
   assert.equal(prefs.user.get("arc-macos-style-buttons"), false);
   assert.equal(prefs.user.get("arc-tab-auto-unload"), "0");
-  glass.syncOtherMods(true); unload.syncArc(true);    // Sine's unload: the mod is going away
+  glass.syncOtherMods(true); unload.syncArc(true);
   assert.equal(prefs.user.get("arc-macos-style-buttons"), true);
   assert.equal(prefs.user.get("arc-tab-auto-unload"), "30m");
   for (const mod of ["glassflow", "tab-unloader"]) {
@@ -2044,9 +2019,6 @@ test("Tab Unloader turns Arc's own unloading off only while it runs, and puts it
 });
 
 test("Iconflow's frame counter spans each strip it uses", async () => {
-  // The shown frame is an <integer> custom property, so every stop is a whole
-  // frame; its last value and the position divisor must be the strip's last
-  // frame, or the end of the strip is cut off or overshot.
   const css = await readFile(new URL("../iconflow/icons.css", import.meta.url), "utf8");
   assert.match(css, /@property --zzicon-frame \{ syntax: "<integer>";/);
   const ends = new Set([...css.matchAll(/--zzicon-frame: (\d+) !important/g), ...css.matchAll(/var\(--zzicon-frame\) \* 100% \/ (\d+)\)/g)].map(m => Number(m[1])));
@@ -2055,14 +2027,12 @@ test("Iconflow's frame counter spans each strip it uses", async () => {
   for (const strip of strips) {
     const svg = await readFile(new URL(`../iconflow/${strip}`, import.meta.url), "utf8");
     const [, width, height] = svg.match(/width='(\d+)' height='(\d+)'/);
-    if (width === height) {   // one drawing, moved by CSS (no frame counter)
+    if (width === height) {
       assert.match(css, new RegExp(`url\\("${strip}"\\)[^}]*background-size: 100% 100%[^}]*(rotate|translate|scale): calc\\([^;]*var\\(--zzicon-t\\)`), strip);
       continue;
     }
     assert.deepEqual([...ends], [width / height - 1], `${strip} has ${width / height} frames`);
   }
-  // Zen draws the Library sprite's ::before 36 frames wide; a strip stepped by
-  // the counter must shrink it to one frame, or the button shows a blank sliver.
   for (const [rule] of css.matchAll(/#zen-library-button \.zen-library-sprite::before \{[^}]*--zzicon-frame[^}]*\}/g))
     assert.match(rule, /width: 100% !important/);
 });
@@ -2092,7 +2062,7 @@ test("Mediaflow: the preview's controls act on the video, and pausing from them 
   assert.ok(!sent.some(([name]) => name === "ZenPiP:VideoStopped"));
   actor._control("toggle");
   assert.ok(!video.paused && !actor._holdPaused);
-  video.pause();   // paused anywhere else: the preview goes, as before
+  video.pause();
   assert.equal(actor._video, null);
   assert.ok(sent.some(([name]) => name === "ZenPiP:VideoStopped"));
 });
@@ -2108,7 +2078,6 @@ test('Router cross-window subscribers share transport; retiring one keeps the ot
 test('Router coalesced cache writes merge concurrent window records',async()=>{
   const prefs=new Map(), values={getStringPref:(k,d)=>prefs.get(k)??d,setStringPref:(k,v)=>prefs.set(k,v)};
   const a=await routerEnv(),b=await routerEnv();
-  // Fixtures use separate pref maps; simulate the shared pref becoming visible before flush.
   a.h.creatorMap();b.h.creatorMap();
   a.h.creatorMap().set('0:first',{key:'first'});a.h.saveCreators();
   b.h.creatorMap().set('0:second',{key:'second'});b.h.saveCreators();
@@ -2132,7 +2101,7 @@ test('Turbo diagnostics off retains no logs or aggregates; explicit measurement 
 
 test('Turbo startup budget claims once per session despite repeated starts',async()=>{
   const rows=[{getResultByName:k=>k==='prefix'?'https://':'example.com'}],e=await turboEnv({rows:Promise.resolve(rows)});
-  e.values.set('zzturbo.startup-warm-source',1);   // most visited: the history path
+  e.values.set('zzturbo.startup-warm-source',1);
   await e.h.startupWarmup();await e.h.startupWarmup();assert.equal(e.queries,1);
   for(const [id,fn] of [...e.c.timers]){e.c.clearTimeout(id);fn();}assert.equal(e.connects.length,1);
   e.h.forgetWarmups();await e.h.startupWarmup();assert.equal(e.queries,1,'purge does not grant a second startup budget');
@@ -2171,7 +2140,7 @@ test("Groupflow: a collapsed folder keeps at most a set number of loaded tabs, t
   const e = await collapsedVisibilityEnv(), root = new e.Group(), child = new e.Group(root);
   root.collapsed = true;
   const loaded = [1, 2, 3, 4, 5, 6].map(seen => new e.Tab(root, seen));
-  const sub = [new e.Tab(child, 7), new e.Tab(child, 8)];      // an open subfolder: its own rows
+  const sub = [new e.Tab(child, 7), new e.Tab(child, 8)];
   const shown = () => [...loaded, ...sub].filter(t => t.hasAttribute("zzgf-visible")).map(t => t.lastSeenActive);
   const cleanup = e.h.startCollapsedVisibility();
   assert.deepEqual(shown(), [6, 7, 8], "3 by default: the most recently used of the folder's loaded tabs, the subfolder's included");

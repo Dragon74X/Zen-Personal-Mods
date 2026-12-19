@@ -52,7 +52,7 @@ test('Turbo native default branch preserves typed overrides and reset reveals sh
   const defaults=new Map(), user=new Map([['zzturbo.measure',true],['zzturbo.startup-warm-count',3],['zzturbo.startup-warm-delay-ms','7000']]);
   const branch={setBoolPref:(k,v)=>defaults.set(k,v),setIntPref:(k,v)=>defaults.set(k,v),setStringPref:(k,v)=>defaults.set(k,v)};
   const env=vm.createContext({P:'zzturbo.',Services:{prefs:{getDefaultBranch:k=>{assert.equal(k,'');return branch;}}},fetch:async()=>({json:async()=>declarations})});
-  vm.runInContext(block(s,'  const MOD_ID = "zz-zen-turbo";', '  // ---- startup'),env);
+  vm.runInContext(block(s,'  const MOD_ID = "zz-zen-turbo";', "  let started = false;"),env);
   await env.seedDefaults();
   const read=k=>user.has(k)?user.get(k):defaults.get(k);
   assert.equal(defaults.get('zzturbo.measure'),false);assert.equal(defaults.get('zzturbo.startup-warm-count'),'6');
@@ -71,7 +71,7 @@ test('Media sizing: disabled has 0 subscriptions; toggles coalesce and teardown 
   const env=vm.createContext({retired:false,musicPlayerUI:bar,window:{gZenMediaController:{frontCard:{element:front}}},undo,ResizeObserver:Observer,MutationObserver:Observer,
     Services:{prefs:{getBoolPref:()=>enabled,addObserver:(_k,f)=>onPref=f,removeObserver(){}}},
     setTimeout(fn){timers.set(++id,fn);return id;},clearTimeout:id=>timers.delete(id)});
-  vm.runInContext(block(s,'  const EXPANDED_PREF', '  // Zen makes a card'),env);
+  vm.runInContext(block(s,'  const EXPANDED_PREF', "  let tries = 0, retry = null;"),env);
   assert.equal(observers.reduce((n,o)=>n+o.targets.size,0),0); assert.equal(timers.size,1);
   for (let i=0;i<6;i++){enabled=!enabled;onPref();assert.equal(timers.size,1);}
   assert.equal(observers.reduce((n,o)=>n+o.targets.size,0),0);

@@ -1,21 +1,10 @@
 #!/usr/bin/env python3
-"""The Library button keeps Zen's proportion to the other icons at every Icon size.
-
-python tools/zen1241-iconflow-library.py --zen /path/to/zen [--root /path/to/mods]
-Disposable profile only; never touches a user profile. Zen 1.24 drew the Library
-sprite 18px scaled 1.08; Zen 1.24.1 draws it 20px unscaled. At Icon size 0
-Iconflow leaves Zen's size alone; a larger size must grow Zen's own sprite by
-the same factor as the other icons (box / 16), on either version. Circuit stack
-and "Same size as the other buttons" keep their own fixed sizes. Measures layout
-boxes only (getBoundingClientRect); it does not certify rendered smoothness.
-"""
 import argparse, json, runpy, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 suite = runpy.run_path(str(ROOT / 'tools/zen1241-iconflow-hover.py'))['suite']
 BOX = {0: 16, 1: 18, 2: 20, 3: 22}
-# (zzicon.set, zzicon.library.style, label). 11 follows the set; 12 is Circuit stack.
 CASES = [(0, 0, "Zen's animated icon"), (4, 11, 'Morph follows the set'), (0, 11, "Zen's own follows the set"),
          (4, 1, 'outline of Zen\'s icon'), (4, 3, 'Layers line style'), (4, 10, 'line style 10'),
          (2, 11, 'Circuit stack (follows Circuit)'), (4, 12, 'Circuit stack')]
@@ -28,7 +17,6 @@ MEASURE = r'''return (async () => {
  const r = e => { const x = e.getBoundingClientRect(); return [x.x, x.y, x.width, x.height]; };
  return {button: r(b), sprite: r(s), scale: getComputedStyle(s).scale, zoom: getComputedStyle(s).zoom};
 })();'''
-
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -44,7 +32,6 @@ def main():
             m.script("Services.prefs.setBoolPref('zen.view.sidebar-expanded',true);document.documentElement.setAttribute('zen-sidebar-expanded','true');return true;")
             try:
                 measure = lambda **v: m.script(MEASURE.replace('VALUES', json.dumps(v)))
-                # Zen's own rendered size, untouched by Iconflow at Icon size 0.
                 zen = measure(set=0, style=0, size=0, same=False)['sprite'][2]
                 for size, box in BOX.items():
                     for icon_set, style, label in CASES:
@@ -56,7 +43,7 @@ def main():
                             checks += 1
                             if abs(got['sprite'][2] - want) > .05 or abs(got['sprite'][3] - want) > .05:
                                 failures.append({'name': name + ' has the expected size', 'want': round(want, 3), 'got': got})
-                            if not same:  # "Same size" keeps its existing 1px nudge.
+                            if not same:
                                 checks += 1
                                 b, s = got['button'], got['sprite']
                                 if max(abs(b[0] + b[2] / 2 - s[0] - s[2] / 2), abs(b[1] + b[3] / 2 - s[1] - s[3] / 2)) > .05:
@@ -67,7 +54,6 @@ def main():
     print('LIBRARY', json.dumps({'zen': zen, 'rows': rows, 'failures': failures}), flush=True)
     assert not failures, json.dumps(failures, indent=1)
     print(f'PASS {checks} Library size checks (Zen draws {round(zen, 3)}px at Icon size 0)', flush=True)
-
 
 if __name__ == '__main__':
     main()

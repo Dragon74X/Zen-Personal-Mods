@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Isolated Zen runtime check. Requires Pillow for PNG comparisons.
-
-python tools/zen-smoke.py --zen /path/to/zen --arc /path/to/Arc-2.0
-Uses a temporary profile; never attaches to the user's browser. Screenshots
-check page visibility and geometry; compositor-only backdrop blur is not certified.
-"""
 import argparse
 import base64
 import io
@@ -21,7 +15,6 @@ import time
 from urllib.parse import quote
 
 from PIL import Image, ImageChops, ImageStat
-
 
 class Marionette:
     def __init__(self, port):
@@ -66,10 +59,7 @@ class Marionette:
         data = self.call("WebDriver:TakeScreenshot", {"id": None, "full": False, "scroll": False})["value"]
         return Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
 
-
 def check_icons(m, root):
-    # Use Sine's chrome mapping and Gecko's default SVG policy. A data/file
-    # sprite can decode successfully yet lose all contextual fill or stroke.
     m.script("return gZenStartup.promiseInitialized.then(()=>true);")
     m.script("""Services.prefs.setBoolPref('svg.context-properties.content.enabled',false);
       Services.prefs.setBoolPref('zzicon.animate',true);Services.prefs.setIntPref('zzicon.set',0);
@@ -129,9 +119,7 @@ def check_icons(m, root):
     assert cleanup, 'Icon cache survives retirement'
     return len(info)
 
-
 def check_restored_chrome(m, root):
-    """Native images and flex-owned window glyphs must actually paint."""
     m.script("document.getElementById('zzsmoke-hide-sidebar-content').sheet.disabled=true;return true;")
     m.script((root/'iconflow/iconflow-parts.uc.js').read_text()+'\nreturn true;')
     setup=m.script("""return (async()=>{
@@ -162,10 +150,6 @@ def check_restored_chrome(m, root):
             assert painted(info['box'],shown,hidden),(motion,left,'close glyph did not paint',info)
             m.script("restoreClose.removeAttribute('zzsmoke-hidden');if(restoreCloseStyle===null)restoreClose.removeAttribute('style');else restoreClose.setAttribute('style',restoreCloseStyle);InspectorUtils.removePseudoClassLock(restoreTab,':hover');return true;")
             time.sleep(.3);checks.append({'closeMotion':motion,'closeLeft':left,'painted':True})
-    # Discard a real background tab: its pending fade must keep the close
-    # spacing transition. With the X on the right the title's container gives
-    # way by margin; on the left the favicon and title slide by translate.
-    # Sample native animation times and rendered geometry.
     close_motion=m.script("""return (async()=>{
       const S=Services.prefs,wait=ms=>new Promise(r=>setTimeout(r,ms));
       // Groupflow's not-opened-yet dot keeps the close button's room while it
@@ -222,7 +206,6 @@ def check_restored_chrome(m, root):
       }
     })();""")
     checks.append({'tabCloseMotion':close_motion})
-    # The native image carries hover animation itself; its command owner stays put.
     motion=m.script("""return (async()=>{
       const host=document.getElementById('PanelUI-menu-button'),slot=host.querySelector('.toolbarbutton-icon');
       for(let i=0;i<100&&!slot.hasAttribute('zzicon-own');i++)await new Promise(r=>setTimeout(r,30));
@@ -264,9 +247,7 @@ def check_restored_chrome(m, root):
       document.documentElement.setAttribute('zen-compact-mode','true');document.getElementById('zzsmoke-hide-sidebar-content').sheet.disabled=false;return true;""")
     return checks
 
-
 def check_sidebar_hover(m):
-    """Pixels and geometry outside the sidebar, including remote content."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
     class Page(BaseHTTPRequestHandler):
@@ -292,9 +273,6 @@ def check_sidebar_hover(m):
           await Promise.all(box.getAnimations().map(a=>a.finished.catch(()=>{})));return true;
         })();""")
     try:
-        # Navigate the current tab while its sidebar stays open. The late
-        # transparency change models a theme applying to the loaded document;
-        # the real top-level load callback must refresh both blur paths.
         for compatibility in [False, True]:
             m.script("document.documentElement.setAttribute('zzsmoke-opaque','');Services.prefs.setBoolPref('zzglass.sidebar.blur-transparent-pages',"+json.dumps(compatibility)+");return true;")
             hover(True)
@@ -348,7 +326,6 @@ def check_sidebar_hover(m):
                     hover(visible)
                     state=m.script("return {box:document.getElementById('tabbrowser-tabbox').getBoundingClientRect().toJSON(),filter:document.getElementById('tabbrowser-tabbox').style.filter};")
                     assert state['box']==geometry['box'],(name,visible,state,geometry)
-                    # Only WebRender-native primitives: an feImage mask fell back to software.
                     assert m.script("return [...document.querySelectorAll('#zzg-strip > *')].every(e=>['feFlood','feGaussianBlur','feComposite','feMerge','feOffset','feComponentTransfer'].includes(e.localName));"),name
                     assert (state['filter'].startswith((previous+' ') if previous else '') and 'zzg-strip' in state['filter']) if visible else state['filter']==previous,(name,visible,state)
                     assert m.script("const e=document.querySelector('#card, .main-content');const s=getComputedStyle(e);return {box:e.getBoundingClientRect().toJSON(),radius:s.borderRadius,shape:s.cornerShape};",context='content')==card,(name,'card changed')
@@ -359,10 +336,7 @@ def check_sidebar_hover(m):
                     checks.append({'page':name,'remote':bool(remote),'hover':visible,'retainedFilter':previous,'outsideDifference':difference})
                 assert m.script("return document.getElementById('tabbrowser-tabbox').style.filter;")==previous,(name,'page filter not restored')
                 if name=='transparent' and not previous:
-                    # The strip under the panel is blurred; the switch turns it off.
                     hover(True)
-                    # Actual icon transitions must not dirty a stationary page
-                    # blur. Count mutations, not just matching final geometry.
                     motion=m.script("""return (async()=>{
                       const wait=ms=>new Promise(r=>setTimeout(r,ms));
                       // Updates are scheduled on rAF. A 100ms timer can fire
@@ -428,9 +402,7 @@ def check_sidebar_hover(m):
         server.shutdown();server.server_close()
     return checks
 
-
 def check(m, root, arc, transparent):
-    # Every mod but zenslop, which only forwards old installs to Mediaflow.
     mods = sorted(theme.parent.name for theme in root.glob("*/theme.json") if theme.parent.name != "zenslop")
     prefs = {}
     pref_files = [p / "preferences.json" for p in [arc, transparent] if p] + [root / mod / "preferences.json" for mod in mods]
@@ -453,7 +425,6 @@ def check(m, root, arc, transparent):
       #pattern{position:fixed;inset:0;background:repeating-linear-gradient(90deg,black 0px 4px,transparent 4px 8px)}
       h1{position:absolute;left:20px;top:250px;font:40px sans-serif;color:red}</style>
       <div id=pattern></div><h1>Transparent page text</h1>"""
-    # Zen may retire its startup placeholder browser before navigation.
     m.script("gBrowser.selectedTab=gBrowser.addTab(" + json.dumps("data:text/html," + quote(page)) +
              ",{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});return true;")
     sheets = ([arc / "userChrome.css"] if arc else []) + ([transparent / "chrome.css"] if transparent else []) + [root / mod / "userChrome.css" for mod in mods]
@@ -479,8 +450,6 @@ def check(m, root, arc, transparent):
       download:DownloadPrompt.status()};""")
     assert all(present for _, present in result["apis"]), (result, m.script("return (Services.console.getMessageArray()||[]).map(m=>m.message).filter(m=>/TabRouter|tab-router/.test(m));"))
     result['iconPaintChecks'] = icon_paint_checks
-    # With compatibility off, native blur owns the surface without allocating
-    # a page filter. Saved On is still honoured after re-injection.
     assert m.script("return !document.getElementById('zzg-strip') && !document.getElementById('tabbrowser-tabbox').style.filter;"), 'Default native path allocated a page filter'
     m.script("Services.prefs.setBoolPref('zzglass.sidebar.blur-transparent-pages',true);return true;")
     m.script((root / 'glassflow/glassflow.uc.js').read_text() + "\nreturn true;")
@@ -507,7 +476,6 @@ def check(m, root, arc, transparent):
             assert box["filter"] == "none" and box["fill"].startswith("rgb("), box
     result["downloadBoxChecks"] = ["on", "master-off", "downloads-off", "restored"]
     result["boostsChecks"] = check_boosts(m)
-    # Run the sprite engine with Firefox's XML DOM; Node has no DOMParser.
     engine = (root / "iconflow/iconflow-parts.uc.js").read_text().split("  // ---- in the browser")[0]
     engine = engine.replace('if (typeof Services === "undefined")', 'if (true)') + "\n})();"
     icon = m.script(engine + """
@@ -518,9 +486,6 @@ def check(m, root, arc, transparent):
         filled:doc.querySelectorAll('path[fill="url(#paint)"]').length};""")
     assert icon == {"gradients": 1, "frames": 3, "filled": 3}, icon
     result["iconGradientCheck"] = icon
-    # Expose the actual preview controls without requiring a remote video.
-    # Only the fixture's visibility/position changes; range behavior and
-    # focus-within use Mediaflow's DOM, CSS and Firefox's trusted key events.
     media = m.script("""const p=document.getElementById('zen-sidebar-pip-container'),t=p.querySelector('input');
       window.zzsmokeMediaEvents=[];
       window.zzsmokeMediaListen=e=>zzsmokeMediaEvents.push({type:e.type,trusted:e.isTrusted});
@@ -559,8 +524,6 @@ def check(m, root, arc, transparent):
     m.script("document.querySelector('#zzdl-ask .zzdl-keep').click(); return !document.getElementById('zzdl-ask');")
     m.script("Services.prefs.setBoolPref('zzglass.sidebar.enabled',false); return true;")
     time.sleep(0.1)
-    # Trigger Zen's actual hidden-sidebar download pop-out, then change styles
-    # while it is alive. The 60s duration belongs only to this temporary profile.
     m.script("""Services.prefs.setIntPref('zen.downloads.download-animation-duration',60000);
       for(const id of ['zen-library-button','downloads-button'])document.getElementById(id)?.style.setProperty('display','none','important');
       const host=document.createElement('zen-download-animation');document.body.appendChild(host);
@@ -587,8 +550,6 @@ def check(m, root, arc, transparent):
       Services.prefs.setIntPref('zzicon.library.style',11);Services.prefs.setIntPref('zzicon.button.downloads',0);Services.prefs.setIntPref('zzicon.set',0);
       return true;""")
     result["downloadPopupIconChecks"] = len(icon_cases)
-    # Native session downloads feed both Zen's four rows and our optional four.
-    # Retry is intercepted on fixture objects; no network download is started.
     library = m.script("""return (async()=>{
       const {Downloads}=ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
       const list=await Downloads.getList(Downloads.PUBLIC),downloads=[];
@@ -634,9 +595,7 @@ def check(m, root, arc, transparent):
       return true;""")
     return result
 
-
 def check_boosts(m):
-    """Theme Zen's real Zap bar without replacing its controls or layout."""
     result = m.script("""return (async()=>{
       const browser=gBrowser.selectedBrowser, container=browser.closest('.browserSidebarContainer');
       const bar=document.createElement('zen-zap-bar'), messages=[];
@@ -685,9 +644,7 @@ def check_boosts(m):
                                   {"name": "ZenBoost:DisableZapMode", "data": None}], result
     return {"appearanceCases": len(result["cases"]), "reducedTransparency": True, "nativeActions": 2, "reservesSpace": True}
 
-
 def check_library_hover(m, root, arc):
-    """Actual pointer handoff; never force zen-user-show or synthetic hover."""
     m.script("return gZenStartup.promiseInitialized.then(()=>true);")
     mods = ["glassflow", "glassflow-library"]
     prefs = {}
@@ -740,8 +697,6 @@ def check_library_hover(m, root, arc):
     history_checks = 0
     backing_checks = 0
     expected = ["history-" + str(i) for i in range(8)]
-    # Historical entries never enter Downloads.PUBLIC: this reproduces the
-    # history-only state that previously opened the full Library on first click.
     for session_count in (0, 1, 4):
         if session_count:
             start = 0 if session_count == 1 else 1
@@ -812,8 +767,6 @@ def check_library_hover(m, root, arc):
             })();""")
             assert private == {"empty": True, "privateOnly": True}, private
             history_checks += 1
-    # Removing saved history must remove only its added rows, retaining the
-    # four native session entries and their native actions/context menus.
     m.script("return ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs').PlacesUtils.history.clear().then(()=>true);")
     move(width / 2, 200, 700)
     move(1, 200, 350)
@@ -828,8 +781,6 @@ def check_library_hover(m, root, arc):
                 m.script("Services.prefs.setBoolPref('zen.tabs.vertical.right-side'," + json.dumps(right) + ");"
                          "Services.prefs.setBoolPref('zen.view.sidebar-expanded'," + json.dumps(expanded) + ");"
                          "Services.prefs.setIntPref('zzlib.stack.open'," + str(mode) + ");return true;")
-                # Return directly, before/after the popup closes, or stay over
-                # the page. Both returning paths must cancel Zen's hide timer.
                 for gap in (0, 80, 260, None):
                     case = {"right": right, "expanded": expanded, "mode": mode, "gap": gap}
                     move(width / 2, 200, 700)
@@ -849,7 +800,6 @@ def check_library_hover(m, root, arc):
                     cases.append(case)
     return {"libraryHoverChecks": len(cases), "libraryHistoryChecks": history_checks,
             "libraryBackingChecks": backing_checks, "compositorVerified": False, "arc": bool(arc), "cases": cases}
-
 
 def check_actions(m, root):
     mods = ['glassflow', 'glassflow-library', 'groupflow', 'iconflow', 'tab-router', 'tab-unloader', 'zen-turbo', 'mediaflow']
@@ -1022,16 +972,13 @@ def check_actions(m, root):
         if isinstance(value,bool): assert value, (key,result)
     return result
 
-
 def check_native_popups(m, root):
     m.script('return gZenStartup.promiseInitialized.then(()=>true);')
-    # Exercise the Windows-only tint branch without claiming a Windows renderer.
     css = (root/'glassflow/userChrome.css').read_text().replace('(-moz-windows-mica-popups)', '(-moz-pref("test.mica"))')
     m.script('window.popupTestCSS='+json.dumps(css)+';return true;')
     m.sock.settimeout(180)
     m.call('WebDriver:SetTimeouts', {'script':180000})
     result=m.script((root/'tools/native-popup-checks.js').read_text())
-    # Use the shipped collector with actual Arc menu animation and shadow DOM.
     m.script('''const ss=Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService);
       for(const css of [popupTestCSS,popupTestArc])ss.loadAndRegisterSheet(Services.io.newURI('data:text/css,'+encodeURIComponent(css)),1);
       Services.prefs.setBoolPref('zen.theme.acrylic-sidebar',true);
@@ -1064,21 +1011,15 @@ def check_native_popups(m, root):
     shutil.rmtree(capture['directory']);Path(capture['archive']).unlink()
     return result
 
-
 def check_sine_update(m, root, sine):
-    """Real Gecko file APIs and Sine's actual updater and settings button."""
     mappings = [['content', 'userscripts', sine.resolve().as_uri() + '/'],
                 ['content', 'locales', (sine.parent/'locales').resolve().as_uri() + '/']]
     m.script('window.updateChrome=Cc["@mozilla.org/addons/addon-manager-startup;1"].getService(Ci.amIAddonManagerStartup).registerChrome(Services.io.newFileURI(Services.dirsvc.get("ProfD",Ci.nsIFile)),'+json.dumps(mappings)+');return true;')
     settings=(sine/'core/settings.mjs').read_text()
     button=settings[settings.index('const checkForUpdates ='):settings.index('document.querySelector("#sineModImport").addEventListener')]
-    # Only the fragment factory is adapted to its fixture window; the click
-    # listener, busy paragraph, await and native success labels are upstream.
     m.script('window.bindUpdateButton=(document,installedGroup,manager)=>{const domUtils={appendXUL:(parent,xml)=>parent.append(document.defaultView.MozXULElement.parseXULToFragment(xml))};'+button+'};return true;')
     m.script('window.updateSettingsTab=gBrowser.addTab("about:preferences",{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});gBrowser.selectedTab=updateSettingsTab;return true;')
     result=m.script((root/'tools/zen-update-checks.js').read_text())
-    # Exercise the user launch action as shipped, including real ZIP/clipboard
-    # APIs. Only a known local guard copy can pass its on-disk hash check.
     m.script('''return (async()=>{
       const u=ChromeUtils.importESModule("chrome://userscripts/content/core/utils.sys.mjs").default;
       const id="zz-download-prompt",name="sine-update-guard.sys.mjs",folder=u.getModFolder(id);
@@ -1116,9 +1057,6 @@ def check_sine_update(m, root, sine):
                 result['favicon']=m.script((root/'tools/zen-favicon-restore-checks.js').read_text())
             finally:
                 server.shutdown();thread.join()
-        # The upstream private method cannot be repaired by a browser mod.
-        # Apply the proposed source patch only to a temporary copy and run
-        # that class against the same real tab and SessionStore.
         original=m.script('return fetch("chrome://browser/content/zen-components/ZenPinnedTabManager.mjs").then(r=>r.text());')
         if 'createNullPrincipal()' in original:
             with tempfile.TemporaryDirectory() as checkout:
@@ -1144,7 +1082,6 @@ def check_sine_update(m, root, sine):
               gBrowser.removeTab(t,{animate:false});return {stockFailure:true,invalidPreserved:true,validReset:true,installed:false};
             })();''')
     return result
-
 
 def check_native_integration(m, root):
     m.script('return gZenStartup.promiseInitialized.then(()=>true);')
@@ -1182,10 +1119,6 @@ def check_native_integration(m, root):
             result['accessibility'].append(case)
     m.script("return integrationAppearance(false,'normal');")
     Path('/tmp/zen-native-appearance.json').write_text(json.dumps(result,indent=2))
-    # Leave the real Library open: the capture must close/mask it and restore
-    # its section after stopping the screen worker, without collecting its text.
-    # Exercise real chrome geometry, pref restoration and ZIP APIs on Linux;
-    # only the Windows screen worker is substituted. Never call this pixel proof.
     m.script('Services.prefs.clearUserPref("browser.display.document_color_use");Services.prefs.clearUserPref("ui.useAccessibilityTheme");Services.prefs.setBoolPref("zen.theme.acrylic-sidebar",true);window.integrationOriginalTab=gBrowser.selectedTab;return true;')
     probe = (root/'tools/native-blur-probe.js').read_text()
     probe = probe.replace("Services.appinfo.OS !== 'WINNT'", 'false')
@@ -1204,14 +1137,11 @@ def check_native_integration(m, root):
     shutil.rmtree(capture['directory']); Path(capture['archive']).unlink()
     return result
 
-
 def check_probe_loader(m, root):
-    """Use the Browser Console's evaluation actor, not Marionette's eval sandbox."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
-    guide = (root/'tools/NATIVE-BLUR-PROBE.md').read_text()
-    loader = re.search(r'```js\n([\s\S]*?)\n```', guide)[1]
+    loader = (root/'tools/native-blur-probe-loader.js').read_text().strip()
     url = re.search(r"https://raw\.githubusercontent\.com/[^']+", loader)[0]
     fixtures = {
         '/success.js': "Promise.resolve('local script executed');",
@@ -1260,7 +1190,6 @@ def check_probe_loader(m, root):
           const v={};t.getTransferData('text/plain',v);return v.value.QueryInterface(Ci.nsISupportsString).data;"""))
 
     try:
-        # Same nested eval and async callback as the failed fetch-then-eval loader.
         blocked = "Promise.resolve('1').then(code=>(0,eval)(code)).then(()=>false,e=>e.name+': '+e.message)"
         before = evaluate(blocked)
         assert isinstance(before, str) and 'CSP' in before and 'EvalError' in before, before
@@ -1271,8 +1200,6 @@ def check_probe_loader(m, root):
         for path in ['/success.js', '/download-error.js', '/syntax-error.js', '/native-blur-probe.js']:
             code = loader.replace(url, f'http://127.0.0.1:{server.server_port}{path}')
             if path == '/native-blur-probe.js':
-                # Full scope retains the acrylic precondition on Windows too;
-                # this loader test must never start a desktop capture worker.
                 code=code.replace('w.__zzNativeBlurFollowUpOnly = true;', 'w.__zzNativeBlurFollowUpOnly = false;')
             value = evaluate(code)
             if path == '/success.js':
@@ -1323,9 +1250,7 @@ def check_probe_loader(m, root):
         server.server_close()
         thread.join(timeout=2)
 
-
 def check_probe_fixture(m, root):
-    """Render the shipped challenge in Gecko; this checks content, not acrylic."""
     source = (root/'tools/native-blur-probe.js').read_text()
     factory = source[source.index('    const fixtureCSS='):source.index('    fixture = w.gBrowser.addTab')]
     m.script("""window.fixtureOriginalTab=gBrowser.selectedTab;window.fixtureSheets=[];
@@ -1367,7 +1292,6 @@ def check_probe_fixture(m, root):
         m.script('gBrowser.selectedTab=fixtureOriginalTab;for(const u of fixtureSheets)Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService).unregisterSheet(u,1);delete window.fixtureSheets;delete window.fixtureRegister;delete window.fixtureOriginalTab;delete window.paintFixture;return true;')
     return {'fixturePaint':results,'limitation':'Gecko content pixels only; no Windows backdrop or frame-pacing claim'}
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--zen", type=Path, required=True)
@@ -1389,7 +1313,6 @@ def main():
             mod_id = json.loads(theme.read_text())['id']
             target = profile / 'sine-mods' / mod_id
             if args.sine_update:
-                # Never point an updater test at a source checkout via a link.
                 if mod_id == 'zz-download-prompt':
                     target.mkdir()
                     shutil.copyfile(theme.parent/'sine-update-guard.sys.mjs',target/'sine-update-guard.sys.mjs')
@@ -1408,8 +1331,6 @@ def main():
         (profile / "user.js").write_text("\n".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});" for k, v in prefs.items()))
         with (profile / "browser.log").open("w") as log:
             windows = sys.platform == "win32"
-            # This one process runs against our new temporary profile only.
-            # Current Gecko requires both the switch and the environment opt-in.
             native_env = {**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"}
             process = subprocess.Popen([str(args.zen.resolve()), *(["-wait-for-browser"] if windows else []), "--headless", "--no-remote", "--profile", directory,
                                         "--marionette", "--remote-allow-system-access", "about:blank"], stdout=log, stderr=log, env=native_env)
@@ -1442,7 +1363,6 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-
 
 if __name__ == "__main__":
     main()

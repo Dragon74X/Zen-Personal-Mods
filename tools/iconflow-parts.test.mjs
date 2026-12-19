@@ -2,14 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-// The engine half of iconflow-parts.uc.js runs without a browser; outside one
-// it only publishes IconParts.
 const source = await readFile(new URL("../iconflow/iconflow-parts.uc.js", import.meta.url), "utf8");
 new Function(source)();
 const { parsePath, writePath, linger, settle, MOTION, FRAMES } = globalThis.IconParts;
 
 test("Paths survive the round trip, minified arcs included", () => {
-  // Zen's back arrow: relative arcs, flags packed against numbers, q curves.
   const back = "M7.47 3.22a.75.75 0 1 1 1.06 1.06L4.56 8.25h10.69a.75.75 0 0 1 0 1.5H4.56l3.97 3.97a.75.75 0 1 1-1.06 1.06L2.22 9.53a.75.75 0 0 1-.165-.812l.004-.01q.018-.04.042-.078a.8.8 0 0 1 .119-.16z";
   const subs = parsePath(back);
   assert.equal(subs.length, 1);
@@ -18,7 +15,6 @@ test("Paths survive the round trip, minified arcs included", () => {
   assert.deepEqual(again[0].segs.map(s => s.t), subs[0].segs.map(s => s.t));
   const end = s => s.segs.at(-1).p;
   assert.ok(Math.hypot(end(again[0])[0] - end(subs[0])[0], end(again[0])[1] - end(subs[0])[1]) < 0.01);
-  // A lone M with implicit lines, then H/V, S and T reflections.
   const multi = parsePath("M1 1 2 2 3 1zm2 0h2v2S8 6 9 9T12 12");
   assert.equal(multi.length, 2);
   assert.deepEqual(multi[0].segs.map(s => s.t), ["L", "L"]);
@@ -44,7 +40,7 @@ test("Every button Iconflow covers is a target, with a choreography or the fallb
   const missing = keys.filter(k => !MOTION[k]);
   assert.ok(missing.length <= 3, "few buttons on the plain fallback: " + missing.join(", "));
   const css = await readFile(new URL("../iconflow/icons.css", import.meta.url), "utf8");
-  const parted = css.split("Zen's own animated */").slice(1).filter(block => /\[zzicon-own\]/.test(block.split("/* ")[0]));
+  const parted = css.split('\n@media ((-moz-pref("zzicon.set", 0)) and (-moz-pref("zzicon.button.').slice(1).filter(block => /\[zzicon-own\]/.test(block.split("\n}\n")[0]));
   assert.equal(parted.length, keys.length, "each button's Zen's own rule plays the strip once it is drawn");
   assert.doesNotMatch(css, /::[\w-]+[:.#[]/, "a pseudo element ends its selector, or the whole rule is dropped");
   assert.equal(FRAMES, 96, "the frame counter's last frame, 95, is the strip's");
@@ -52,15 +48,14 @@ test("Every button Iconflow covers is a target, with a choreography or the fallb
 
 test("Closing, cancelling and rewinding turn counterclockwise; opening and adding clockwise", async () => {
   const css = await readFile(new URL("../iconflow/icons.css", import.meta.url), "utf8");
-  const turns = label => css.split("/* ").filter(b => b.startsWith(label + ":") || b.startsWith(label + ", Zen's own"))
+  const turns = key => css.split("\n@media ").filter(b => b.split("\n")[0].includes(`zzicon.button.${key}",`))
     .flatMap(b => [...b.matchAll(/rotate: calc\(var\(--zzicon-t\) \* (-?[\d.]+)deg\)/g)].map(m => +m[1]));
-  for (const [label, sign] of [["Stop", -1], ["Quit", -1], ["Close player", -1], ["History", -1], ["New tab", 1], ["Open file", 1], ["Reload", 1]]) {
+  for (const [label, sign] of [["stop", -1], ["quit", -1], ["media-close", -1], ["history", -1], ["new-tab", 1], ["open-file", 1], ["reload", 1]]) {
     const found = turns(label);
     assert.ok(found.length, label + " turns");
     assert.ok(found.every(d => Math.sign(d) === sign), `${label} turns ${sign < 0 ? "counter" : ""}clockwise: ${found}`);
   }
   assert.match(source, /const whip = \[spin\(-90/, "Zen's own close buttons turn counterclockwise");
-  // Hover motion: the close buttons' (tabs included) Spin and Full turn run backwards; the plus forwards.
   assert.match(css, /@keyframes zzicon-spin-back \{ to \{ rotate: -180deg; \} \}/);
   assert.match(css, /@keyframes zzicon-turn-back \{ to \{ rotate: -360deg; \} \}/);
   for (const [group, back] of [["close", true], ["minus", true], ["plus", false]]) {

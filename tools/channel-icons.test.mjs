@@ -19,7 +19,6 @@ function element(extra = {}) {
     dispatchEvent() {}, ...extra,
   };
 }
-// A window is private, or not, from the start, as a real one is.
 async function environment(options = {}, privateWindow = false) {
   const prefs = new Map(Object.entries({
     "zzrouter.enabled": true, "zzrouter.rules": "youtube.com > Youtube\nnexusmods.com > Nexus",
@@ -147,7 +146,6 @@ test('Nexus defaults to verified square thumbnails, upgrades cached covers, and 
 test('Nexus game pictures accept official canonical host aliases without changing subject identity',async()=>{
   const game='https://www.nexusmods.com/games/clairobscurexpedition33';
   const cover='https://images.nexusmods.com/images/games/v2/7635/tile.jpg';
-  // Both live Expedition 33 and BG3 pages returned next.nexusmods.com on 2026-10-29.
   for(const host of ['www.nexusmods.com','next.nexusmods.com','nexusmods.com'])for(const slash of ['', '/']){
     const e=await environment(),t=e.addTab(game,2);
     const root=e.addGroup('Nexus'),g=e.addGroup('Clair Obscur: Expedition 33',root,game,2);g.addTabs([t]);

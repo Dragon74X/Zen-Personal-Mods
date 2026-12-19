@@ -33,6 +33,13 @@
   }
 
   function num(key, dflt) { return prefNum(P + key, dflt); }
+  const SPAN_UNITS = { s: 1, m: 60, h: 3600, d: 86400 };
+  function span(key, dflt) {
+    let text = "";
+    try { text = Services.prefs.getStringPref(P + key, ""); } catch {}
+    const m = /^\s*(\d+(?:\.\d+)?)\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?)?\s*$/i.exec(text);
+    return m ? Number(m[1]) * SPAN_UNITS[(m[2] || "s")[0].toLowerCase()] : num(key, dflt);
+  }
   const bool = (k, d) => { try { return Services.prefs.getBoolPref(P + k, d); } catch { return d; } };
   const str  = (k, d) => { try { return Services.prefs.getStringPref(P + k, d); } catch { return d; } };
 
@@ -124,7 +131,7 @@
 
   function sweepConfig() {
     return {
-      idleSec: Math.max(5, num("idle-seconds", 1800)),
+      idleSec: Math.max(5, span("idle-seconds", 1800)),
       anchor: bool("exclude-workspace-anchor", true),
       audio: bool("exclude-audio", true),
       attention: bool("exclude-attention", true),
@@ -244,9 +251,9 @@
     if (timer) { clearInterval(timer); timer = null; }
     if (kick) { clearTimeout(kick); kick = null; }
     if (!bool("enabled", false)) { note("disabled"); return; }
-    const every = Math.max(2, num("check-seconds", 60));
+    const every = Math.max(2, span("check-seconds", 60));
     timer = setInterval(sweep, every * 1000);
-    note(`running every ${every}s, idle threshold ${Math.max(5, num("idle-seconds", 1800))}s, ` +
+    note(`running every ${every}s, idle threshold ${Math.max(5, span("idle-seconds", 1800))}s, ` +
       `cap ${num("max-per-sweep", 5)}/sweep, floor ${num("keep-loaded", 0)}`);
     kick = setTimeout(() => { kick = null; sweep(); }, Math.max(0, firstDelay));
   }
@@ -412,8 +419,8 @@
         [...anchors].map(([ws, t]) => [ws, t?.label ?? "(gone)"])),
       settings: () => ({
         enabled: bool("enabled", false),
-        idleSeconds: num("idle-seconds", 1800),
-        checkSeconds: num("check-seconds", 60),
+        idleSeconds: span("idle-seconds", 1800),
+        checkSeconds: span("check-seconds", 60),
         maxPerSweep: num("max-per-sweep", 5),
         keepLoaded: num("keep-loaded", 0),
         sessionStore: !!sessionStore(),

@@ -22,7 +22,7 @@
   {
     "type": "string",
     "property": "zzunload.idle-seconds",
-    "label": "Unload after (seconds) *How long a tab sits untouched before it gets unloaded. 1800 is 30 minutes. Set it to 10 while testing, then put it back.*",
+    "label": "Unload after *How long a tab sits untouched before it gets unloaded. Write 30m, 2h or 1d. A plain number is seconds, so 1800 is 30 minutes. Minimum 5 seconds. Set it to 10 while testing, then put it back.*",
     "defaultValue": "1800",
     "placeholder": "1800",
     "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}]
@@ -30,7 +30,7 @@
   {
     "type": "string",
     "property": "zzunload.check-seconds",
-    "label": "Check every (seconds) *How often to look for tabs to unload. 60 is fine for everyday use. Lower it while testing.*",
+    "label": "Check every *How often to look for tabs to unload. Write 1m or 90. A plain number is seconds. Minimum 2 seconds. Lower it while testing.*",
     "defaultValue": "60",
     "placeholder": "60",
     "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}]

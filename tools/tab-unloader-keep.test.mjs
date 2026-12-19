@@ -25,3 +25,21 @@ test("Keep Loaded marks the tabs it is used on undiscardable for this window onl
   assert.ok(!a.undiscardable && !b.undiscardable && held.undiscardable, "removing the mod releases only its own marks");
   assert.ok(!/persistTabAttribute|setCustomTabValue/.test(body), "nothing is saved with the session: it ends with the window");
 });
+
+test("Unload timings accept 30m, 2h, 1d and plain seconds, and fall back to the saved number", async () => {
+  const { load } = await import("./harness.mjs");
+  const stored = new Map();
+  const prefs = { PREF_INT: 64, PREF_STRING: 32, getPrefType: k => (typeof stored.get(k) === "number" ? 64 : stored.has(k) ? 32 : 0),
+    getStringPref: (k, d) => stored.get(k) ?? d, getIntPref: k => stored.get(k) };
+  const { span } = await load("tab-unloader", "span", { window: {}, Services: { prefs }, INSTANCE_KEY: "k" });
+  const read = value => { stored.set("zzunload.x", value); return span("x", 99); };
+  assert.equal(read("30m"), 1800);
+  assert.equal(read("2h"), 7200);
+  assert.equal(read("1d"), 86400);
+  assert.equal(read("90 seconds"), 90);
+  assert.equal(read("1800"), 1800);
+  assert.equal(read("1.5h"), 5400);
+  assert.equal(read("soon"), 99);
+  stored.set("zzunload.x", 45);
+  assert.equal(span("x", 99), 45);
+});

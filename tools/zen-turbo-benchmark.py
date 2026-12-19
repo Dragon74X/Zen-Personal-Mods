@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Bounded stock/Turbo comparison in a disposable Zen profile, with local fixtures.
-
-No user profile or internet traffic. Reports measurements, not inferred speedups.
-Requires the existing zen-smoke.py runtime dependency and ffmpeg for the media fixture.
-"""
 import argparse
 import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +17,6 @@ from urllib.parse import urlsplit
 Marionette = runpy.run_path(str(Path(__file__).with_name('zen-smoke.py')))['Marionette']
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3n8AAAAASUVORK5CYII=')
 
-
 class Fixture(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     video = b''
@@ -37,8 +31,6 @@ class Fixture(BaseHTTPRequestHandler):
         elif path == '/video.webm':
             body, kind = self.video, 'video/webm'
         elif path == '/media':
-            # Decoder/resource sharing can survive HTTP no-store. A distinct URL
-            # prevents a prior mode's fully decoded video becoming the next sample.
             body = ('<title>Media benchmark</title><video id="v" preload="auto" src="/video.webm?'+urlsplit(self.path).query+'"></video>').encode()
             kind = 'text/html'
         else:
@@ -71,12 +63,10 @@ class Fixture(BaseHTTPRequestHandler):
 
     def handle(self):
         try: super().handle()
-        except ConnectionResetError: pass  # Normal decoder cancellation/keepalive closure.
-
+        except ConnectionResetError: pass
 
 def benchmark(m, root, origin):
     source=(root/'zen-turbo/zen-turbo.uc.js').read_text()
-    # Expose the shipped pack definitions for reporting; ownership/startup stay intact.
     source=source.replace('  const SAVED =','  window.benchmarkPacks = PACKS;\n  const SAVED =')
     m.script('return gZenStartup.promiseInitialized.then(()=>true);')
     m.script("Services.prefs.setBoolPref('zzturbo.startup-warmup',false);return true;")
@@ -95,7 +85,6 @@ def benchmark(m, root, origin):
 
     results['stockPrefs']=configure(False)
     results['turboPrefs']=configure(True)
-    # Alternating pair order avoids always giving the pack the warmer process.
     for pair in range(6):
         for enabled in ([False,True] if pair%2==0 else [True,False]):
             configure(enabled)
@@ -153,7 +142,6 @@ def benchmark(m, root, origin):
     assert results['restoredPrefs'], results
     return results
 
-
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--zen',type=Path,required=True)
@@ -192,6 +180,5 @@ def main():
                 try: process.wait(timeout=5)
                 except subprocess.TimeoutExpired: process.kill();process.wait()
                 server.shutdown();server.server_close();thread.join(timeout=2)
-
 
 if __name__=='__main__':main()

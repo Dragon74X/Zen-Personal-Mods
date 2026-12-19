@@ -1,11 +1,7 @@
-// The longest captured edge when a tick names no size.
 const FALLBACK_FRAME_DIMENSION = 480;
 const CAPTION_TRACK_CHECK_MS = 2000;
-// A video taken out of its document is paused there, and events at a detached
-// element never reach the window's listeners.
 const DETACHED_STOP_EVENTS = ["pause", "ended", "emptied"];
 
-// youtube.com and youtube-nocookie.com, and their subdomains.
 const isYouTubeHost = host => /(?:^|\.)youtube(?:-nocookie)?\.com$/.test(host);
 
 export class ZzMediaflowChild extends JSWindowActorChild {
@@ -70,7 +66,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
 
     if (event.type === "pause" || event.type === "ended" || event.type === "emptied") {
       if (target !== this._video) return;
-      // Paused from the preview's own controls: it stays up with a play button.
       if (event.type === "pause" && this._holdPaused) {
         this._sendPlaybackState();
         return;
@@ -181,9 +176,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     if (!win || !player) return;
 
     try {
-      // This lightweight observer only looks for YouTube replacing its caption
-      // container. Caption text itself is observed on the much smaller
-      // container below, rather than on the entire player subtree.
       this._captionRootObserver = new win.MutationObserver(() => {
         this._refreshCaptionRoot();
       });
@@ -237,8 +229,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     this._queueCaptionSync();
   }
 
-  // Loaded timed cues drive the caption from the clock; the page's caption
-  // text is read only without them.
   _queueCaptionSync() {
     if (this._captionSyncQueued || !this._captionsActive || this._captionCues?.length) return;
     const win = this.contentWindow;
@@ -347,10 +337,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         ) {
           continue;
         }
-        // YouTube sometimes inserts a complete automatic-caption cue and
-        // reveals its descendants word by word. Reading only visible text
-        // keeps those rolling words incremental instead of exposing the full
-        // cue early.
         const value = this._visibleCaptionText(segment);
         if (!value) continue;
         const windowKey = windowEl || segment;
@@ -417,10 +403,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     if (!win || !doc) return null;
 
     try {
-      // Prefer the exact caption request YouTube's player made. It can contain
-      // session-bound proof tokens that are absent from the public track URL
-      // in ytInitialPlayerResponse. Resource timing keeps the request URL even
-      // after YouTube has consumed its response.
       const resources = win.performance?.getEntriesByType?.("resource") || [];
       const pageUrl = new win.URL(win.location.href);
       const currentVideoId = pageUrl.searchParams.get("v") ||
@@ -457,8 +439,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       try {
         globalResponse = pageWindow.ytInitialPlayerResponse || null;
       } catch (_) {}
-      // The page's inline scripts are walked only when neither response
-      // lists any tracks.
       const response = [playerResponse, globalResponse].find(candidate =>
         candidate?.captions?.playerCaptionsTracklistRenderer
           ?.captionTracks?.length,
@@ -605,10 +585,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     return cues;
   }
 
-  // Called from the caption clock while captions are wanted from this video.
-  // A track that loaded, is loading or failed is not fetched again; another
-  // track (the player's own request, a new language) is. A video with no
-  // tracks is not looked at again until it plays something else.
   async _ensureCaptionTrack() {
     const now = this.contentWindow?.performance?.now?.() ?? Date.now();
     if (now < this._captionTrackCheckAt) return;
@@ -634,9 +610,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         url.searchParams.set("tlang", track.translationCode);
       }
       let cues = [];
-      // Without cookies first: the track address carries its own token. Only
-      // if YouTube turns that away is it asked again the way its own player
-      // asks (with the YouTube page's cookies, to YouTube only).
       for (const credentials of ["omit", "include"]) {
         for (const format of ["json3", "srv3", ""]) {
           if (format) url.searchParams.set("fmt", format);
@@ -663,7 +636,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       this._captionCues = cues;
       this._updateCaptionFromClock();
     } catch (_) {
-      // The caption is read from the page instead.
     }
   }
 
@@ -671,9 +643,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     const cues = this._captionCues;
     if (!cues?.length) return "";
 
-    // Find the last cue that has started, then walk backward only while some
-    // earlier cue can still be active. The prefix maximum handles unusually
-    // long manual cues without scanning the full transcript on every tick.
     let low = 0;
     let high = cues.length;
     while (low < high) {
@@ -773,8 +742,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     this._captionMode = captionMode;
     this._captionsActive = captionsActive;
     if (active) {
-      // The chrome canvas may now contain another source. Restore even a
-      // held paused frame once when this source becomes visible again.
       this._sentAt = undefined;
       this._sendPlaybackState();
     }
@@ -800,13 +767,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     const video = this._video;
     if (!video || !this._processingActive) return;
     if (!(video.videoWidth > 0) || video.readyState < 2) return;
-    // Note: we intentionally do NOT bail on video.seeking here. Holding the
-    // last frame through a fast-forward reads as a disruptive "buffering"
-    // freeze, and for music videos the visual is secondary — keeping the feed
-    // live is preferable to a stall.
 
-    // A held pause sends one still frame (and one after each seek), then the
-    // parent's keepalive tick is all that runs.
     if (video.paused && this._sentAt === video.currentTime) return;
 
     const maxDim = parseInt(quality, 10) || FALLBACK_FRAME_DIMENSION;
@@ -821,19 +782,12 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     }
 
     try {
-      // Synchronous downscale + readback, shipped as a transferable RGBA
-      // buffer. An ImageBitmap cannot cross the JSActor boundary — Gecko's
-      // structured clone restricts it to same-process scope — so a copied
-      // ArrayBuffer is the wire format. willReadFrequently keeps the
-      // getImageData readback cheap.
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       this.sendAsyncMessage("ZenPiP:Frame", {
         buf: img.data.buffer,
         width: canvas.width,
         height: canvas.height,
-        // Preserve progress at the capture cadence; state events still update
-        // play/pause and seeks when an unchanged bitmap is suppressed.
         time: video.currentTime,
         duration: video.duration,
         paused: video.paused,
@@ -845,7 +799,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
   _sendPlaybackState() {
     const video = this._video;
     if (!video) return;
-    // Native media events update controls even when a paused bitmap is unchanged.
     this.sendAsyncMessage("ZenPiP:PlaybackState", {
       time: video.currentTime,
       duration: video.duration,
@@ -888,17 +841,12 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     this._videoListeners = null;
     this._scaleCanvas = null;
     this._scaleCtx = null;
-    // The parent sends no state to a stopped source; the next video here
-    // waits for its own.
     this._processingActive = false;
     this._captionsActive = false;
   }
 
   async receiveMessage(msg) {
     if (msg.name === "ZenPiP:Tick") {
-      // No doc.hidden gate here: the mirror is shown precisely when the
-      // source tab is backgrounded, so hidden is the state we capture in.
-      // Visibility gating is controlled by the chrome-window controller.
       this._captureFrame(msg.data?.quality);
       return;
     }
@@ -906,7 +854,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       this._updateCaptionFromClock();
       return;
     }
-    // Sent as Mediaflow starts: a video already playing then sends no event.
     if (msg.name === "ZenPiP:Scan") {
       this._scanForPlayingVideo();
       return;
@@ -915,7 +862,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       this._control(msg.data?.action, msg.data?.value);
       return;
     }
-    // A state sent before the parent heard of the stop is stale.
     if (msg.name === "ZenPiP:SetProcessingState" && this._video) {
       this._setProcessingActive(
         msg.data?.active,
@@ -925,7 +871,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     }
   }
 
-  // The preview's controls act on the mirrored video itself.
   _control(action, value) {
     const video = this._video;
     if (!video) return;
@@ -943,8 +888,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     } else if (action === "seekTo" && Number.isFinite(value) && Number.isFinite(end)) {
       video.currentTime = Math.max(0, Math.min(1, value)) * end;
     } else if (action === "popout") {
-      // Firefox's keyboard command chooses a document-wide candidate. Pass the
-      // mirrored element to its native launcher instead.
       this.manager.getActor("PictureInPictureLauncher")
         .togglePictureInPicture({ video }).catch(() => {});
     }

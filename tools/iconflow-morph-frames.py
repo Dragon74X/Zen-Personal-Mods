@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Bake approved Morph poses into native image strips. Standard library only."""
 import argparse
 import json
 import math

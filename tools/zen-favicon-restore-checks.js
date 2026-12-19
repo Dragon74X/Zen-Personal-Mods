@@ -1,4 +1,3 @@
-// Actual tabbrowser, navigations, SessionStore image and a fresh restore tab.
 return (async()=>{
   const check=(v,msg)=>{if(!v)throw Error(msg);}, wait=ms=>new Promise(r=>setTimeout(r,ms));
   const principal=Services.scriptSecurityManager.getSystemPrincipal(), P=Services.prefs;

@@ -1,40 +1,16 @@
-/* ============================================================
-   Glassflow
-
-   Injected as a USER_SHEET, so !important here outranks author
-   !important from Arc, SuperPins and Advanced Tab Groups regardless of
-   specificity.
-
-   Each setting's default value is declared before the media queries that
-   override it. Font sizes have their own switch (zzglass.font.size.enabled)
-   covering Customize Font Size's surfaces; turn that mod off rather than
-   running both.
-   ============================================================ */
-
 :root {
   --zzg-tone: var(--zzglass-color-tone, 25%);
   --zzg-custom: var(--zzglass-color-custom, #7c8cf8);
   --zzg-second: var(--zzglass-color-secondary, #1b1b2b);
   --zzg-fallback: var(--zen-primary-color, var(--zen-colors-primary, var(--zzg-custom)));
-  /* Zen 1.22b applies corner-shape: superellipse(--zen-squircle-value) to
-     *:not(.no-squircles), so every surface this mod paints is reshaped by it
-     -- 1.3 on most platforms, 2.3 on Windows (past `squircle`, which is
-     superellipse(2)). A superellipse corner consumes its radius differently
-     from a circular one, so a radius tuned before 1.22b reads square now.
-     Two levers: --zzg-corner picks the shape, radius-scale compensates the
-     size. The default MIRRORS Zen's own value, so out of the box nothing
-     changes; the 1 fallback is a plain round corner on pre-1.22b builds. */
+
   --zzg-corner: superellipse(var(--zen-squircle-value, 1));
   --zzg-corner-tabs: var(--zzg-corner);
   --zzg-corner-ess: var(--zzg-corner);
   --zzg-corner-btn: var(--zzg-corner);
   --zzg-corner-side: var(--zzg-corner);
   --zzg-rscale: 1;
-  /* Radius source. "My value" is the number in settings; "Follow Zen" reads
-     Zen's own --border-radius-medium, which since 1.22b is already scaled for
-     the squircle corner (calc(8px * 2.1) = 16.8px). Following it means these
-     surfaces track Zen's design language through future restyles instead of
-     drifting away from it the way a pinned number did at 1.22b. */
+
   --zzg-rbase: var(--zzglass-tabs-roundness, 10px);
   --zzg-round: calc(var(--zzg-rbase) * var(--zzg-rscale));
   --zzg-glass: var(--zzglass-glass-intensity, 1);
@@ -42,7 +18,6 @@
   --zzg-sheen-dir: to bottom; --zzg-sheen-angle: 90deg;
   --zzg-texture: linear-gradient(rgb(0 0 0 / 0), rgb(0 0 0 / 0));
 
-  /* Achromatic by construction: white and black only, no hue. */
   --zzg-sheen: linear-gradient(var(--zzg-sheen-dir),
     rgb(255 255 255 / calc(0.20 * var(--zzg-glass) * var(--zzg-sheenamt))) 0%,
     rgb(255 255 255 / calc(0.05 * var(--zzg-glass) * var(--zzg-sheenamt))) 45%,
@@ -51,23 +26,12 @@
   --zzg-rim-top: rgb(255 255 255 / calc(0.42 * var(--zzg-glass)));
   --zzg-rim-all: rgb(255 255 255 / calc(0.12 * var(--zzg-glass)));
 
-  /* The one blur every glass in these mods uses: Zen's own acrylic, the
-     filter Zen puts on the compact panel. Elements on the panel need none
-     of their own, since their see-through fills already show it. Sidebar >
-     Customise Zen's blur changes it here and on Zen's panel together; the
-     overlays take its recipe at a strength of their own (--zzg-ov-glass).
-     Zen before 1.26 supplies its SVG underlay. Newer versions use CSS blur. */
   --zzg-underlay: var(--zen-backdrop-underlay, );
   --zzg-blur-size: 42px;
-  /* The recipe without the underlay: what the sidebar's panel uses. */
+
   --zzg-acrylic-flat: blur(42px) saturate(110%) brightness(0.25) contrast(100%);
   --zzg-acrylic: var(--zzg-underlay) var(--zzg-acrylic-flat);
-  /* The overlays' glass: the same recipe, at Overlay blur's strength, with
-     the underlay laid again last. They are small next to Zen's blur: under
-     42px, an underlay the size of a 52px download row mixes with the clear
-     space around it, the result turns see-through, and Firefox draws it over
-     the sharp original, so the row looked unblurred. The second underlay
-     keeps them solid at any size. -dim adds the panel's darkening. */
+
   --zzg-ov-glass: var(--zzg-underlay) blur(var(--zzglass-overlays-blur, 8px)) saturate(110%) contrast(100%) var(--zzg-underlay);
   --zzg-ov-glass-dim: var(--zzg-underlay) blur(var(--zzglass-overlays-blur, 8px)) saturate(110%) brightness(0.25) contrast(100%) var(--zzg-underlay);
 }
@@ -83,18 +47,7 @@
       brightness(var(--zzglass-sidebar-blur-brightness, 0.25)) contrast(var(--zzglass-sidebar-blur-contrast, 1)) var(--zzg-underlay);
   }
 }
-/* Zen's own panels (the compact sidebar and the floating toolbar) get the
-   blur from here, on the same element and property as Zen's, so it stays
-   one blur. Zen's rule loses to any mod that sets its own (Arc 2.0 does,
-   from its compact-sidebar blur); this one is a user sheet that loads last
-   and outranks Arc's selector, so the blur is there whenever Zen's acrylic
-   is on, or Customise Zen's blur is. It also stays on through the slide and
-   in a window that is not focused, where Zen drops it.
 
-   The sidebar's panel leaves out Zen's underlay. A wider layer of its own,
-   clipped back to the panel, kept the blur even up to the edges, but any
-   repaint on the panel redrew it unevenly, so its edges flickered whenever
-   the pointer moved over the sidebar; the panel blurring itself does not. */
 :root {
   --zzg-panel-radius: calc(var(--zen-native-inner-radius, 8px) - var(--zen-compact-mode-no-padding-radius-fix, 0px));
   --zzg-panel-corner: var(--zzg-corner);
@@ -109,29 +62,23 @@
   :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background {
     backdrop-filter: var(--zzg-acrylic-flat) !important;
   }
-  /* Redraw (glassflow.uc.js): the same look, a different filter, for two
-     frames, and the panel moved by a hundredth of a pixel, as re-showing the
-     sidebar moves it: on Windows only a moved panel re-blurs a tab's page
-     that was switched to while the sidebar was open. */
+
   :root[zen-compact-mode="true"] #navigator-toolbox[zzg-redraw] #titlebar #zen-toolbar-background {
     backdrop-filter: var(--zzg-acrylic-flat) contrast(1.001) !important;
     translate: 0 0.01px !important;
   }
-  /* Repaint (glassflow.uc.js): the page under it, for the same two frames,
-     once per changed page, so the blur is not made from a stale copy. */
+
   :root[zen-compact-mode="true"] #tabbrowser-tabbox[zzg-repaint] {
     opacity: 0.999 !important;
   }
 }
-/* Arc still reads the retired acrylic-elements preference. When Glassflow
-   owns the sidebar, honour the current native off/reduced-transparency choice. */
+
 @media (-moz-pref("zzglass.sidebar.enabled")) and (not (-moz-pref("zzglass.sidebar.blur"))) and (not (-moz-pref("zen.theme.acrylic-sidebar"))) {
   :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background {
     backdrop-filter: none !important;
   }
 }
-/* Sidebar > Darken the sidebar's edges: a shade painted just inside the
-   panel, above its blur and below everything on it. */
+
 @media (-moz-pref("zzglass.sidebar.edge-shade", 2)) { :root { --zzg-edge-shade: 32%; } }
 @media (-moz-pref("zzglass.sidebar.edge-shade", 3)) { :root { --zzg-edge-shade: 50%; } }
 @media not (-moz-pref("zzglass.sidebar.edge-shade", 0)) {
@@ -148,16 +95,11 @@
 }
 
 :root {
-  /* ---- base values for every gated token ----------------------------
-     A media query keyed on an unset pref does not match, so each token a
-     query sets has a value here too; without one its var() would leave the
-     whole declaration invalid. A matching media query overrides any of them.
-     ------------------------------------------------------------------- */
-  --zzg-sdir: to right;          /* sidebar gradient direction */
-  --zzg-dir: 135deg;             /* tab gradient direction */
-  --zzg-spread: 50%;             /* tab gradient spread */
-  --zzg-a: var(--zzg-fallback);  /* gradient stop A */
-  --zzg-b: transparent;          /* gradient stop B */
+  --zzg-sdir: to right;
+  --zzg-dir: 135deg;
+  --zzg-spread: 50%;
+  --zzg-a: var(--zzg-fallback);
+  --zzg-b: transparent;
   --zzg-btn-size: 12px;
   --zzg-btn-gap: 8px;
   --zzg-btn-op: 1;
@@ -171,9 +113,7 @@
   --zzg-width-hover: 100%;
 }
 
-
 :root {
-  /* sidebar fill, assembled once so every target reuses it */
   --zzg-sb-fill: color-mix(in srgb,
     color-mix(in srgb,
       color-mix(in srgb, var(--zen-primary-color, #7c8cf8), black var(--zzg-tone))
@@ -194,8 +134,6 @@
 @media (-moz-pref("zzglass.glass.sheen-direction", 3)) { :root { --zzg-sheen-dir: to left; --zzg-sheen-angle: 180deg; } }
 @media (-moz-pref("zzglass.glass.sheen-direction", 4)) { :root { --zzg-sheen-dir: 135deg; --zzg-sheen-angle: 45deg; } }
 
-/* Accent chain lives on the TAB: --identity-tab-color is set there,
-   not on :root, which is why container tinting failed before. */
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab {
   --zzg-raw: var(--identity-tab-color, var(--zzg-fallback));
   --zzg-accent: color-mix(in srgb, var(--zzg-raw), black var(--zzg-tone));
@@ -224,11 +162,6 @@
     repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, rgb(255 255 255 / 0) 1px 6px); }
 }
 
-
-
-
-/* Animate the existing paint, not duplicate surfaces. Registered inputs keep
-   gradients and directional edge light continuous when their states change. */
 @property --zzg-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --zzg-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --zzg-dir { syntax: "<angle>"; inherits: true; initial-value: 90deg; }
@@ -275,8 +208,7 @@
 @media (-moz-pref("zzglass.motion.enabled")) and (not (-moz-pref("zzglass.instant-ui"))) and (prefers-reduced-motion: no-preference) {
   :root { --zzg-motion-time: calc(var(--zzg-motion-ms) * 1ms); --zzg-motion-light: calc(var(--zzg-motion-ms) * 2ms); }
 }
-/* These are relief calculations on the actual rounded surface, never a filter
-   on text, icons or the backdrop. Existing state colours/widths remain inputs. */
+
 @media (-moz-pref("zzglass.edges.calculated")) {
   :root { --zzg-relief-depth: var(--zzglass-edges-depth, 1); --zzg-relief-blur: 1px; --zzg-relief-shade: .22; }
   @media (-moz-pref("zzglass.edges.surface", 1)) { :root { --zzg-relief-blur: .25px; --zzg-relief-shade: .32; } }
@@ -285,7 +217,6 @@
   @media (-moz-pref("zzglass.edges.surface", 4)) { :root { --zzg-relief-sign: -1; --zzg-relief-band: 1; --zzg-relief-shade: .28; } }
 }
 :root {
-  /* The tab-state inputs animated on .tab-background (see the state rules). */
   --zzg-state-motion: --zzg-a var(--zzg-motion-light) var(--zzg-motion-ease),
     --zzg-b var(--zzg-motion-light) var(--zzg-motion-ease),
     --zzg-dir var(--zzg-motion-light) var(--zzg-motion-ease),
@@ -298,16 +229,13 @@
     --zzg-state-glow var(--zzg-motion-light) var(--zzg-motion-ease),
     --zzg-sheen-level var(--zzg-motion-light) var(--zzg-motion-ease);
 }
-/* Subtle horizon, dawn, orbital and atmospheric profiles shape the same sheen.
-   Its direction and strength still come from each state, plus shared settings. */
+
 @media (-moz-pref("zzglass.motion.light", 1)) { :root { --zzg-light-crest: 22%; --zzg-light-fall: 76%; --zzg-light-wash: .035; } }
 @media (-moz-pref("zzglass.motion.light", 2)) { :root { --zzg-light-crest: 48%; --zzg-light-fall: 51%; --zzg-light-wash: .08; } }
 @media (-moz-pref("zzglass.motion.light", 3)) { :root { --zzg-light-crest: 35%; --zzg-light-fall: 90%; --zzg-light-wash: .025; } }
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab {
   --zzg-sheen-level: 0;
-  /* Arc uses transform on hover; Zen uses separate scale/rotate on press.
-     Keep the hit target fixed while the existing image/title owns feedback.
-     Native tab dragging and closing retain all three properties. */
+
   #tabbrowser-tabs:not([movingtab]) &:not([closing], [drag-image]) {
     transform: none !important;
     scale: none !important;
@@ -319,15 +247,10 @@
   --zzg-edge-angle: 90deg;
   --zzg-edge-width: 1px;
   --zzg-ring-width: 1px;
-  /* The state rules choose these values here; they animate on the tab's
-     background, the only element that paints them. Animating them on the tab
-     restyled every element inside it on each frame. Zen's own transitions on
-     the tab stay off, as they were while this list replaced them. */
+
   transition: none !important;
 }
-/* The pointer-follow angle is set on the tab and does not inherit (see
-   @property --zzg-follow-angle). The rim is worked out on the background,
-   so it is handed down through the stack between them, and no further. */
+
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab > .tab-stack,
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab > .tab-stack > .tab-background {
   --zzg-follow-angle: inherit;
@@ -376,9 +299,7 @@
   transition: color var(--zzg-motion-light) var(--zzg-motion-ease), opacity var(--zzg-motion-time) var(--zzg-motion-ease), filter var(--zzg-motion-time) var(--zzg-motion-ease), text-indent var(--zzg-motion-time) var(--zzg-motion-ease), translate var(--zzg-motion-time) var(--zzg-motion-ease) !important;
 }
 
-/* ---------- Selected tab ---------- */
 @media (-moz-pref("zzglass.selected.enabled")) {
-  /* defaults first; the settings below override them */
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab:is(:is([selected]:not(:where([zzpeek-away])), [visuallyselected]):not([pending]), [multiselected], :where([zzpeek-previewing])) {
     --zzg-a: color-mix(in srgb, var(--zzg-accent) var(--zzglass-selected-tint, 42%), transparent);
     --zzg-b: transparent;
@@ -444,9 +365,7 @@
   }
 }
 
-/* ---------- Unselected tab ---------- */
 @media (-moz-pref("zzglass.unselected.enabled")) {
-  /* defaults first; the settings below override them */
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab:not([selected]:not(:where([zzpeek-away])), [visuallyselected], [multiselected]):not([pending]):not(:hover) {
     --zzg-a: color-mix(in srgb, var(--zzg-accent) var(--zzglass-unselected-tint, 12%), transparent);
     --zzg-b: transparent;
@@ -512,9 +431,7 @@
   }
 }
 
-/* ---------- Hovered tab ---------- */
 @media (-moz-pref("zzglass.hover.enabled")) {
-  /* defaults first; the settings below override them */
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab:not([selected]:not(:where([zzpeek-away])), [visuallyselected], [multiselected]):hover {
     --zzg-a: color-mix(in srgb, var(--zzg-accent) var(--zzglass-hover-tint, 24%), transparent);
     --zzg-b: transparent;
@@ -563,8 +480,7 @@
       --zzg-ring-width: var(--zzglass-edges-hover-ring-width, 1px); }
     }
   }
-  /* Restates the default because a hovered unloaded tab also matches the
-     Unloaded rules below, which would otherwise give it their edge. */
+
   @media (-moz-pref("zzglass.hover.rim")) and (-moz-pref("zzglass.edges.enabled")) and (-moz-pref("zzglass.edges.hover-edge", 0)) {
     :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab:not([selected]:not(:where([zzpeek-away])), [visuallyselected], [multiselected]):hover { --zzg-edge-angle: 90deg; }
   }
@@ -585,9 +501,7 @@
   }
 }
 
-/* ---------- Unloaded tab ---------- */
 @media (-moz-pref("zzglass.pending.enabled")) {
-  /* defaults first; the settings below override them */
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending]:where(:not([multiselected], [zzpeek-previewing])) {
     --zzg-a: color-mix(in srgb, var(--zzg-accent) var(--zzglass-pending-tint, 7%), transparent);
     --zzg-b: transparent;
@@ -624,32 +538,26 @@
       var(--zzg-state-motion) !important;
     box-shadow: var(--zzg-state-shadow) !important;
   }
-  /* The title and favicon fade with the background (the setting fades the
-     whole tab), and the favicon can lose its colour. Only those two: the
-     tab's own colours (tint, rim, marks) stay as the state draws them. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending]:where(:not([multiselected], [zzpeek-previewing])) :is(.tab-icon-stack, .tab-label-container) {
     opacity: var(--zzglass-pending-opacity, 0.62) !important;
-    /* The favicon keeps its close-left slide while unloaded. */
+
     transition: opacity 180ms ease-out, filter 180ms ease-out,
       translate var(--zzg-motion-time) var(--zzg-motion-ease) !important;
   }
-  /* Zen also halves the favicon of a tab unloaded by its Unload command
-     (browser.tabs.fadeOutExplicitlyUnloadedTabs marks it discarded): on top
-     of this fade that made it a third of its strength, and full-strength
-     Essentials and pinned tabs still faded. The state's own fade is the one. */
+
   :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending] .tab-icon-image[discarded] { opacity: 1 !important; }
   @media (-moz-pref("zzglass.pending.greyscale")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending]:where(:not([multiselected], [zzpeek-previewing])) .tab-icon-stack { filter: grayscale(1) !important; }
   }
-  /* Essentials and pinned tabs can stay at full strength while unloaded:
-     no fade and no greyscale, with the Unloaded tint kept as the cue. */
+
   @media not (-moz-pref("zzglass.pending.essentials")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending][zen-essential]:where(:not([multiselected], [zzpeek-previewing])) { --zzglass-pending-opacity: 1 !important; & .tab-icon-stack { filter: none !important; } }
   }
   @media not (-moz-pref("zzglass.pending.pinned")) {
     :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending][pinned]:not([zen-essential], [multiselected]):where(:not([zzpeek-previewing])) { --zzglass-pending-opacity: 1 !important; & .tab-icon-stack { filter: none !important; } }
   }
-  /* Or dim them by their own amount: Light, Medium, Strong, Faint. */
+
   @media (-moz-pref("zzglass.pending.essentials")) and (-moz-pref("zzglass.pending.essentials-dim", 1)) { :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending][zen-essential]:where(:not([multiselected], [zzpeek-previewing])) { --zzglass-pending-opacity: 0.85 !important; } }
   @media (-moz-pref("zzglass.pending.essentials")) and (-moz-pref("zzglass.pending.essentials-dim", 2)) { :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending][zen-essential]:where(:not([multiselected], [zzpeek-previewing])) { --zzglass-pending-opacity: 0.72 !important; } }
   @media (-moz-pref("zzglass.pending.essentials")) and (-moz-pref("zzglass.pending.essentials-dim", 3)) { :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[pending][zen-essential]:where(:not([multiselected], [zzpeek-previewing])) { --zzglass-pending-opacity: 0.5 !important; } }
@@ -687,9 +595,6 @@
   }
 }
 
-/* ============================================================
-   TAB STRIP
-   ============================================================ */
 :root { --zzg-tdir: to right; }
 @media (-moz-pref("zzglass.strip.direction", 1)) { :root { --zzg-tdir: to left; } }
 @media (-moz-pref("zzglass.strip.direction", 2)) { :root { --zzg-tdir: to bottom; } }
@@ -706,21 +611,9 @@
 @media (-moz-pref("zzglass.sidebar.direction", 6)) { :root { --zzg-sdir: 45deg; } }
 @media (-moz-pref("zzglass.sidebar.direction", 7)) { :root { --zzg-sdir: 225deg; } }
 
-
-/* Essentials are .tabbrowser-tabs, so the state rules above already gave
-   them --zzg-corner-tabs. This re-points them at their own knob: an
-   Essentials card is far larger than a tab, and the same corner reads very
-   differently at that size. */
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[zen-essential="true"] .tab-background,
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[zen-essential="true"] .tab-stack .tab-background,
-/* Zen paints a SELECTED Essential's visible card on .tab-background's ::before
-   and ::after, each carrying its own corner-shape (vertical-tabs.css, under
-   zen.theme.essentials-favicon-bg). corner-shape applies per element and per
-   pseudo -- a pseudo does not take the parent's -- so without these two
-   selectors this setting would miss the surface you actually see on the
-   selected card. That block is also NOT behind
-   layout.css.corner-shape.enabled, so the browser-wide switch cannot reach
-   it live either; these rules can, because they are ours and win on origin. */
+
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[zen-essential="true"] .tab-background::before,
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab[zen-essential="true"] .tab-background::after {
   --zzg-corner-tabs: var(--zzg-corner-ess);
@@ -732,28 +625,10 @@
   border-radius: max(0px, calc(var(--zzg-round) - 2px)) !important;
 }
 
-/* ============================================================
-   CORNER SHAPE  (Zen 1.22b squircles)
-
-   Mode 0 is "follow Zen" and sets nothing, so Zen's universal rule stands.
-   Every other mode overrides it on THIS mod's surfaces only. Zen's rule is
-   *:not(.no-squircles) -- specificity (0,1,0) -- so our id-anchored
-   selectors win without needing !important, and Sine's USER_SHEET origin
-   wins any tie regardless. corner-shape is gated in Firefox behind
-   layout.css.corner-shape.enabled; where it is unsupported every
-   declaration below is simply ignored, which is why none of this needs a
-   feature query.
-   ============================================================ */
-/* Radius compensation. Auto follows Zen's own squircle value, which is the
-   same factor Zen applies to its native radii -- and it is per-platform, so
-   Windows (2.3) gets more compensation than everywhere else (1.3) without
-   anyone typing a number. */
 @media (-moz-pref("zzglass.corner.radius-source", 1)) { :root { --zzg-rbase: var(--border-radius-medium, var(--zzglass-tabs-roundness, 10px)); } }
 @media (not (-moz-pref("zzglass.corner.radius-source", 1))) and (-moz-pref("zzglass.corner.radius-mode", 1)) { :root { --zzg-rscale: var(--zen-squircle-value, 1); } }
 @media (-moz-pref("zzglass.corner.radius-mode", 2)) { :root { --zzg-rscale: var(--zzglass-corner-radius-scale, 1); } }
 
-/* Following the platform includes the browser-wide round-corner override.
-   Explicit surface choices below still take precedence. */
 @media (-moz-pref("zzglass.corner.disable-platform")) { :root { --zzg-corner: round; } }
 @media (-moz-pref("zzglass.corner.mode", 1)) { :root { --zzg-corner: round; } }
 @media (-moz-pref("zzglass.corner.mode", 2)) { :root { --zzg-corner: squircle; } }
@@ -763,44 +638,16 @@
 @media (-moz-pref("zzglass.corner.mode", 6)) { :root { --zzg-corner: notch; } }
 @media (-moz-pref("zzglass.corner.mode", 7)) { :root { --zzg-corner: scoop; } }
 
-/* Browser-wide squircle kill, without a restart.
-
-   layout.css.corner-shape.enabled gates corner-shape at PARSE time, so
-   flipping it leaves every already-parsed declaration in place and only takes
-   effect after the browser reparses its stylesheets at startup -- confirmed in
-   practice, not just in theory. This does the same job by out-cascading Zen
-   instead of disabling the feature: Sine injects this sheet as a USER_SHEET,
-   and user-origin !important outranks the author-origin declarations Zen's own
-   sheets carry. A -moz-pref() media query is live, so it applies and reverts
-   the instant the checkbox changes.
-
-   corner-shape applies per element AND per pseudo -- a pseudo never takes its
-   parent's -- so all three selectors are needed to reach what Zen paints on
-   ::before and ::after.
-
-   Every corner-shape rule this mod sets is !important and id-anchored, so the
-   per-surface settings above still win here: this governs the rest of the
-   chrome, they govern our own surfaces. */
 @media (-moz-pref("zzglass.corner.disable-platform")) {
   *, *::before, *::after { corner-shape: round !important; }
 }
 
-/* With no padding the page reaches the window edge and the window's own
-   corners (Windows 11, macOS, GTK CSD) round it; in page fullscreen it
-   reaches the screen's. Zen leaves the page square in both. A theme that
-   rounds the page wrappers as well clips the page inside that corner, and
-   whatever sits behind it shows as a dark sliver. Blended Addressbar does:
-   :root[zen-single-toolbar]:is([inDOMFullscreen], [inFullscreen],
-   [zen-no-padding]) #zen-tabbox-wrapper { border-radius: 14px !important }.
-   The extra ids outrank such id-anchored !important rules. F11 fullscreen
-   with padding keeps its margins in Zen, so it is left to the theme. */
 @media (-moz-pref("zzglass.corner.window-edge")) {
   :root:is([zen-no-padding="true"], [inDOMFullscreen="true"]) #zen-main-app-wrapper :is(#zen-appcontent-wrapper, #zen-tabbox-wrapper):is(#zen-appcontent-wrapper, #zen-tabbox-wrapper, #zzg-window-edge) {
     border-radius: 0 !important;
   }
 }
 
-/* Per-surface overrides. 0 = follow the setting above. */
 @media (-moz-pref("zzglass.corner.tabs", 1)) { :root { --zzg-corner-tabs: round; } }
 @media (-moz-pref("zzglass.corner.tabs", 2)) { :root { --zzg-corner-tabs: squircle; } }
 @media (-moz-pref("zzglass.corner.tabs", 3)) { :root { --zzg-corner-tabs: superellipse(var(--zzglass-corner-value, 2.3)); } }
@@ -818,10 +665,6 @@
 @media (-moz-pref("zzglass.corner.sidebar", 3)) { :root { --zzg-corner-side: superellipse(var(--zzglass-corner-value, 2.3)); } }
 @media (-moz-pref("zzglass.corner.sidebar", 4)) { :root { --zzg-corner-side: square; } }
 
-/* Gradient behind the whole strip: one wash on the sidebar's own surface
-   (the floating panel in compact mode), edge to edge. It used to sit on the
-   tab list's boxes, which stop short of the panel and the bottom bar, so
-   the tabs looked boxed in. Sidebar glass adds it as a layer of its own. */
 @media (-moz-pref("zzglass.strip.enabled")) {
   #navigator-toolbox {
     --zzg-strip-wash: linear-gradient(var(--zzg-tdir),
@@ -852,29 +695,13 @@
     left: 0 !important; right: auto !important; top: 20% !important; bottom: 20% !important;
     width: 3px !important; height: auto !important; opacity: 1 !important; filter: none !important;
     border-radius: 0 3px 3px 0 !important; background: var(--zzg-accent) !important;
-    /* A deliberate pill, not a styling choice: Zen excludes its own
-       pill/circle elements from squircles for the same reason. */
+
     corner-shape: round !important;
     z-index: 2 !important; pointer-events: none !important;
   }
 }
 
-/* ============================================================
-   SIDEBAR
-
-   Two states, two surfaces, no guessing. Docked: #navigator-toolbox is
-   the sidebar, and it gets the tint gradient. Compact: Zen floats
-   #titlebar over the page and paints its surface with
-   #zen-toolbar-background, a child of #titlebar that exists only for
-   this -- Zen's own gradient generator draws the workspace gradient on
-   its ::before/::after, and Zen's acrylic option blurs it. That element
-   is the panel, so that is what gets tinted, blurred and rounded here,
-   the way Arc styles the same panel. Nothing else is touched, so Zen's
-   geometry, animation and shadow stay Zen's.
-   ============================================================ */
-
 @media (-moz-pref("zzglass.sidebar.enabled")) {
-  /* docked */
   :root:not([zen-compact-mode="true"]) #navigator-toolbox {
     background-image: var(--zzg-strip-wash, none), var(--zzg-sb-img) !important;
     background-repeat: no-repeat !important;
@@ -886,20 +713,11 @@
     }
   }
 
-  /* floating panel. Three ids on purpose: Arc paints the same element from
-     a two-id selector with three attributes, and ids outrank attributes. */
   :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background {
-    /* The panel is a glass gradient like a tab: a = accent over the base,
-       b = what it fades toward, along --zzg-pdir up to the spread. */
-    /* --zzg-accent is a per-tab token (container colour) and does not
-       exist up here; the panel's accent is the workspace colour, toned
-       like everything else. */
     --zzg-pacc: color-mix(in srgb, var(--zen-primary-color, #7c8cf8), black var(--zzg-tone, 25%));
     --zzg-pbase: light-dark(rgb(255 255 255 / var(--zzglass-sidebar-panel-opacity, 70%)),
                             rgb(0 0 0 / var(--zzglass-sidebar-panel-opacity, 70%)));
-    /* Neutral by default -- Arc's plain dark glass, no accent at all. The
-       colour mode below mixes the workspace colour or a custom one in at
-       the accent tint. */
+
     --zzg-pa: var(--zzg-pbase);
     --zzg-pb: var(--zzg-pbase);
     --zzg-pdir: to bottom;
@@ -926,7 +744,7 @@
       background-image: var(--zzg-sheen), var(--zzg-strip-wash, none), linear-gradient(var(--zzg-pdir), var(--zzg-pa) 0%, var(--zzg-pb) var(--zzglass-sidebar-panel-spread, 100%)) !important;
     }
   }
-  /* Zen's workspace gradient lives on the panel's pseudo-elements. */
+
   :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background::before,
   :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background::after {
     opacity: var(--zzglass-sidebar-gradient-show, 0) !important;
@@ -935,9 +753,7 @@
   @media not (-moz-pref("zzglass.sidebar.shadow")) {
     :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background { box-shadow: none !important; }
   }
-  /* Panel border. Arc's edge is Zen's own 1px line on the panel's gradient
-     layers, which are hidden here, so the line is drawn on the panel
-     itself: a thin line, or the same glass rim the tabs use. */
+
   @media (-moz-pref("zzglass.sidebar.panel-border", 1)) {
     :root[zen-compact-mode="true"] #navigator-toolbox #titlebar #zen-toolbar-background {
       outline: var(--zzglass-sidebar-panel-border-width, 1px) solid var(--zzglass-sidebar-panel-border-color, rgb(255 255 255 / 15%)) !important;
@@ -954,12 +770,7 @@
       }
     }
   }
-
 }
-
-/* ============================================================
-   WINDOW BUTTONS
-   ============================================================ */
 
 @media (-moz-pref("zzglass.buttons.enabled")) {
   :root {
@@ -983,38 +794,27 @@
     align-items: center !important;
     gap: var(--zzg-btn-gap) !important;
     scale: 1 !important; margin: 0 !important; transform: none !important;
-    /* Fixed to the tallest state so a growing button cannot change the row's
-       height. XUL layout was removed in Firefox 112 and the front end is
-       real flexbox now, so align-items already worked; the height pin is
-       what stops siblings shifting. */
+
     height: calc(var(--zzg-btn-size) * max(var(--zzg-rest), var(--zzg-btn-oval))) !important;
     min-height: calc(var(--zzg-btn-size) * max(var(--zzg-rest), var(--zzg-btn-oval))) !important;
     max-height: calc(var(--zzg-btn-size) * max(var(--zzg-rest), var(--zzg-btn-oval))) !important;
   }
   @media (-moz-pref("zzglass.buttons.side", 0)) {
     .titlebar-buttonbox-container { order: 99 !important; margin-left: auto !important; margin-right: 8px !important; }
-
   }
   @media (-moz-pref("zzglass.buttons.side", 1)) {
     .titlebar-buttonbox-container { order: -1 !important; margin-left: 8px !important; margin-right: auto !important; }
-
   }
   #zen-sidebar-top-buttons .titlebar-buttonbox-container,
   .titlebar-buttonbox-container {
     display: flex !important;
     align-items: center !important;
   }
-  /* On Windows Zen pins the settings window's button box to the window's top
-     edge, sized for its native buttons; a light needs the edge's breathing room. */
+
   @media (-moz-platform: windows) {
     #zen-settings-header > .titlebar-buttonbox-container { margin-top: 10px !important; }
   }
 
-  /* Firefox keeps both .titlebar-max and .titlebar-restore in the DOM and
-     hides one via display:none. Forcing display:flex on every button
-     unhid the spare, which is where the fourth circle came from. */
-  /* Zen's settings window offers Close only (its own sheet hides the rest,
-     which the display: flex below would bring back). */
   #zen-settings-window .titlebar-button:not(.titlebar-close),
   .titlebar-button[hidden],
   :root[sizemode="maximized"] .titlebar-max,
@@ -1062,9 +862,7 @@
     .titlebar-button:hover {
       height: calc(var(--zzg-btn-size) * var(--zzg-btn-oval)) !important;
       min-height: calc(var(--zzg-btn-size) * var(--zzg-btn-oval)) !important;
-      /* scaleX, not width: changing width reflows the row and pushes
-         siblings sideways, the same bug the height fix above solved.
-         scale is compositor-only and cannot move a sibling. */
+
       transform: scaleX(calc(var(--zzg-width-hover) / var(--zzg-width))) !important;
     }
   }
@@ -1079,9 +877,7 @@
     .titlebar-min:hover { background-color: var(--zzg-min) !important; }
     .titlebar-max:hover, .titlebar-restore:hover { background-color: var(--zzg-max) !important; }
   }
-  /* Arc sets background-color: #fdc92d / #28d33f / #fe6254 on plain :hover
-     at (0,2,0). Our fill was background-image only, so Arc's opaque colour
-     showed through the alpha. These restate background-color at (0,3,0). */
+
   @media (-moz-pref("zzglass.buttons.hover-effect", 0)) {
     .titlebar-buttonbox .titlebar-close:hover { background-color: var(--zzg-close) !important; }
     .titlebar-buttonbox .titlebar-min:hover { background-color: var(--zzg-min) !important; }
@@ -1124,9 +920,7 @@
   .titlebar-button:hover:active {
     filter: saturate(calc(var(--zzglass-buttons-hover-intensity, 1) * 1.15)) brightness(1.06) !important;
   }
-  /* Arc colours its buttons on :is(:hover, :-moz-window-inactive) with the
-     stock traffic lights. These rules restate the chosen colours on the
-     inactive state so nothing leaks through. */
+
   @media (-moz-pref("zzglass.buttons.inactive-mode", 0)) {
     .titlebar-buttonbox .titlebar-close:not(:hover):-moz-window-inactive { background-color: var(--zzg-close) !important; filter: saturate(0.75) brightness(0.94) !important; }
     .titlebar-buttonbox .titlebar-min:not(:hover):-moz-window-inactive { background-color: var(--zzg-min) !important; filter: saturate(0.75) brightness(0.94) !important; }
@@ -1147,16 +941,12 @@
   }
 
   @media (-moz-pref("zzglass.buttons.glyph-on-hover")) {
-    /* Static flex child, not an absolutely positioned overlay. XUL boxes
-       do not reliably act as a containing block for an absolute ::after,
-       which is why the mark drifted toward a corner once the button grew. */
     .titlebar-button::after {
       content: "" !important;
       display: block !important;
       position: static !important;
       flex: 0 0 auto !important;
-      /* Sized from the button's own width via percentage + aspect-ratio, so
-         no calc() can be poisoned by a stale pref value. */
+
       width: calc(100% * var(--zzg-glyph)) !important;
       height: auto !important;
       aspect-ratio: 1 / 1 !important;
@@ -1177,9 +967,6 @@
   }
 }
 
-/* ============================================================
-   DEBUG
-   ============================================================ */
 @media (-moz-pref("zzglass.debug.outline")) {
   .tabbrowser-tab .tab-background { outline: 1px dashed magenta !important; outline-offset: -1px !important; }
   .titlebar-button { outline: 1px dashed cyan !important; }
@@ -1187,21 +974,6 @@
   #zen-toolbar-background, .zen-toolbar-background { outline: 2px dashed gold !important; outline-offset: -4px !important; }
   #titlebar { outline: 2px dashed deeppink !important; outline-offset: -6px !important; }
 }
-
-/* ============================================================
-   STARTUP
-
-   Sine injects this sheet from JS via windowUtils.loadSheet(), which runs
-   after the window has already painted with Zen's defaults. Anything here
-   that changes layout -- button size, font size -- therefore lands as a
-   second pass, and because those properties are also transitioned, the
-   correction ANIMATES rather than simply being there. That animation is
-   most of what reads as "jumping".
-
-   Firefox sets sessionrestored on the root once startup settles, so
-   transitions are held off until then. The reflow still happens; it just
-   snaps once instead of sliding into place.
-   ============================================================ */
 
 @media (-moz-pref("zzglass.startup.no-transitions")) {
   :root:not([sessionrestored]) .titlebar-button,
@@ -1217,13 +989,6 @@
   }
 }
 
-/* ============================================================
-   FOCUS FLICKER
-   Zen greys inactive windows (zen.view.grey-out-inactive-windows) and
-   light-dark() re-resolves on focus change. With transitions armed the
-   result animates every time the window gains or loses focus.
-   ============================================================ */
-
 @media (-moz-pref("zzglass.glass.no-focus-flicker")) {
   .tabbrowser-tab .tab-background:-moz-window-inactive,
   .titlebar-button:-moz-window-inactive,
@@ -1237,12 +1002,6 @@
     will-change: auto !important;
   }
 }
-
-
-/* ============================================================
-   INTERFACE FONT
-   Chrome only, never web content. Font sizes have their own switch.
-   ============================================================ */
 
 :root { --zzg-font: var(--zzglass-font-custom, system-ui); }
 @media (-moz-pref("zzglass.font.preset", 1)) { :root { --zzg-font: system-ui; } }
@@ -1271,9 +1030,6 @@
 @media (-moz-pref("zzglass.font.preset", 10)) { :root { --zzg-font: Georgia, serif; } }
 
 @media (-moz-pref("zzglass.font.size.enabled")) {
-  /* Same four surfaces Customize Font Size covers, so this is a drop-in
-     replacement -- disable that mod once this is on, rather than running
-     both and fighting over the same properties. */
   #tabbrowser-tabs {
     font-size: var(--zzglass-font-size-tabs, 1.3em) !important;
   }
@@ -1286,7 +1042,7 @@
   .zen-workspace-icon {
     font-size: var(--zzglass-font-size-footer, 1.5em) !important;
   }
-  /* Extra surfaces CFS did not cover. */
+
   .tab-group-label {
     font-size: var(--zzglass-font-size-folders, 1.1em) !important;
   }
@@ -1299,8 +1055,6 @@
 }
 
 @media (-moz-pref("zzglass.font.enabled")) {
-  /* The sidebar, the Library's copies of tabs and folders, the URL bar
-     wherever Zen places it, and popups. */
   :root,
   #navigator-toolbox,
   #navigator-toolbox *,
@@ -1320,27 +1074,6 @@
   }
 }
 
-
-
-
-/* ============================================================
-   Page blur that follows the sidebar
-
-   The page is blurred from chrome, where the sidebar's state is known,
-   so it turns on and off exactly with the sidebar and needs no
-   measurements.
-
-   The mechanism is `filter` on the content container, not
-   `backdrop-filter` on the sidebar -- a filter applies to the rendered
-   content layer, which is why Arc's loading animation can blur a page
-   this way while its sidebar blur cannot. The whole page is blurred
-   rather than a strip, because a filter cannot be clipped to a region
-   of another element.
-
-   Reveal states are Zen's own: hover, user-shown, empty tab, popups,
-   moving a tab, or compact mode being explicitly active.
-   ============================================================ */
-
 @media (-moz-pref("zzglass.sidebar.page-follow")) {
   .browserSidebarContainer {
     transition: filter var(--zzglass-sidebar-page-follow-speed, 160ms) ease-out;
@@ -1353,9 +1086,7 @@
             saturate(var(--zzglass-sidebar-page-follow-saturate, 1)) !important;
   }
 }
-/* Docked sidebars never overlap the page, so following makes no sense
-   there; this covers people who keep compact off but still want the
-   page to soften whenever the sidebar is interacted with. */
+
 @media (-moz-pref("zzglass.sidebar.page-follow")) and (-moz-pref("zzglass.sidebar.page-follow-always")) {
   #navigator-toolbox:hover ~ #zen-appcontent-wrapper .browserSidebarContainer {
     filter: blur(var(--zzglass-sidebar-page-follow-radius, 6px))
@@ -1363,23 +1094,6 @@
   }
 }
 
-/* ============================================================
-   Overlays: glass behind what floats inside the window.
-
-   These are drawn in the browser window itself, so backdrop-filter
-   reads whatever is painted under them (no ancestor of the library
-   stack is a backdrop root); --zzg-ov-glass says why they blur less
-   than Zen's panel. Menus and panels are separate native
-   windows: CSS cannot see behind them, so they get Windows' own
-   acrylic (Firefox's -moz-windows-mica-popups) and only its tint is
-   set here. Zen already blurs the floating urlbar, the compact
-   sidebar and notification bars. The share overlay is skipped: the
-   page under it is hidden, leaving nothing to blur.
-
-   Each surface has its own setting: Off leaves it as Zen draws it; on, it
-   blurs (--zzg-ov-glass), or darkened like Zen's panel (--zzg-ov-glass-dim).
-   Saturation, contrast and brightness follow Sidebar > Customise Zen's blur.
-   ============================================================ */
 :root {
   --zzg-ov-fill: light-dark(rgb(255 255 255 / var(--zzglass-overlays-opacity, 55%)),
                             rgb(24 24 24 / var(--zzglass-overlays-opacity, 55%)));
@@ -1391,8 +1105,7 @@
   --zzg-ov-music: var(--zzg-ov-glass);
   --zzg-ov-status: var(--zzg-ov-glass);
 }
-/* One accessibility policy for the shared recipes, including Library and
-   Download Prompt consumers. Saved appearance choices remain untouched. */
+
 @media (prefers-reduced-transparency: reduce), (forced-colors), (prefers-contrast) {
   :root {
     --zzg-acrylic: none !important;
@@ -1405,15 +1118,12 @@
     --zzglass-popups-opacity: 100% !important;
   }
   @media (-moz-pref("zzglass.overlays.enabled")) {
-    /* Windows Mica's Menu color is translucent (alpha 153/255). Use the
-       opaque system canvas pair for both accessible popup surfaces. */
     menupopup,
     panel[type="arrow"]:not(#feature-callout) {
       --panel-background-color: Canvas !important;
       --panel-text-color: CanvasText !important;
     }
-    /* The arrowscrollbox paints the menu, not its transparent host. Arc's
-       internal !important fill also beats an external ::part override. */
+
     .menupopup-arrowscrollbox[part~="content"],
     panel[type="arrow"]:not(#feature-callout)::part(content) {
       background: var(--panel-background-color) !important;
@@ -1435,7 +1145,7 @@
 @media (-moz-pref("zzglass.overlays.music", 2)) { :root { --zzg-ov-music: var(--zzg-ov-glass-dim); } }
 @media (-moz-pref("zzglass.overlays.status", 2)) { :root { --zzg-ov-status: var(--zzg-ov-glass-dim); } }
 @media (-moz-pref("zzglass.overlays.status", 0)) { :root { --zzg-ov-status: none; } }
-/* Tokens are consumed by other mods too; Off must reach those consumers. */
+
 @media (-moz-pref("zzglass.overlays.downloads", 0)), not (-moz-pref("zzglass.overlays.enabled")) {
   :root {
     --zzg-ov-downloads: none;
@@ -1451,23 +1161,20 @@
     --zzg-ov-status: none;
   }
 }
-/* Download Prompt's question reads this; it is not Glassflow's to draw. */
+
 @media (-moz-pref("zzglass.overlays.enabled")) {
   :root { --zzg-ov-dialog: var(--zzg-ov-glass); }
   @media (-moz-pref("zzglass.overlays.dialog", 2)) { :root { --zzg-ov-dialog: var(--zzg-ov-glass-dim); } }
   @media (-moz-pref("zzglass.overlays.dialog", 0)) { :root { --zzg-ov-dialog: none; } }
 }
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.downloads", 0))) {
-  /* Hidden-sidebar download pop-out: black glass, with a visible icon in
-     either theme. Reuse the download overlay's blur and fill strength. */
   .zen-download-box-animation {
     --toolbar-color: white;
     color: var(--toolbar-color) !important;
     background: rgb(0 0 0 / var(--zzglass-overlays-opacity, 55%)) !important;
     backdrop-filter: var(--zzg-ov-downloads) !important;
   }
-  /* Library download stack. Zen fades the tab list out under it; keep
-     the tabs so the glass has them to blur. */
+
   #TabsToolbar-customization-target:is([zen-library-stack-open], [zen-library-stack-closing]) {
     mask-image: none !important;
   }
@@ -1487,7 +1194,6 @@
 }
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.glance", 0))) {
   .zen-glance-sidebar-container toolbarbutton {
-    /* Zen's own button colours (named from 1.25b), see through. */
     background: color-mix(in srgb, color-mix(in srgb, var(--zen-glance-button-background-base, light-dark(rgb(24, 24, 24), rgb(231, 231, 231))) 96%, var(--zen-primary-color))
       var(--zzglass-overlays-opacity, 55%), transparent) !important;
     backdrop-filter: var(--zzg-ov-glance) !important;
@@ -1495,13 +1201,11 @@
   }
 }
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.media-preview", 0))) {
-  /* Zen dims the window behind the preview; blur it as well. */
   .zen-library-media-preview-backdrop {
     backdrop-filter: var(--zzg-ov-preview) !important;
   }
 }
 @media (-moz-pref("zzglass.overlays.enabled")) {
-  /* The shared accessibility policy owns opaque system palettes. */
   @media (-moz-windows-mica-popups) and (not (prefers-reduced-transparency: reduce)) and (not (forced-colors)) and (not (prefers-contrast)) {
     menupopup, panel[type="arrow"]:not(#feature-callout) {
       --panel-background-color: light-dark(rgb(255 255 255 / var(--zzglass-popups-opacity, 50%)),
@@ -1510,9 +1214,6 @@
   }
 }
 
-/* The music player card floats its title row over the tabs on hover. Its
-   colour is set on Zen's own variable so the fade at the title's edge
-   matches. Setting: Overlays > Music player fill. */
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.music", 0))) {
   #zen-media-controls-toolbar > .zen-media-card {
     --zen-sidebar-notification-bg: var(--zzglass-overlays-media-color, var(--zzg-ov-fill)) !important;
@@ -1520,8 +1221,6 @@
   }
 }
 
-/* Zen 1.23.4b owns Zap's controls and page-space reservation. Theme only
-   the native bar; its shadow buttons keep their actions and focus rings. */
 @media (-moz-pref("zzglass.overlays.enabled")) and (not (-moz-pref("zzglass.overlays.boosts", 0))) and (not (forced-colors)) and (not (prefers-contrast)) {
   zen-zap-bar {
     background: var(--zzg-ov-fill) !important;
@@ -1541,22 +1240,10 @@
   }
 }
 
-/* ============================================================
-   Small tweaks taken over from single-purpose mods. Each setting sits in
-   the section it affects; the comment names that section and the mod it
-   replaces, so either can be traced from the other.
-   ============================================================ */
-
-/* Close targets remain stationary in Zen's own slot. Only the existing image
-   eases into view; label space interpolates without moving the hit target. */
 @media (-moz-pref("zzglass.motion.enabled")) {
-  /* Arc lifts the hit target by 2px on hover. Pointer movement along its
-     lower edge repeatedly enters/leaves it. Keep the closed target anchored;
-     Zen's floating URL bar and search-mode animation retain their transform. */
   :root #urlbar:not([breakout-extend]) { transform: none !important; }
 
   :root[zen-sidebar-expanded="true"] #tabbrowser-tabs .tabbrowser-tab:not([pinned], [zen-essential]) {
-    /* Zen zeroes --tab-padding-inline on the close button itself. */
     & .tab-content { position: relative; --zzg-tab-pad: var(--tab-padding-inline, 8px); }
     & .tab-close-button {
       position: absolute !important;
@@ -1566,9 +1253,7 @@
       pointer-events: none;
       transition: opacity var(--zzg-motion-time) var(--zzg-motion-ease) !important;
     }
-    /* The X grows in from its own centre; the target keeps its size. Zen 1.24.1
-       draws it as two lines (Zen's own rotate/width easing is kept). Iconflow
-       artwork replaces those lines; earlier Zen's X is the target itself. */
+
     & .tab-close-button::before, & .tab-close-button::after {
       scale: .65;
       @media (prefers-reduced-motion: no-preference) {
@@ -1592,8 +1277,7 @@
     transition: opacity var(--zzg-motion-time) var(--zzg-motion-ease), translate var(--zzg-motion-time) var(--zzg-motion-ease) !important;
   }
 }
-/* The X is anchored on the favicon's resting slot (Zen's padding plus the
-   favicon's own start margin, centred); favicon and title slide one slot over. */
+
 @media (-moz-pref("zzglass.tabs.close-left")) {
   :root[zen-sidebar-expanded="true"] #tabbrowser-tabs .tabbrowser-tab:not([pinned], [zen-essential]) {
     & .tab-content { position: relative; --zzg-tab-pad: var(--tab-padding-inline, 8px); }
@@ -1603,9 +1287,7 @@
       inset-inline-end: auto !important;
     }
     & .tab-label-container { margin-inline-end: 0 !important; }
-    /* Slid, not resized: translate runs on the compositor, where a margin
-       reflowed the tab every frame. The title's container clips and fades
-       its end as before. */
+
     --zzg-close-slide: var(--size-item-medium, 24px);
     &:-moz-locale-dir(rtl) { --zzg-close-slide: calc(-1 * var(--size-item-medium, 24px)); }
     & :is(.tab-icon-stack, .tab-label) { translate: 0 0; }
@@ -1616,8 +1298,6 @@
   }
 }
 
-/* Hover sizing uses Motion feel. Click compression/return uses this same
-   scale transition with its own timing, leaving the hover profile unchanged. */
 @media (-moz-pref("zzglass.tabs.essentials-icon-grow", 1)) { :root { --zzg-ess-grow: 1.15; } }
 @media (-moz-pref("zzglass.tabs.essentials-icon-grow", 2)) { :root { --zzg-ess-grow: 1.3; } }
 @media (-moz-pref("zzglass.tabs.essentials-icon-grow", 3)) { :root { --zzg-ess-grow: 1.5; } }
@@ -1626,8 +1306,7 @@
   position: relative;
   left: var(--zzg-icon-pixel-x, 0px);
   top: var(--zzg-icon-pixel-y, 0px);
-  /* Firefox sets transition: none on loaded tab icons, which a user sheet
-     overrides only with !important; unloaded ones keep its 1s fade. */
+
   @media (prefers-reduced-motion: no-preference) {
     transition: scale calc(var(--zzg-icon-ms, var(--zzg-motion-ms)) * 1ms) var(--zzg-icon-ease, var(--zzg-motion-ease)) !important;
     &[pending] { transition: scale calc(var(--zzg-icon-ms, var(--zzg-motion-ms)) * 1ms) var(--zzg-icon-ease, var(--zzg-motion-ease)), filter 1s, opacity 1s !important; }
@@ -1641,9 +1320,7 @@
     --zzg-icon-ms: 240;
     --zzg-icon-ease: var(--zzg-spring-ease);
   }
-  /* While a folder's header is pressed its icon swaps open/closed at once
-     (glassflow.uc.js), so the press reads as a zoom spring, not Zen's
-     sliding panel morph. */
+
   .tab-group-folder-icon[zzg-folder-press] :is(svg, svg *) {
     transition: none !important;
   }
@@ -1654,25 +1331,18 @@
   }
 }
 
-/* Sidebar > Workspaces: the switcher at the bottom of the sidebar, in the
-   same glass as the window buttons and tabs, and moving like them: glass
-   fades in 180ms, icons share Motion feel with Essentials. Hover effects
-   move the icon only, never the buttons, so nothing beside them shifts. */
 @media (-moz-pref("zzglass.workspaces.enabled")) {
   #navigator-toolbox #zen-workspaces-button {
     --zzg-ws-radius: var(--zzg-rbase);
     & toolbarbutton {
       border-radius: calc(var(--zzg-ws-radius) - 3px) !important;
       corner-shape: var(--zzg-corner) !important;
-      /* Arc also grows/bounces this parent. Keep the hit box fixed and put
-         hover + press on the existing icon, sharing one scale transition. */
+
       transform: none !important;
       animation: none !important;
       transition: background-color 180ms ease-out, box-shadow 180ms ease-out, opacity 180ms ease-out, filter 180ms ease-out, width .1s !important;
       &::after { transition: opacity 180ms ease-out !important; }
-      /* One motion per icon: Zen shrinks the icons it turns into dots with
-         transform, on a curve of its own, which fought the growth below.
-         Both are scale here, on one spring. */
+
       & .zen-workspace-icon {
         transform: none !important;
         &:is(img) {
@@ -1686,7 +1356,7 @@
         }
       }
     }
-    /* Dots (more workspaces than fit) stay bare, as Zen keeps them. */
+
     &:not([icons-overflow]) toolbarbutton:is(:hover, [dragged="true"]) { background-color: color-mix(in srgb, currentColor 9%, transparent) !important; }
     &[icons-overflow] toolbarbutton:not([active="true"], :hover) .zen-workspace-icon { scale: .8; }
   }
@@ -1699,21 +1369,21 @@
       box-shadow: inset calc(cos(var(--zzg-follow-angle, 90deg)) * 1px) calc(sin(var(--zzg-follow-angle, 90deg)) * 1px) 0 var(--zzg-rim-top), inset 0 0 0 1px var(--zzg-rim-all) !important;
     }
   }
-  /* Hover: the icon grows in place, or (Dock) its neighbours a little too. */
+
   @media (-moz-pref("zzglass.workspaces.hover", 1)), (-moz-pref("zzglass.workspaces.hover", 2)) {
     #navigator-toolbox #zen-workspaces-button toolbarbutton:hover .zen-workspace-icon { scale: 1.3; }
   }
   @media (-moz-pref("zzglass.workspaces.hover", 2)) {
     #navigator-toolbox #zen-workspaces-button:not([icons-overflow]) toolbarbutton:is(:hover + toolbarbutton, :has(+ toolbarbutton:hover)) .zen-workspace-icon { scale: 1.12; }
   }
-  /* Inactive workspaces: Zen greys and fades them. */
+
   @media (-moz-pref("zzglass.workspaces.inactive", 1)) {
     #navigator-toolbox #zen-workspaces-button toolbarbutton { filter: none !important; }
   }
   @media (-moz-pref("zzglass.workspaces.inactive", 2)) {
     #navigator-toolbox #zen-workspaces-button toolbarbutton { filter: none !important; opacity: 1 !important; }
   }
-  /* The current workspace. */
+
   @media (-moz-pref("zzglass.workspaces.active", 1)) {
     #navigator-toolbox #zen-workspaces-button toolbarbutton[active="true"] {
       background: var(--zzg-sheen), color-mix(in srgb, currentColor 15%, transparent) !important;
@@ -1743,9 +1413,7 @@
       filter: drop-shadow(0 0 4px color-mix(in srgb, var(--zen-primary-color) 75%, transparent));
     }
   }
-  /* Zen also shrinks the current workspace to a dot while another is
-     pointed at. Steady dots keeps it, and keeps every dot's width: Zen
-     widens the one pointed at, pushing its neighbours along. */
+
   @media (-moz-pref("zzglass.workspaces.steady-dots")) {
     #navigator-toolbox #zen-workspaces-button[icons-overflow] {
       & toolbarbutton:not([active="true"]) { min-width: 14px !important; max-width: 14px !important; width: 14px !important; }
@@ -1767,21 +1435,16 @@
   }
 }
 
-/* Tabs, shared > Hide the pinned-tabs separator (was Remove Tabs Separator). */
 @media (-moz-pref("zzglass.tabs.hide-pinned-separator")) {
   .pinned-tabs-container-separator { display: none !important; }
 }
 
-/* Sidebar > Hide back and forward (was Back Fwd Always Hidden). They come
-   back while customizing the toolbar, so they can still be moved. */
 @media (-moz-pref("zzglass.sidebar.hide-back-forward")) {
   :root:not([customizing]) :is(#back-button, #forward-button, #zen-sidebar-top-buttons-separator) {
     display: none !important;
   }
 }
 
-/* Overlays > Glass status pill (was Floating Statusbar). The link preview
-   at the bottom of the page, as a floating pill of overlay glass. */
 @media (-moz-pref("zzglass.overlays.status-pill")) {
   #statuspanel { margin: 10px !important; }
   #statuspanel-label {
@@ -1793,8 +1456,6 @@
   }
 }
 
-/* Overlays > Theme-coloured dialogs (was Dialog Fix). Dialogs take the menu
-   and panel colour; the default button takes the accent colour. */
 @media (-moz-pref("zzglass.dialogs.theme")) {
   :root { --zen-dialog-background: var(--arrowpanel-background) !important; }
   button[part="dialog-button"] {
@@ -1816,10 +1477,6 @@
   }
 }
 
-/* Window buttons > Tidy native buttons (was TitleBarButton UI Tweaks).
-   Only for the system buttons; the traffic lights above replace them. The
-   original's corner variable was never defined, so it drew square corners;
-   this uses Zen's own radius. */
 @media not (-moz-pref("zzglass.buttons.enabled")) {
   @media (-moz-pref("zzglass.buttons.tidy-native")) {
     .titlebar-buttonbox { padding: 9px !important; }
@@ -1833,11 +1490,8 @@
   }
 }
 
-/* Edge input belongs to Glassflow; painters retain their original shapes,
-   state colors, strengths and gates. Owner marker never inherits to children. */
 @property --zzg-edge-owner { syntax: "*"; inherits: false; initial-value: none; }
-/* Unregistered inherited pointer variables invalidated the entire sidebar on
-   every frame. These inputs belong to one surface, not its descendants. */
+
 @property --zzg-follow-angle { syntax: "*"; inherits: false; }
 @property --zzg-follow-gradient { syntax: "*"; inherits: false; }
 @property --zzg-follow-ring-x { syntax: "*"; inherits: false; }
@@ -1858,25 +1512,13 @@
   @media (-moz-pref("zzglass.workspaces.active", 1)) { #zen-workspaces-button toolbarbutton[active="true"] { --zzg-edge-owner: plain; } }
 }
 
-/* Blended Addressbar's "glow" loading bar (kkugot/blended-addressbar,
-   styles/loadbar.css), on every loading tab and on a folder header whose own
-   page (groupflow.uc.js) is loading, as a light passing through it: a faint
-   tint across it, and a line along the bottom with a fading tail and a
-   bright, glowing head. The head enters from beyond the left edge, moves
-   with the load's progress and has left past the right edge when the load is
-   done; the tab masks both ends. Its colour and glow strengths are Blended
-   Addressbar's own variables (your Zen accent, or what that mod is set to),
-   with its defaults without it. glassflow.uc.js adds .zzg-loadbar, keeps its
-   --zzg-load-p (0 to 1) and marks it [loading] while it shows. */
 .zzg-loadbar {
   --zzg-glow-color: var(--blended-addressbar-dynamic-loadbar-color, var(--zen-primary-color));
   --zzg-glow-strong: var(--blended-addressbar-loadbar-glow-strong-mix, 34%);
   --zzg-glow-medium: var(--blended-addressbar-loadbar-glow-medium-mix, 18%);
   --zzg-glow-weak: var(--blended-addressbar-loadbar-glow-weak-mix, 7%);
   --zzg-tail: 120px;
-  /* The head crosses the tab with the load, from off its left edge (where
-     a load starts, at 8%) to its right edge (at 95%); the last 5% carries
-     the line out past the right edge, tail and all. */
+
   --zzg-lead: 40px;
   --zzg-head: calc(-1 * var(--zzg-lead)
     + clamp(0, (var(--zzg-load-p, 0) - .08) / .87, 1) * (100% + var(--zzg-lead))
@@ -1903,7 +1545,7 @@
     pointer-events: none;
     transition: left .3s ease-out;
   }
-  /* The glow around the head, a full radius on each side. */
+
   &::before {
     top: 0;
     left: calc(var(--zzg-head) - 150px);
@@ -1916,7 +1558,7 @@
         color-mix(in srgb, var(--zzg-glow-color) var(--zzg-glow-medium), transparent) 45%,
         transparent 100%);
   }
-  /* The line: its tail fades in behind the head. */
+
   &::after {
     left: calc(var(--zzg-head) - var(--zzg-tail));
     width: var(--zzg-tail);

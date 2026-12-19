@@ -13,7 +13,6 @@ const deferred = () => {
   return { promise, resolve };
 };
 
-// Model Sine's public call graph and shared staging path. No browser/profile IO.
 function fixture() {
   const files = new Map();
   let registry = {}, staging = null, active = 0, maxActive = 0, prefReads = 0;
@@ -61,7 +60,6 @@ function fixture() {
         assert.equal(staging, mod.id);
         files.set(mod.id, [{ property: mod.id + ".enabled" }]);
         staging = null;
-        // Native dependency installs happen after moving the parent into place.
         if (mod.id === "parent") await this.installMod("child", null, false);
         snapshot[mod.id] = mod;
         registry = { ...registry, ...snapshot };
@@ -276,8 +274,6 @@ test("conditional settings rows are checked again once on the page, without a se
   delete globalThis.Services;
 });
 
-// Sine's update sequence on a fake disk: copy the folder to tmp-<id>, delete
-// it, extract the replacement. `fail` picks where it breaks.
 function disk() {
   const files = new Map(), PathUtils = { join: (...p) => p.join("/") };
   const under = dir => [...files.keys()].filter(f => f.startsWith(dir + "/"));
@@ -294,7 +290,7 @@ function disk() {
   const manager = {
     async updateMods() {}, async processModUpdate() {}, async installMod() {},
     async syncModData(repo, list, theme, installed) {
-      PathUtils.join(utils.modsDir, "temp");   // the shared staging path the guard looks for
+      PathUtils.join(utils.modsDir, "temp");
       const folder = "/m/" + theme.id, tmp = "/m/tmp-" + installed.id;
       await IOUtils.copy(folder, tmp, theme.fail === "copy");
       await IOUtils.remove(folder);
@@ -329,8 +325,6 @@ test("a failed update leaves the prior version whole and the next update succeed
       assert.equal(await manager.syncModData("r", {}, { id: "x" }, { id: "x" }), true, fail + ": retry");
       assert.equal(files.get("/m/x/preferences.json"), "new prefs");
     }
-    // The backup copy itself failed: the folder was never removed. A partial
-    // backup must never replace it.
     const { files, manager } = disk();
     await assert.rejects(manager.syncModData("r", {}, { id: "x", fail: "copy" }, { id: "x" }));
     assert.deepEqual([...files.keys()].sort(), ["/m/x/preferences.json", "/m/x/sub/a.css", "/m/x/theme.json"]);

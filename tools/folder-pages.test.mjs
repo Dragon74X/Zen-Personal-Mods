@@ -12,8 +12,6 @@ function node(attrs = {}, extra = {}) {
     getAttribute: k => a.get(k) ?? null, hasAttribute: k => a.has(k), setAttribute: (k, v) => a.set(k, String(v)),
     removeAttribute: k => a.delete(k), toggleAttribute: (k, on = !a.has(k)) => { if (on) a.set(k, ""); else a.delete(k); return on; }, ...extra };
 }
-// Groupflow's folder pages, run with their tabs and groups. A group's tabs
-// include its subfolders' tabs, as Zen's do.
 function folderPages(tabs, groups, TabRouter = null, removeTab = () => {}, browser = {}) {
   const inside = (t, g) => { for (let p = t.group; p; p = p.group) if (p === g) return true; return false; };
   for (const g of groups) Object.defineProperty(g, "tabs", { get: () => tabs.filter(t => inside(t, g)) });
@@ -37,7 +35,6 @@ function folderPages(tabs, groups, TabRouter = null, removeTab = () => {}, brows
   return { events, progress, headerClick, gBrowser: ctx.gBrowser, groupflow: ctx.window.Groupflow, settle: () => { while (frames.length) frames.shift()(); } };
 }
 const tabAt = (spec, extra = {}) => node(extra.attrs, { linkedBrowser: { currentURI: { spec } }, ...extra });
-// A left click on a folder's name, and on its icon.
 const nameClick = group => ({ button: 0, defaultPrevented: false, clientX: 0, clientY: 0, preventDefault() {}, stopImmediatePropagation() {},
   target: { closest: sel => (sel === ".tab-group-label-container" ? { parentElement: group, querySelector: () => null } : null) } });
 const iconClick = group => ({ ...nameClick(group),
@@ -73,7 +70,6 @@ test("Tab Router gives each level its page: site, subdomain, channel, game, auth
   assert.deepEqual(pages("www.nexusmods.com", ["Nexusmods", { key: "https://www.nexusmods.com/games/crimsondesert", label: "Crimson Desert" },
     { key: "https://www.nexusmods.com/profile/author", label: "Author" }]),
     ["https://nexusmods.com/", "https://www.nexusmods.com/games/crimsondesert", "https://www.nexusmods.com/profile/author"]);
-  // A search engine's folder opens its search, not the company's front page.
   assert.deepEqual(pages("search.brave.com", ["Brave", "Search"]), ["https://search.brave.com/", "https://search.brave.com/"]);
   assert.deepEqual(pages("brave.com", ["Brave"]), ["https://search.brave.com/"], "even from the company's own pages");
   assert.deepEqual(pages("www.google.com", ["Google"]), ["https://google.com/"], "an engine searching on its front page keeps it");
@@ -130,10 +126,6 @@ test("A Favorite showing a folder's page never stands for the folder", () => {
   assert.ok(opened, "opening the folder's page opens its own tab, not the Favorite");
 });
 
-// YouTube's top-level folder in a space with a container: its tabs are all
-// in creator subfolders, signed in to container 6, like the Favorite. Its
-// page tab, when given, is in container `page`; `before` puts a tab of that
-// container ahead of the others, in a subfolder of its own.
 function youtubeFolder({ page = null, selected = false, before = null } = {}) {
   const top = node({ "data-zzrouter-page": "https://youtube.com/" }, { id: "yt" });
   const creator = node({}, { id: "creator", group: top }), old = node({}, { id: "old", group: top });
@@ -169,8 +161,6 @@ test("A folder holding only subfolders opens its page in their container, and re
 });
 
 test("Clicking the icon replaces a stray page tab even while it is selected, and folds on a good one", () => {
-  // Session restore selects the page tab an earlier version left in no
-  // container: the click replaces it rather than folding the folder.
   let s = youtubeFolder({ page: "0", selected: true });
   assert.equal(s.f.headerClick(nameClick(s.top)), false, "the name always folds");
   assert.deepEqual([s.closed, s.opened], [[], []]);
@@ -183,9 +173,6 @@ test("Clicking the icon replaces a stray page tab even while it is selected, and
 });
 
 test("A page tab sharing its container with another of the folder's tabs is kept", () => {
-  // Tab Router keeps the container of a tab with session state, so a folder
-  // can mix containers: a no-container tab with history, refiled ahead of
-  // the rest, sets the folder's container, yet the signed-in page tab stays.
   const s = youtubeFolder({ page: "6", before: "0" });
   assert.equal(s.f.groupflow.openFolderPage(s.top), true);
   assert.deepEqual([s.closed, s.opened], [[], []], "nothing closes or opens");
@@ -224,7 +211,6 @@ test("Closing a tab never lands on a folder's hidden page tab, unless nothing el
     const page = tabAt("https://www.youtube.com/", { group: top, attrs: { "zzgf-page-of": "yt" } });
     const video = tabAt("https://www.youtube.com/watch?v=x", { group: top }), other = tabAt("https://other.example/");
     const tabs = withOther ? [page, video, other] : [page, video];
-    // Zen's own choice: the first other tab not excluded.
     const native = function (tab, exclude = []) { return tabs.find(t => t !== tab && !exclude.includes(t)) || null; };
     const f = folderPages(tabs, [top], null, () => {}, { _findTabToBlurTo: native });
     f.settle();
@@ -290,7 +276,6 @@ test("Closing several tabs at once closes a folder they empty, page and all; a f
   const removed = [], discarded = [];
   const f = folderPages(tabs, [top, busy], null, t => removed.push(t), { discardBrowser: t => discarded.push(t),
     _findTabToBlurTo: () => null, removeTabGroup() {},
-    // Firefox's removeTabs closes each in turn through removeTab.
     removeTabs(list) { for (const t of list) this.removeTab(t); } });
   f.settle();
   f.gBrowser.removeTabs([page, video, busyPage]);

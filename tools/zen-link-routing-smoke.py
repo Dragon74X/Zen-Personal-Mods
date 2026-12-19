@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Check trusted link clicks and first-request handoffs in a disposable Zen profile."""
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,7 +16,6 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 Marionette = runpy.run_path(str(ROOT / "tools/zen-smoke.py"))["Marionette"]
 
-
 def wait_for(check, description, timeout=12):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -26,9 +24,7 @@ def wait_for(check, description, timeout=12):
         time.sleep(.05)
     raise AssertionError(description)
 
-
 def private_folder_checks(m):
-    """Exercise real discarded tabs and folded rows in a separate private window."""
     result = m.script("""return (async()=>{
       const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const wait=async (predicate,label)=>{
@@ -122,7 +118,6 @@ def private_folder_checks(m):
       }
     })();""")
     assert all(result.values()), result
-    # Click a real private link with a same-URL private destination already open.
     address = m.script("return fixture+'/app?private=0'")
     m.call("Marionette:SetContext", {"value": "content"})
     for handle in m.call("WebDriver:GetWindowHandles"):
@@ -139,7 +134,6 @@ def private_folder_checks(m):
       gBrowser.tabs.length===window.testCount"""), "private click reuses the same tab")
     result["privateClick"] = True
     return list(result)
-
 
 def check(m, url):
     m.script("return gZenStartup.promiseInitialized.then(()=>true)")
@@ -179,7 +173,6 @@ def check(m, url):
         wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/source' && !sourceTab.hasAttribute('busy')"), "reset source")
         time.sleep(.35)
 
-    # Capture one real preview with document and per-link referrer policies.
     m.script((ROOT / "peekflow/peekflow.uc.js").read_text() + "\nreturn true;")
     wait_for(lambda: m.script("return !!window.Peekflow"), "start Peekflow")
     captured = m.script("""return sourceTab.linkedBrowser.browsingContext.currentWindowGlobal.getActor('ZzPeekPage')
@@ -189,7 +182,6 @@ def check(m, url):
         frameNative:items.some(i=>i.path==='#frame'),
         baseBlank:links.find(l=>l.href.endsWith('/base'))?.blank===true}));""")
     assert all(captured.values()), captured
-    # Click the actual visible tab row through the browser's pointer input.
     target = m.script("""const r=destTab.getBoundingClientRect();
       if (!r.width || !r.height) throw new Error('Tab row is not visible');
       return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)];""")
@@ -198,7 +190,6 @@ def check(m, url):
                     {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]}]})
     wait_for(lambda: m.script("return gBrowser.selectedTab===destTab"), "select visible sidebar tab")
     reset()
-    # A successful selection leaves the original page intact.
     click("#same")
     wait_for(lambda: m.script("return gBrowser.selectedTab===destTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source'"), "select existing tab")
     reset()
@@ -208,7 +199,6 @@ def check(m, url):
     click("#route")
     wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/app#/settings' && routeTab.linkedBrowser.currentURI.spec.endsWith('#/inbox')"), "distinct application hash routes must navigate")
     reset()
-    # Zen's API resolves without selecting when a concurrent workspace switch holds its lock.
     m.script("window.nativeSelect=gZenWorkspaces.switchTabIfNeeded;gZenWorkspaces.switchTabIfNeeded=async()=>{};return true")
     click("#same")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/dest'"), "refused switch must navigate source")
@@ -260,13 +250,11 @@ def check(m, url):
     wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source' && !sourceTab.hasAttribute('busy')"), "recover original folder page")
     m.script("Groupflow.setFolderPage(homeGroup,'');return true")
     reset()
-    # Advertise a stale folder page as happens between a tab losing its mark and the next publication.
     m.script("""Services.ppmm.sharedData.set('zzrouter:page-tabs',new Set([sourceTab.linkedBrowser.browserId]));
       Services.ppmm.sharedData.flush(); return true;""")
     time.sleep(.2)
     click("#new")
     wait_for(lambda: m.script("return sourceTab.linkedBrowser.currentURI.spec===fixture+'/fresh'"), "removed folder mark must fall back to source navigation")
-    # One page however it was written: query order, and two tabs opened in the same breath.
     result = m.script("""return (async()=>{
       const pause=ms=>new Promise(r=>setTimeout(r,ms));
       const ready=t=>t.linkedBrowser.currentURI.spec.startsWith(fixture) && !t.hasAttribute('busy');
@@ -283,7 +271,6 @@ def check(m, url):
     })();""")
     assert all(result.values()), result
     return ["query order", "same breath", "distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

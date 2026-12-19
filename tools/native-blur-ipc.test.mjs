@@ -10,8 +10,6 @@ const shell=process.env.PWSH || (process.platform==='win32'?'powershell.exe':nul
 const source=await readFile(new URL('./native-blur-probe.js',import.meta.url),'utf8');
 const worker=source.match(/const capturePS = String.raw`([\s\S]*?)`;/)[1];
 
-// Run the shipped transport in another process. Substitute only desktop capture;
-// keep real PowerShell parsing, file handles, JSON, atomic publication and stop IO.
 const fixture=String.raw`param([string]$Directory,[string]$Source,[string]$Mode)
 $ErrorActionPreference = 'Stop'
 $worker = Get-Content -Raw -Encoding UTF8 -LiteralPath $Source
@@ -109,8 +107,6 @@ test('PowerShell transport completes 32 cases while old requests/replies stay re
       const reply=await e.read('response-'+number+'.json');
       assert.equal(reply.id,id);assert.equal(reply.error,null);assert.equal(reply.fixture,'transport-only');
       if(process.platform==='win32' && id<=2) {
-        // Reproduce the old replacement failure with an actual non-delete-sharing
-        // Windows reader, then continue using the unaffected per-case protocol.
         const collision=join(e.directory,'collision-'+id+'.tmp');await writeFile(collision,'replacement');
         const held=join(e.directory,id===1?'request-01.json':'response-01.json');
         await assert.rejects(rename(collision,held),error=>['EPERM','EACCES','EBUSY'].includes(error.code));

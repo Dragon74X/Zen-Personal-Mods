@@ -17,7 +17,6 @@ test('Morph retains 107 action IDs, 64 drawings and 6 controls; media and window
  }
  for(const id of Object.keys(data.actions))assert.ok(data.bindings.some(b=>b.action===id),id);
  for(const b of data.bindings){assert.ok(data.actions[b.action]);assert.doesNotMatch(b.selector,/\[label|::before|::after/);
-  // The binding index keys each selector by its leading compound, which must be the element or an ancestor.
   assert.doesNotMatch(b.selector,/[,+~]/,'one selector, no sibling combinator: '+b.selector);}
  for(const id of ['context_undoCloseTab','toolbar-context-undoCloseTab'])assert.ok(data.bindings.some(b=>b.selector==='#'+id));
 });
@@ -35,7 +34,6 @@ test('all six state adapters read their own authorities, including background co
  const targets=new WeakMap(),env=vm.createContext({window:win,document:{documentElement:root,getElementById:id=>ids[id]},downloadTargets:targets});
  vm.runInContext(source.slice(source.indexOf('function snapshot('),source.indexOf('function rowFor(')),env);
  const read=(control,host=node(),binding={})=>({state:env.snapshot({control,host,binding})});
- // The star's owner is its box; the starred image inside it is the authority.
  const starBox=node();starBox.id='star-button-box';starBox.querySelector=s=>{assert.equal(s,'#star-button');return star;};
  assert.equal(read('bookmark-toggle',starBox).state,'saved');assert.equal(read('bookmark-toggle',starBox,{state:'bookmark-launcher'}).state,'unsaved');
  delete star.attrs.starred;assert.equal(read('bookmark-toggle',starBox).state,'unsaved');
@@ -57,7 +55,6 @@ test('menu opt-out applies before native paint in menu and panel owners',()=>{
  const menu={closest:s=>{assert.equal(s,'menupopup,panelview,menu,menuitem');return {};}},toolbar={closest:()=>null};
  assert.equal(scope.placed(toolbar),true);assert.equal(scope.placed(menu),false);
  scope.cfg.menus=true;assert.equal(scope.placed(menu),true);
- // Per-button and Library choices other than following the set keep the native icon.
  assert.equal(scope.allowed({setting:null}),true);assert.equal(scope.allowed({setting:'reload'}),true);
  prefs.set('button.reload',1);assert.equal(scope.allowed({setting:'reload'}),false);
  assert.equal(scope.allowed({setting:'library'}),true);prefs.set('library.style',3);assert.equal(scope.allowed({setting:'library'}),false);
@@ -66,7 +63,6 @@ test('menu opt-out applies before native paint in menu and panel owners',()=>{
 test('the binding index returns the first matching binding, as a full scan would',()=>{
  const env=vm.createContext({bindings:data.bindings});
  vm.runInContext('let keyed,unkeyed,keyAttrs;'+source.slice(source.indexOf('function indexBindings('),source.indexOf('function discover('))+';indexBindings();',env);
- // An element under ancestors carrying each binding's leading key, matching exactly the chosen selectors.
  const chain=chosen=>{
   let parent=null;
   for(const b of chosen){

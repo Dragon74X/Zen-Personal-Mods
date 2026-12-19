@@ -1,7 +1,3 @@
-# Run with Windows PowerShell 5.1 on a desktop session. Exercises the corner
-# probe's embedded capture worker for real: it parses and compiles, then
-# photographs a window this test owns (known colours, its own process and
-# title), the same way the probe photographs Zen's corners.
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'corner-probe.js')
 $worker = [regex]::Match($source, 'const capturePS = String.raw`([\s\S]*?)`;').Groups[1].Value
@@ -20,7 +16,6 @@ $dir = Join-Path ([IO.Path]::GetTempPath()) ('zen-corner-worker-' + [guid]::NewG
 $null = New-Item -ItemType Directory $dir
 [IO.File]::WriteAllText((Join-Path $dir 'capture.ps1'), $worker, (New-Object System.Text.UTF8Encoding($false)))
 
-# Amber everywhere, a blue square in the middle.
 $form = New-Object System.Windows.Forms.Form
 $form.Text = $marker; $form.StartPosition = 'Manual'; $form.Location = New-Object System.Drawing.Point(120, 120)
 $form.ClientSize = New-Object System.Drawing.Size(320, 240); $form.TopMost = $true

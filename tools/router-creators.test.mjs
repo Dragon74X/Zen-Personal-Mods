@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 const router = await readFile(new URL("../tab-router/tab-router.uc.js", import.meta.url), "utf8");
 const childSource = (await readFile(new URL("../tab-router/links-child.sys.mjs", import.meta.url), "utf8")).replace(/export /g, "");
-const body = router.slice(router.indexOf("  // ---- creators on any site"), router.indexOf("  // Read only bounded, inert metadata; no page execution or content polling.")) +
+const body = router.slice(router.indexOf("  const PROFILE_SEGMENTS = new Set([\"channel\", \"channels\", \"c\", \"user\", \"users\", \"u\", \"profile\", \"profiles\","), router.indexOf("  function metaValue(html, name) {")) +
   router.slice(router.indexOf("  function rememberMetadata("), router.indexOf("  function fetchAnon(")) +
   router.slice(router.indexOf("  const FAILED_MAX ="), router.indexOf("\n", router.indexOf("  const recentlyFailed =")) + 1) +
   router.slice(router.indexOf("  const UNREAD ="), router.indexOf("  function learnedMap()"));

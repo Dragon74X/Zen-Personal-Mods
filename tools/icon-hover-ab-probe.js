@@ -1,6 +1,3 @@
-// Paste the complete file into Zen's Browser Console. Starts immediately.
-// Automatically finds icons, exercises CSS hover/press, restores, and copies.
-// No clicks, tab selection, preference writes, graphics changes or screenshots.
 (() => {
   'use strict';
   const w=Services.wm.getMostRecentWindow('navigator:browser');

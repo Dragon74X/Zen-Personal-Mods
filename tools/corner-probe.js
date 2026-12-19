@@ -1,19 +1,3 @@
-// Corner probe. Paste the complete IIFE into Zen's Browser Console
-// (Ctrl+Shift+J) and press Enter. It starts at once and needs no clicks; it
-// ends by itself within 90 s and copies a report to the clipboard ("Copied").
-//
-// It opens a generated bright test tab in the most recent browser window,
-// shows the compact sidebar over it with the sidebar's contents hidden, and
-// photographs small squares at the window's four corners and the sidebar
-// panel's four corners through Windows itself (what the screen presents, not
-// a redrawn copy). It does that once as installed and once per temporary
-// change in VARIANTS, so the report shows which layer draws what at the
-// corners. It also records the computed styles, matching rules, hit stacks,
-// settings and versions that shape those corners. Afterwards it removes the
-// test tab, its styles and attributes, reselects your tab and deletes its
-// temporary files. Optional: the "Stop + copy" button. Nothing is sent
-// anywhere. On Linux it uses ImageMagick's `import` when present; elsewhere
-// it reports styles only.
 (async () => {
   const w = Services.wm.getMostRecentWindow('navigator:browser');
   if (!w) throw Error('No browser window');
@@ -45,7 +29,6 @@
   const api = { stop: async reason => { abort(reason || 'stopped by user'); await task; } };
   w.__zzCornerProbe = api;
 
-  // ---- what Gecko resolved ---------------------------------------------------
   const STYLE = ['display', 'position', 'zIndex', 'overflow', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius',
     'cornerShape', 'clipPath', 'maskImage', 'backdropFilter', 'filter', 'backgroundColor', 'backgroundImage', 'boxShadow', 'outlineStyle', 'outlineWidth',
     'outlineColor', 'outlineOffset', 'opacity', 'transform', 'translate', 'scale', 'contain', 'isolation', 'mixBlendMode', 'willChange', 'visibility', 'appearance',
@@ -71,7 +54,6 @@
   const rules = (el, pseudo = '') => read(() => {
     const out = [];
     for (const rule of InspectorUtils.getMatchingCSSRules(el, pseudo)) {
-      // cssText keeps shorthands written with var(), which longhands lose.
       const decls = String(rule.style?.cssText || '').split(/;\s*(?![^()]*\))/).map(d => d.trim()).filter(d => RULE.test(d.split(':')[0].trim()));
       if (!decls.length) continue;
       const media = [];
@@ -114,9 +96,6 @@
     return out;
   }
 
-  // ---- what the screen presents ------------------------------------------------
-  // A bounded local Windows worker: one request file in, PNG crops and one
-  // reply out, only for the generated tab's window while it is in front.
   const capturePS = String.raw`param([Parameter(Mandatory=$true)][string]$Directory)
 $ErrorActionPreference = 'Stop'
 $stage = 'initialize'
@@ -251,9 +230,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
     }
     return { id, files, scale };
   }
-  // Pixels come back as RRGGBB hex: the diagonal from the crop's outer
-  // corner inward; for the installed look (and the window corners with
-  // magenta behind) also the whole crop as base64 RGB, row by row.
   const hex = (d, i) => [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
   async function pixels(file, corner, whole) {
     const bytes = await IOUtils.read(PathUtils.join(directory, file.name));
@@ -272,8 +248,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
     return out;
   }
 
-  // Each variant is one temporary change; the installed look comes first.
-  // Selectors carry four ids so they outrank every mod's panel rule.
   const PANEL = '#navigator-toolbox #titlebar #zen-toolbar-background:is(#zen-toolbar-background, #zz-corner-probe)';
   const VARIANTS = [
     ['installed', []],

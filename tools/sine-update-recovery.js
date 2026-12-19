@@ -1,11 +1,9 @@
-// Paste this complete file into Zen's Browser Console. Runs one ordinary Sine
-// update, waits for its transactions, and verifies the installed guard copies.
 (async () => {
   const w = Services.wm.getMostRecentWindow("navigator:browser");
   const report = { tool: "sine-update-recovery-1", check: "not-started", readyToRestart: false };
   const known = new Set(["download-prompt","glassflow","glassflow-library","groupflow","iconflow",
     "mediaflow","peekflow","tab-router","tab-unloader","zen-turbo","zenslop"].map(n=>"zz-"+n));
-  const guard = "sine-update-guard.sys.mjs", hash = "cf2e32e8897906ba86638fe480d0d9881559de570057b542bc6fa6f39a309fe0";
+  const guard = "sine-update-guard.sys.mjs", hash = "0d9b4a4496243006a4eb3a1c4faa31db8b0a7166f5e42b198aad41bb06a049b1";
   const clock = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   if (w?.__zzSineUpdateRecovery) return w.__zzSineUpdateRecovery;
   const run = async () => {
@@ -21,8 +19,6 @@
           new Promise(resolve => { timer = clock.setTimeout(()=>resolve("still-running"), 180000); }),
         ]);
       } finally { clock.clearTimeout(timer); }
-      // An outstanding update still owns its files. Never cancel it, inspect
-      // an in-flight install or recommend restarting during the write.
       if (report.check === "still-running") return;
       const registry = await utils.getMods();
       report.enabledCopies = report.verifiedCopies = report.heldBack = 0;

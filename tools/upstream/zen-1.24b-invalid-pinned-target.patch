@@ -9,13 +9,12 @@ index c5483eb..59f6f42 100644
      const initialState = tab._zenPinnedInitialState;
      if (!initialState?.entry) {
        return;
-@@ -473,14 +471,16 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
+@@ -473,14 +471,15 @@ class nsZenPinnedTabManager extends nsZenDOMOperatedFeature {
      let url;
      try {
        url = Services.io.newURI(initialState.entry.url);
 -    } catch {}
 +    } catch {
-+      // An invalid saved target cannot be restored. Keep the live tab and history.
 +      return;
 +    }
 +    const state = this.#getTabState(tab);

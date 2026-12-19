@@ -1,8 +1,3 @@
-// Glassflow Library's Space cards against Zen 1.24b through 1.24.2b's card structure.
-// Source-level checks run everywhere. With ZEN_BINARY (and an X display, e.g.
-// xvfb-run) the native probe measures every card setting in a disposable
-// profile. With ZEN_UPSTREAM_SOURCE pointing at a Zen git checkout that has
-// the release tags, the structure these rules target is read from Zen itself.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -17,7 +12,6 @@ const prefs = JSON.parse(readFileSync(new URL("glassflow-library/preferences.jso
 const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, "");
 const code = strip(cards);
 
-// The body of the first rule whose selector line ends with `selector {`.
 function block(source, selector) {
   const start = source.indexOf(selector + " {");
   assert.ok(start >= 0, `missing rule ${selector}`);
@@ -28,9 +22,8 @@ function block(source, selector) {
   }
   throw new Error(`unclosed rule ${selector}`);
 }
-const own = body => body.replace(/\{[^{}]*\}/g, "{}"); // drop nested rules' bodies
+const own = body => body.replace(/\{[^{}]*\}/g, "{}");
 
-// Specificity of a plain compound/complex selector (no :is/:where/:not).
 function specificity(selector) {
   const s = selector.replace(/\[[^\]]*\]/g, " .attr ");
   return [(s.match(/#[\w-]+/g) || []).length,
@@ -91,7 +84,7 @@ test("the card child rule outranks Glassflow's acrylic on every compact toolbar 
   const theirs = ':root[zen-compact-mode="true"] .zen-toolbar-background';
   assert.ok(glassflow.includes(theirs + " {\n    backdrop-filter: var(--zzg-acrylic) !important;"), "Glassflow's selector changed; recheck the card override");
   block(block(code, "zen-library .zen-library-space"), "& > .zen-library-space-background.zen-browser-generic-background");
-  const ours = "zen-library .zen-library-space > .zen-library-space-background.zen-browser-generic-background"; // the nested rule, resolved
+  const ours = "zen-library .zen-library-space > .zen-library-space-background.zen-browser-generic-background";
   assert.deepEqual(specificity(ours), [0, 3, 1]);
   assert.deepEqual(specificity(theirs), [0, 3, 0]);
   assert.ok(beats(specificity(ours), specificity(theirs)) > 0);

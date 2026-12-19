@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Circuit Morph in real Zen chrome, disposable profile. No user profile access.
-Run through ZEN_BINARY=/path/to/zen node --test tools/*.test.mjs or directly.
-Pillow (existing smoke harness) and ffmpeg required for native media/volume.
-"""
 import argparse,base64,io,json,os,runpy,socket,subprocess,tempfile,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 M=runpy.run_path(str(ROOT/'tools/zen-smoke.py'))['Marionette']
 def check_tab_icon_compatibility(m,out):
- """Real tab and Groupflow controls, preferences, frame pixels and native restoration."""
  m.script('''return (async()=>{
   const add=()=>gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});
   const prefs=['zzicon.set','zzicon.animate','zzicon.button.minus','ui.prefersReducedMotion'];
@@ -56,8 +51,6 @@ def check_tab_icon_compatibility(m,out):
    time.sleep(.25)
    assert m.script('''return (async()=>{const c=iconCompat;for(const[name,e]of c.controls){c.event(e,'pointerover');await nativeWait(80);nativeCheck(name+' stays at rest with motion disabled',c.frame(e)===0&&!c.record(e).animation);c.event(e,'pointerout');}return true;})();'''),disabled
   m.script("Services.prefs.setIntPref('ui.prefersReducedMotion',0);Services.prefs.setBoolPref('zzicon.animate',true);return true;")
-  # Global Circuit/clean and the two per-button overrides must replace the
-  # reset bars. Native choices must restore them, including older image markup.
   for name,icon_set,choice,animate in [('circuit',2,0,True),('clean',3,0,True),('button-circuit',4,4,True),('button-still',4,5,True),('native-still',4,1,False),('native-animated',4,6,True)]:
    values=json.dumps({'set':icon_set,'choice':choice,'animate':animate,'name':name})
    mode=m.script('''return (async()=>{
@@ -101,7 +94,6 @@ def check_tab_icon_compatibility(m,out):
   })();''')
 
 def check_icon_click(m,out):
- """Native CSS ownership and WebDriver input; not Windows physical-input certification."""
  m.script('''window.clickTabs=[];window.clickWait=ms=>new Promise(r=>setTimeout(r,ms));
   Services.prefs.setBoolPref('zzglass.motion.enabled',true);Services.prefs.setBoolPref('zzglass.instant-ui',false);
   Services.prefs.setIntPref('zzglass.motion.profile',0);Services.prefs.setBoolPref('zzglass.workspaces.enabled',true);
@@ -137,7 +129,6 @@ def check_icon_click(m,out):
    assert all(abs(s['host'][k]-r[k])<.03 for s in samples for k in ['x','y','width','height']),name+' target moved'
    assert m.script("return !clickHost.hasAttribute('zzg-icon-click')&&!clickHost.hasAttribute('zzg-icon-pressed');"),name+' state retained'
    results.append({'target':name,'minScale':min(values),'maxScale':max(values),'finalScale':values[-1],'maxScaleOwners':1,'samples':samples})
-  # Repeated activation of the selected Favorite retargets its existing scale.
   pointer([{'type':'pointerDown','button':0},{'type':'pointerUp','button':0},{'type':'pause','duration':130},
     {'type':'pointerDown','button':0},{'type':'pause','duration':25},{'type':'pointerUp','button':0},{'type':'pause','duration':450}])
   assert m.script("return !clickHost.hasAttribute('zzg-icon-click')&&Math.abs(parseFloat(getComputedStyle(clickImage).scale)-1.3)<.001;"),'repeat did not settle'
@@ -149,7 +140,6 @@ def check_icon_click(m,out):
    m.call('WebDriver:PerformActions',{'actions':[{'type':'key','id':'click-key','actions':[{'type':'keyUp','value':key},{'type':'pause','duration':450}]}]})
    assert m.script("return !clickHost.hasAttribute('zzg-icon-click');"),host+' keyboard release retained'
    m.script("if(clickTabIndex===null)clickHost.removeAttribute('tabindex');else clickHost.setAttribute('tabindex',clickTabIndex);return true;")
-  # Interruption must release input state; reduced motion cannot queue a spring.
   cleanup=m.script('''return (async()=>{
    const host=clickTabs[0],image=host.querySelector('.tab-icon-image'),down=()=>host.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true}));
    const empty=()=>!host.hasAttribute('zzg-icon-click')&&!host.hasAttribute('zzg-icon-pressed');
@@ -167,7 +157,6 @@ def check_icon_click(m,out):
   m.script("for(const t of clickTabs)gBrowser.removeTab(t,{skipPermitUnload:true,animate:false});clickWorkspace.querySelector('.zen-workspace-icon').replaceWith(clickOldImage);return true;")
 
 def record_hover(m,out):
- """Sample X11 output, not drawSnapshot. Diagnostic counts are not an FPS score."""
  from PIL import Image,ImageDraw
  if not os.environ.get('DISPLAY'):raise RuntimeError('--record-hover requires an X11 DISPLAY')
  png=Image.new('RGBA',(300,300));draw=ImageDraw.Draw(png)
@@ -190,7 +179,6 @@ def record_hover(m,out):
   window.hfCSS=css=>{if(hfURI)hfSS.unregisterSheet(hfURI,1);hfURI=Services.io.newURI('data:text/css,'+encodeURIComponent(css));hfSS.loadAndRegisterSheet(hfURI,1);};
   return true;''')
  time.sleep(.5)
- # Exact shared icon curve from f075bc1 (2026-10-21, Glassflow 3.70.0).
  legacy='linear(0.000, 0.000, 0.001, 0.007, 0.023, 0.053, 0.104, 0.181, 0.280, 0.389, 0.501, 0.613, 0.721, 0.820, 0.910, 0.988, 1.053, 1.106, 1.146, 1.174, 1.192, 1.199, 1.198, 1.190, 1.177, 1.159, 1.139, 1.117, 1.094, 1.072, 1.051, 1.031, 1.013, 0.998, 0.986, 0.975, 0.968, 0.963, 0.959, 0.958, 0.958, 0.959, 0.961, 0.964, 0.967, 0.970, 0.974, 0.977, 0.980, 0.983, 0.986, 0.988, 0.990, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 0.999, 1.000)'
  cases=[('workspace-current','hfWorkspace',150,'cubic-bezier(.2,.85,.25,1)','svg'),
         ('workspace-oct21-spring','hfWorkspace',450,legacy,'svg'),
@@ -218,8 +206,6 @@ def record_hover(m,out):
    m.script("hfWorkspace.style.left=hfFavorite.style.left="+json.dumps('.5px' if 'half-pixel' in name else '0px')+";return true;")
    m.script('window.hfHost='+host+''';window.hfImage=hfHost.querySelector('.zen-workspace-icon,.tab-icon-image');hfHost.id='zz-hover-host';hfImage.id='zz-hover-image';
     InspectorUtils.removePseudoClassLock(hfHost,':hover');hfImage.setAttribute('src',hfAssets.'''+asset+''');return true;''')
-   # Multiple IDs deliberately outrank existing user-sheet rules; verify the
-   # applied duration below so an ineffective test override cannot pass.
    owner='#zz-hover-host#zz-hover-host#zz-hover-host';paint='#zz-hover-image#zz-hover-image#zz-hover-image'
    css=owner+'{background:black!important;box-shadow:none!important;filter:none!important;opacity:1!important;transition:none!important;}'
    css+=owner+' .tab-background{background:black!important;box-shadow:none!important;}'
@@ -267,14 +253,10 @@ def record_hover(m,out):
    (out/'hover-result.json').write_text(json.dumps(report,indent=2))
    print(json.dumps({k:row[k] for k in ['name','sampledFrames','distinctImages','paintCenterRangeX']}),flush=True)
    if '-production-' in name:
-    # Antialiasing changes the weighted centroid by up to .039 device pixels
-    # in these fixtures. Reject handoff movement, not raster-weight symmetry.
     assert max(row['paintCenterRangeX'],row['paintCenterRangeY'])<.05,(name,'Painted center shifted',row['paintCenterRangeX'],row['paintCenterRangeY'])
     assert writes==0,(name,'Style writes during motion',writes)
    m.script("hfHost.removeAttribute('id');hfImage.removeAttribute('id');return true;")
   (out/'hover-result.json').write_text(json.dumps(report,indent=2))
-  # Full-bleed art exposes clipping by an ancestor; the normal inset fixture
-  # above cannot. Read one screenshot per endpoint, not inside the animation.
   report['bounds']=[]
   for name,host in [('workspace','hfWorkspace'),('favorite','hfFavorite')]:
    m.script('window.hfHost='+host+''';window.hfImage=hfHost.querySelector('.zen-workspace-icon,.tab-icon-image');hfHost.id='zz-hover-host';hfImage.id='zz-hover-image';
@@ -327,7 +309,6 @@ def record_hover(m,out):
   m.script("InspectorUtils.removePseudoClassLock(hfHost,':hover');if(hfURI)hfSS.unregisterSheet(hfURI,1);return true;")
 
 def check_hover_ab(m,out):
- """Automatic capture must finish without pointer, keyboard or start controls."""
  read_clip="const t=Cc['@mozilla.org/widget/transferable;1'].createInstance(Ci.nsITransferable);t.init(null);t.addDataFlavor('text/plain');Services.clipboard.getData(t,Services.clipboard.kGlobalClipboard);const v={};t.getTransferData('text/plain',v);return v.value.QueryInterface(Ci.nsISupportsString).data;"
  m.script("window.abPrefs=()=>JSON.stringify(Services.prefs.getChildList('zz').map(k=>[k,Services.prefs.prefHasUserValue(k),Services.prefs.getPrefType(k)===128?Services.prefs.getBoolPref(k):Services.prefs.getPrefType(k)===64?Services.prefs.getIntPref(k):Services.prefs.getStringPref(k)]));window.abSource='data:image/svg+xml,%3Csvg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"300\"%3E%3Ccircle cx=\"150\" cy=\"150\" r=\"120\" fill=\"red\"/%3E%3C/svg%3E';const h=document.querySelector('#zen-workspaces-button toolbarbutton');h.parentElement.removeAttribute('dont-show');h.removeAttribute('active');const i=h.querySelector('.zen-workspace-icon');i.removeAttribute('no-icon');i.textContent='🌐';gZenWorkspaces.onWindowResize();window.abFavorite=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});gBrowser.pinTab(abFavorite);gZenPinnedTabManager.addToEssentials(abFavorite,{replicating:true});gBrowser.setIcon(abFavorite,abSource);window.abPendingFavorite=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});gBrowser.pinTab(abPendingFavorite);gZenPinnedTabManager.addToEssentials(abPendingFavorite,{replicating:true});gBrowser.setIcon(abPendingFavorite,abSource);window.abPendingTab=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});gBrowser.setIcon(abPendingTab,abSource);window.abLoadedTab=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});gBrowser.setIcon(abLoadedTab,abSource);Services.prefs.setIntPref('zzglass.workspaces.hover',1);Services.prefs.setIntPref('zzglass.tabs.essentials-icon-grow',2);return true;")
  time.sleep(.7)
@@ -407,7 +388,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
  try:
   for mod in MODS:
    theme=json.loads((ROOT/mod/'theme.json').read_text())
-   # Mirrors the existing Sine authorized chrome mapping and script manifest.
    defaults={r['property']:r['defaultValue'] for r in json.loads((ROOT/mod/'preferences.json').read_text()) if 'property'in r and 'defaultValue'in r}
    m.script('for(const[k,v]of Object.entries('+json.dumps(defaults)+'))if(Services.prefs.getPrefType(k)===0)Services.prefs[typeof v==="boolean"?"setBoolPref":typeof v==="number"?"setIntPref":"setStringPref"](k,v);return true;')
    if (ROOT/mod/'userChrome.css').exists():m.script('Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService).loadAndRegisterSheet(Services.io.newURI('+json.dumps('chrome://sine/content/'+theme['id']+'/userChrome.css')+'),1);return true;')
@@ -427,8 +407,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   result=m.script((ROOT/'tools/morph-native-regressions.js').read_text())
   result['tabIconCompatibility']=check_tab_icon_compatibility(m,OUT)
   print('NATIVE',json.dumps(result),flush=True)
-  # A relative SVG stroke using context-fill vanishes through a file import
-  # with Gecko's default policy. Exercise the generated entrypoint correction.
   fixture=folder/'context-paint-check';fixture.mkdir()
   (fixture/'stroke.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="none" stroke="context-fill" stroke-opacity="context-fill-opacity" stroke-width="2"><path d="M2 2H14V14H2Z"/></g></svg>')
   (fixture/'style.css').write_text('#context-paint-check{background-image:url("stroke.svg")!important;background-size:32px 32px;background-repeat:no-repeat;fill:red;fill-opacity:1;-moz-context-properties:fill,fill-opacity}')
@@ -450,8 +428,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   assert not m.script("return Services.prefs.getBoolPref('svg.context-properties.content.enabled');")
   result['contextStrokePixels']=paint_counts
   m.script("document.getElementById('context-paint-check').remove();return true;")
-  # Preserve a native context-menu image through Morph Off -> On -> Off.
-  # A text-only item stays text-only; Off must never erase an existing image.
   m.script("""window.menuFixture=document.createXULElement('menupopup');menuFixture.id='zz-menu-paint-check';document.getElementById('mainPopupSet').append(menuFixture);
    const original=document.createXULElement('menuitem');original.id='zz-menu-original';original.className='menuitem-iconic';original.setAttribute('label','Native context icon');original.setAttribute('image','chrome://browser/skin/zen-icons/close.svg');original.setAttribute('data-zz-action','glassflow--mods-report-copy');menuFixture.append(original);
    const plain=document.createXULElement('menuitem');plain.id='zz-menu-plain';plain.setAttribute('label','Original text-only row');plain.setAttribute('data-zz-action','glassflow--mods-report-copy');menuFixture.append(plain);
@@ -465,13 +441,10 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   assert original_menu==m.script("const e=document.getElementById('zz-menu-original'),i=e.querySelector('.menu-icon');return {image:e.getAttribute('image'),paint:i.currentSrc,content:getComputedStyle(i).content,display:getComputedStyle(i).display};"),'Menu Off changed original image ownership'
   result['originalMenuOwnershipRestored']=True
   m.script("menuFixture.hidePopup();menuFixture.remove();return true;")
-  # Real pointer input: endpoint-only/pseudo-lock tests missed snapped presses.
   def pointer(actions):
    m.call('Marionette:SetContext',{'value':'chrome'})
    m.call('WebDriver:PerformActions',{'actions':[{'type':'pointer','id':'icon-motion','parameters':{'pointerType':'mouse'},'actions':actions}]})
   def move(x,y):pointer([{'type':'pointerMove','duration':0,'x':round(x),'y':round(y)}])
-  # Real pointer motion along Arc's moving bottom edge, not a forced :hover.
-  # The captured Arc rule is intentionally loaded after our sheet.
   m.script("window.arcURLFixture=Services.io.newURI('data:text/css,'+encodeURIComponent('#urlbar{transition:transform 0.5s ease-out,box-shadow 0.5s ease-out}#urlbar:hover{transform:translateY(-2px)!important;box-shadow:0 12px 12px -12px light-dark(rgb(255 255 255 / 10%),rgb(0 0 0 / 10%));transition-duration:0.5s!important}#zen-site-data-icon-button:active,#zen-copy-url-button:active{opacity:.5;transform:scale(.95)}'));Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).loadAndRegisterSheet(arcURLFixture,1);return true;")
   result['urlbarEdge']=[]
   for enabled in [False,True]:
@@ -490,18 +463,14 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
    r=m.script("return gURLBar.getBoundingClientRect().toJSON();");move(r['x']+r['width']/2,r['y']+r['height']/2);pointer([{'type':'pointerDown','button':0},{'type':'pointerUp','button':0}]);time.sleep(.5)
   assert m.script("return document.getElementById('urlbar').hasAttribute('breakout-extend');")
   move(1100,850);time.sleep(.65)
-  # Native search-mode motion uses scale; prove the open bar still accepts it.
   assert m.script("const a=gURLBar.animate([{transform:'scale(.98)'},{transform:'scale(.98)'}],{duration:250,fill:'forwards'});a.pause();a.currentTime=100;const t=getComputedStyle(gURLBar).transform;a.cancel();return t;").startswith('matrix(0.98'), 'Open URL bar transform overridden'
   m.script("gURLBar.blur();gURLBar.view.close();return true;");time.sleep(.5)
-  # Native URL-bar boxes receive events over their padding; child images do not.
-  # Keep the real DOM/handlers. A local HTTP page makes Copy URL natively enabled.
   import http.server,threading,functools
   server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=d))
   threading.Thread(target=server.serve_forever,daemon=True).start()
   try:
    url='http://127.0.0.1:'+str(server.server_port)+'/index.html'
    m.script('gBrowser.selectedBrowser.loadURI(Services.io.newURI('+json.dumps(url)+'),{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});return true;');time.sleep(1)
-   # Reveal the native page actions by hovering the valid closed URL bar.
    bar=m.script("return gURLBar.getBoundingClientRect().toJSON();")
    move(bar['x']+bar['width']/2,bar['y']+bar['height']/2);time.sleep(.5)
    result['urlbarBindings']=[]
@@ -516,8 +485,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
     move(x,y);time.sleep(.4)
     state=m.script('const r=__zziconMorphInstance.records.get(document.querySelector('+json.dumps(selector)+'));return {hover:r.hover,frame:+getComputedStyle(r.paint).getPropertyValue("--zzicon-frame")};')
     assert state['hover'] and state['frame']==31,(selector,state)
-    # Compare fixed frames under identical settled hover styling. Native
-    # opacity/background changes must not masquerade as a Morph windup.
     shots=[]
     for fixed in [0,31]:
      m.script('const r=__zziconMorphInstance.records.get(document.querySelector('+json.dumps(selector)+'));r.paint.style.setProperty("--zzicon-frame",'+json.dumps(str(fixed))+');return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));')
@@ -551,13 +518,11 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
    pointer([{'type':'pointerDown','button':0},{'type':'pause','duration':400},{'type':'pointerMove','duration':0,'x':1000,'y':350},{'type':'pointerUp','button':0},{'type':'pause','duration':650}])
    time.sleep(.1)
    samples=m.script('return pressSamples;')
-   # A real intermediate scale is required; a binary 1 -> .82 -> 1 fails.
    values=[float(x['transform'].split('(')[1].split(',')[0]) if x['transform'].startswith('matrix(') else float(x['scale'].split()[0]) if x['scale']!='none' else 1 for x in samples]
    assert min(values)<.99 and len({round(v,4) for v in values if .83<v<.99})>=3,(host,values)
    assert abs(values[-1]-1)<.001,(host,values[-1])
    return samples
   m.script("Services.prefs.setBoolPref('zzicon.click.press',true);return true;");time.sleep(.2)
-  # Arc's captured button press transform must not scale the target as well.
   m.script("window.arcButtonFixture=Services.io.newURI('data:text/css,'+encodeURIComponent('#PanelUI-menu-button:active{opacity:.5;transform:scale(.95)}:is(#zen-toggle-compact-mode>toolbarbutton:nth-child(1)):hover{transform:scale(1.25)}'));Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).loadAndRegisterSheet(arcButtonFixture,1);return true;")
   result['iconPress']=sample_motion('#PanelUI-menu-button','#PanelUI-menu-button .toolbarbutton-icon')
   for axis in ['x','y','width','height']:
@@ -569,16 +534,12 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   assert m.script("return getComputedStyle(document.querySelector('#zen-toggle-compact-mode>toolbarbutton')).transform;")=='matrix(1.25, 0, 0, 1.25, 0, 0)','Native host not released when Morph off'
   m.script("InspectorUtils.removePseudoClassLock(document.querySelector('#zen-toggle-compact-mode>toolbarbutton'),':hover');Services.prefs.setIntPref('zzicon.set',4);Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).unregisterSheet(arcButtonFixture,1);return true;");time.sleep(.35)
   result['arcButtonOwnership']=True
-  # Arc 2.0's captured workspace parent transforms must not compose with
-  # Glassflow's child scale or move the hit target during the animation.
   m.script("window.arcWorkspaceFixture=Services.io.newURI('data:text/css,'+encodeURIComponent('#zen-workspaces-button .subviewbutton{transform:scale(1)!important;transform-origin:bottom center!important}#zen-workspaces-button .subviewbutton:hover{transform:scale(1.25)!important}#zen-workspaces-button .subviewbutton:active:hover{transform:scale(1)!important}'));Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).loadAndRegisterSheet(arcWorkspaceFixture,1);return true;")
   m.script("const h=document.querySelector('#zen-workspaces-button toolbarbutton');h.parentElement.removeAttribute('dont-show');const i=h.querySelector('.zen-workspace-icon');i.removeAttribute('no-icon');i.textContent='🌐';Services.prefs.setBoolPref('zzglass.workspaces.enabled',true);Services.prefs.setIntPref('zzglass.workspaces.hover',1);return true;")
   time.sleep(.3)
   result['workspacePress']=sample_motion('#zen-workspaces-button toolbarbutton','#zen-workspaces-button .zen-workspace-icon')
   boxes=result['workspacePress'];assert max(x['rect']['x'] for x in boxes)-min(x['rect']['x'] for x in boxes)<.1,'Workspace hit box moved'
   m.script("Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).unregisterSheet(arcWorkspaceFixture,1);Services.prefs.setBoolPref('zzicon.click.press',false);return true;")
-  # Sample browser-owned transitions at fixed times, including release. This
-  # catches oscillation that endpoint and anchored-hit-box checks cannot see.
   result['scaleProfiles']=m.script("""return (async()=>{
    const cases=[],durations=[150,210,240,270,290];
    const ws=document.querySelector('#zen-workspaces-button toolbarbutton'),wi=ws.querySelector('.zen-workspace-icon');
@@ -643,7 +604,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   assert r['width']>0 and r['height']>0,r
   assert r['hitFavorite'] and r['probeActive'],r
   move(r['x']+r['width']/2,r['y']+r['height']/2);time.sleep(1.2);move(1000,700)
-  # Wait for the probe's own timer/cleanup, not a race with the next command.
   for _ in range(100):
    if m.script('return !window.__zzIconHoverProbe;'):break
    time.sleep(.25)
@@ -670,7 +630,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
   m.script("gBrowser.removeTab(probeFavorite,{skipPermitUnload:true,animate:false});return true;")
   result['probeAutoCopyCleanup']=True
   move(1000,350)
-  # Native image rendering, including CSS-only visibility changes that broke 1.21.1.
   from PIL import ImageChops,ImageStat
   def settle():
    m.script('return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))));')
@@ -697,15 +656,12 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
      paints.append({'dpi':dpi,'motion':motion,'left':left,'pixelDifference':amount})
      m.script("nativeClose.removeAttribute('zzsmoke-hidden');InspectorUtils.removePseudoClassLock(nativeTab,':hover');return true;");time.sleep(.3)
   m.script("Services.prefs.setStringPref('layout.css.devPixelsPerPx','1.0');return true;");time.sleep(.3)
-  # Freeze at browser-owned frames: rest, windup, action and settled. Real pixels.
   crops=[]
   for frame in [0,31,65,127]:
    box=m.script("const r=nativeRecord('#reload-button');r.paint.style.setProperty('--zzicon-frame','"+str(frame)+"');return r.paint.getBoundingClientRect().toJSON();")
    settle();im=m.shot();crop=im.crop(tuple(round(box[k]) for k in ['left','top','right','bottom']));crop.save(OUT/f'reload-{frame}.png');crops.append(crop.tobytes())
   assert len(set(crops))>=3,'windup/action must change rendered pixels'
   m.script("nativeRecord('#reload-button').paint.style.setProperty('--zzicon-frame','0');return true;")
-  # Existing flex pseudo-elements own window glyphs; move the native row out of
-  # Linux's hidden titlebar ancestor only for this disposable rendering fixture.
   m.script("Services.prefs.setBoolPref('zzglass.buttons.enabled',true);Services.prefs.setBoolPref('zzglass.buttons.glyph-on-hover',true);window.nativeBox=document.querySelector('.titlebar-buttonbox');window.nativePlaceholder=document.createComment('window test');nativeBox.replaceWith(nativePlaceholder);document.documentElement.append(nativeBox);nativeBox.style.cssText='position:fixed!important;left:500px!important;top:80px!important;z-index:2147483647!important';InspectorUtils.addPseudoClassLock(nativeBox,':hover');return true;");time.sleep(.5)
   window_paints=[]
   for state,cls in [('normal','titlebar-min'),('normal','titlebar-max'),('normal','titlebar-close'),('maximized','titlebar-restore')]:
@@ -730,7 +686,6 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
    return cases;
   })();""")
   result['windowOwnership']=owner_checks
-  # Every generated drawing paints at captured 20px size, at rest/wind/action.
   cells=m.script("""return (async()=>{
    const data=await (await fetch('chrome://sine/content/zz-iconflow/morph-frames.json')).json();
    const box=document.createElementNS('http://www.w3.org/1999/xhtml','div');box.id='native-sheet-fixture';box.style.cssText='position:fixed;left:400px;top:120px;z-index:2147483647;background:black;display:grid;grid-template-columns:repeat(15,24px);gap:2px;padding:2px;color:lime';document.documentElement.append(box);

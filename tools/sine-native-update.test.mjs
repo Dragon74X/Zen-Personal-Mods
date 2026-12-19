@@ -1,6 +1,3 @@
-// Optional integration test using an unmodified upstream manager file:
-// SINE_MANAGER_SOURCE=/path/to/Sine/src/core/manager.sys.mjs node --test tools/sine-native-update.test.mjs
-// Verified against CosmoCreeper/Sine fb0bd4ca6af888f10648e126947f7d1f82228433.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -60,7 +57,6 @@ async function environment({ realMetadata = false, failArchive = new Set() } = {
   const source = await readFile(upstream, "utf8");
   const repo = new Map(), manifests = {};
   for (const mod of mods) {
-    // Recursive: a mod can keep files in subfolders (Iconflow's icons/).
     for (const entry of await readdir(new URL(mod + "/", root), { recursive: true, withFileTypes: true })) {
       if (!entry.isFile()) continue;
       const rel = path.posix.join(path.relative(new URL(mod + "/", root).pathname, entry.parentPath), entry.name);
@@ -100,8 +96,6 @@ async function environment({ realMetadata = false, failArchive = new Set() } = {
     async remove(p) { await tick(); erase(p); },
     async move(from, to) {
       await tick();
-      // Model IOUtils directory move: an existing destination directory nests
-      // the source rather than providing an exclusive staging reservation.
       if (exists(to)) to = path.posix.join(to, path.posix.basename(from));
       copy(from, to);
       erase(from);
@@ -127,7 +121,6 @@ async function environment({ realMetadata = false, failArchive = new Set() } = {
     async unpackRemoteArchive({ id, extractDir }) {
       updatedMods.push(id);
       await tick();
-      // A dropped connection or an error page instead of a zip.
       if (failArchive.delete(id)) throw new Error("download failed: " + id);
       for (const [p, contents] of repo) fs.set(extractDir + "/" + id + "/" + p, contents);
       return [...repo.keys()].map(p => id + "/" + p);
@@ -136,8 +129,6 @@ async function environment({ realMetadata = false, failArchive = new Set() } = {
   };
   const context = vm.createContext({ utils, IOUtils, ucAPI, PathUtils: path.posix,
     ChromeUtils: { importESModule: () => ({ default: {} }) }, console });
-  // Only replace import/export plumbing; execute native updateMods,
-  // processModUpdate, installMod, syncModData, findFile and parseGitHubUrl.
   vm.runInContext(source.replace(/^import .*;\r?\n/gm, "")
     .replace("export default new Manager();", "globalThis.manager = new Manager();"), context);
   const manager = context.manager;
@@ -167,9 +158,6 @@ test("native Sine: nested archive files commit, invalid or missing files roll ba
   mod.preferences = "config/menu/preferences.json"; mod.style.chrome = "styles/sidebar/userChrome.css";
   delete mod.scripts["groupflow.uc.js"];
   const script = "./scripts/icons/groupflow.uc.js";
-  // Node's path.join accepts a nested second argument. Gecko's join rejects
-  // both separators inside a leaf on Windows. The upstream preferences reader
-  // and host-folder extraction already supply individual components.
   const PathUtils = { join(base, ...leaves) {
     if (leaves.some(p => /[\\/]/.test(p))) throw new DOMException("PathUtils.join: NS_ERROR_FILE_UNRECOGNIZED_PATH");
     return path.posix.join(base, ...leaves);
@@ -224,8 +212,6 @@ test("native Sine: authored release dates update Groupflow alone without GitHub 
 
 test("native Sine: unguarded parallel update reproduces folder loss", { skip: !upstream }, async () => {
   const env = await environment();
-  // Sine starts every sync job concurrently. Capture every rejection so all
-  // filesystem operations settle before examining the resulting installation.
   const list = await env.utils.getMods();
   await Promise.allSettled(Object.values(list).map(mod => env.manager.processModUpdate(mod, list, null)));
   const missing = Object.keys(list).filter(id => !env.fs.has("/sine-mods/" + id + "/preferences.json"));
@@ -290,8 +276,6 @@ test("native Sine: a failed download restores the installed mod; the next update
 });
 
 test("native Sine: the launch check is guarded when the guard loads with the mods", { skip: !upstream }, async () => {
-  // Sine.init starts rebuildMods (which imports background modules after
-  // reading mods.json) and then updateMods("auto") without awaiting either.
   const env = await environment();
   const rebuild = (async () => {
     await env.utils.getMods();
@@ -309,7 +293,7 @@ test("native Sine: a store mod whose store entry changes version without a newer
   const id = "zz-groupflow", { updatedAt, ...entry } = env.manifests[id];
   for (const [other, mod] of Object.entries(env.registry)) mod.updatedAt = env.manifests[other].updatedAt;
   Object.assign(env.registry[id], { origin: "store", version: "0.0.0", updatedAt: "2026-01-01T00:00:00Z" });
-  env.marketplace[id] = { ...entry, commit: "abc" };          // no updatedAt, as several store entries ship
+  env.marketplace[id] = { ...entry, commit: "abc" };
   const unguarded = await env.utils.getMods();
   assert.equal((await env.manager.processModUpdate(unguarded[id], unguarded, env.marketplace)).changed, false,
     "baseline: Sine never updates it");
@@ -319,7 +303,7 @@ test("native Sine: a store mod whose store entry changes version without a newer
   assert.deepEqual(env.updatedMods, [id]);
   assert.equal(env.registry[id].version, entry.version);
   assert.equal(await env.manager.updateMods("auto"), false, "same version: no repeat");
-  env.marketplace[id].updatedAt = "2026-01-02T00:00:00Z";       // dated entries keep Sine's rule
+  env.marketplace[id].updatedAt = "2026-01-02T00:00:00Z";
   env.marketplace[id].version = "9.9.9";
   env.registry[id].version = "1.0.0";
   env.registry[id].updatedAt = "2026-01-02T00:00:00Z";
@@ -347,10 +331,10 @@ test("native Sine: stale store versions cannot force a version-only downgrade", 
 test("native Sine: an installed Zenslop fork updates into Mediaflow and keeps its id", { skip: !upstream }, async () => {
   const env = await environment({ realMetadata: true });
   const stub = JSON.parse(await readFile(new URL("zenslop/theme.json", root), "utf8"));
-  env.manifests["zz-zenslop"] = stub;                 // served for .../main/zenslop/theme.json
+  env.manifests["zz-zenslop"] = stub;
   for (const [id, mod] of Object.entries(env.registry)) mod.updatedAt = env.manifests[id].updatedAt;
   delete env.registry["zz-mediaflow"];
-  for (const [path, contents] of [...env.fs]) {   // the old install's folder, under its own id
+  for (const [path, contents] of [...env.fs]) {
     if (path.startsWith("/sine-mods/zz-mediaflow/")) { env.fs.delete(path); env.fs.set(path.replace("zz-mediaflow", "zz-zenslop"), contents); }
   }
   env.registry["zz-zenslop"] = { id: "zz-zenslop", name: "Zenslop", version: "1.3.1", enabled: true,

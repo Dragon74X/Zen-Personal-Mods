@@ -7,17 +7,11 @@
 (() => {
   "use strict";
 
-  // ---- single instance ---------------------------------------------------
-  // Sine has two injection paths and only one of them checks whether this
-  // script is already in the window, so a rebuild can install a second copy.
-  // Retire whatever is here, then claim the window. instance.retire is the
-  // pending startup observer until start() swaps in the real cleanup.
   const INSTANCE_KEY = "__zzgroupInstance";
   const previous = window[INSTANCE_KEY];
   try { previous?.retire?.(); } catch {}
   const instance = {
     generation: (previous?.generation | 0) + 1,
-    // A live update from an older version waits until the next window startup.
     startupFolded: previous?.startupFolded ?? !!previous,
     retire: () => {},
   };
@@ -28,15 +22,6 @@
   const str  = (k, d) => { try { return Services.prefs.getStringPref(PREFIX + k, d); } catch { return d; } };
   const num  = (k, d) => { try { return Services.prefs.getIntPref(PREFIX + k, d); } catch { return d; } };
   const HTML = "http://www.w3.org/1999/xhtml";
-  // ---- pref variables at startup -----------------------------------------
-  // Sine injects string prefs as CSS variables for every chrome window as it
-  // opens, but only after an async read of the mod store. These are written
-  // synchronously as the script loads, from the prefs themselves, so they
-  // exist before first paint.
-  //
-  // Naming matches Sine's own convention exactly: zzgroup.foo-bar becomes
-  // --zzgroup-foo-bar, dots to dashes. Booleans and numbers are skipped: the
-  // stylesheet reads them with -moz-pref() and this script with bool() and num().
   function injectPrefVars() {
     let names = [];
     try { names = Services.prefs.getBranch(PREFIX).getChildList(""); } catch { return; }
@@ -49,11 +34,6 @@
     }
   }
 
-  // The type is CHECKED, never guessed by attempting reads: calling
-  // getStringPref on a boolean throws NS_ERROR_UNEXPECTED, and Firefox logs
-  // every one of those even when caught -- which floods the console with
-  // "failed to read pref" for every boolean in the branch. Only strings
-  // become variables.
   function readPrefValue(full) {
     const P = Services.prefs;
     try {
@@ -67,7 +47,7 @@
   const prefVarObserver = {
     observe(_s, _t, data) {
       if (!data || !data.startsWith(PREFIX)) return;
-      if (data === PREFIX + "icon-rules") iconRules = null;   // reparsed on the next refresh
+      if (data === PREFIX + "icon-rules") iconRules = null;
       if (["favicons", "icon-rules", "section-icons", "icon-shape", "color-source", "subfolder.include-folders"].some(k => data === PREFIX + k)) schedule();
       if (data === PREFIX + "hover-count") countsDirty = true;
       if (["folder-height", "folder-rows", "parent-folder-rows", "connector-scroll", "hover-count", "scroll-glow", "glow-follows"].some(k => data === PREFIX + k)) fitSoon();
@@ -86,16 +66,12 @@
       const uri = tab.linkedBrowser?.currentURI;
       if (uri && /^https?$/.test(uri.scheme)) { savedURLs.delete(tab); return uri.host; }
     } catch {}
-    // An unloaded restored tab can report no address (Zen 1.24.1b's lazy
-    // tabs do); its session still has it, as for Tab Router and folder pages.
     if (!tab.hasAttribute?.("pending")) return null;
     try {
       const url = new URL(savedURL(tab));
       return /^https?:$/.test(url.protocol) ? url.host : null;
     } catch { return null; }
   }
-  // Read once per unloaded tab, and forgotten when it loads (it may come back
-  // unloaded on another page); an address not there yet is asked for again.
   const savedURLs = new WeakMap();
   function savedURL(tab) {
     if (savedURLs.has(tab)) return savedURLs.get(tab);
@@ -111,20 +87,6 @@
     return url;
   }
 
-  // ---- icon rules ---------------------------------------------------------
-  // The automatic icon is the group's dominant domain, which is right for
-  // "Nexusmods" and useless for "Crimson Desert" -- every game on a mod site
-  // shares that site's favicon, so every subgroup under it looks identical.
-  // A rule names the group and gives it an icon of its own.
-  //
-  //   crimson desert = file:///C:/icons/crimson.png
-  //   dawnwalker     = file:///C:/icons/dawnwalker.png
-  //   nexusmods      = nexusmods.com
-  //
-  // A bare host on the right means "that site's favicon", which Firefox
-  // serves from its own store with no network request. Anything carrying a
-  // scheme is used as written, so file:, data: and chrome: all work -- and
-  // https: works too, at the cost of an actual fetch.
   let iconRules = null;
 
   const normName = (s) => s.trim().toLowerCase().replace(/\s*\/\s*/g, "/");
@@ -137,8 +99,6 @@
       if (eq < 1) continue;
       const name = normName(line.slice(0, eq));
       const value = line.slice(eq + 1).trim();
-      // A quote would close the url() this ends up inside; a rule is not
-      // worth breaking the whole sheet over, so such a value is dropped.
       if (!name || !value || /["'()\\]/.test(value)) continue;
       iconRules.push([name, /^[a-z][a-z0-9+.\-]*:/i.test(value)
         ? value
@@ -147,9 +107,6 @@
     return iconRules;
   }
 
-  // Both the full path and the leaf are matchable, so "Crimson Desert" hits
-  // wherever it sits while "Youtube / Crimson Desert" can single one out when
-  // the same leaf name appears under two parents.
   function pathOf(g) {
     const out = [];
     for (let cur = g; cur?.tagName === "tab-group";
@@ -170,19 +127,11 @@
     return null;
   }
 
-  // Another mod may hand a group its icon: Tab Router stamps a creator,
-  // game or account subgroup with its picture as a data: URI, round or
-  // square by a second attribute. A rule still wins, and anything that
-  // could break out of the url() is refused.
   function stampedIcon(g) {
     const v = g.getAttribute("data-zzrouter-icon");
     return v && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
   }
 
-  // Shape of the icon slot. Auto draws an avatar round, as its page does,
-  // and everything else as a rounded square; the other settings apply to
-  // every icon alike. The CSS selects on attributes since it cannot read
-  // a custom property.
   const SHAPES = ["", "circle", "rounded", "squircle", "square", "folder"];
   let savedGroupIcons = null;
   let savedGroupColors = null;
@@ -194,7 +143,6 @@
       return /^(?:chrome|resource|file|https?|page-icon|moz-anno):|^data:image\//i.test(value) &&
         !/["'()\\]/.test(value) ? value : null;
     }
-    // ATG stored emoji as text. Escape it before constructing an image URI.
     const text = value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     return "data:image/svg+xml," + encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="0" y="28" font-size="28">${text}</text></svg>`);
@@ -208,11 +156,6 @@
     if (g.hasAttribute("zzgf-picture") !== !!picture) g.toggleAttribute("zzgf-picture", !!picture);
   }
 
-  // Zen 1.24.1b's getGradient() returns window-sized `background` layers whose
-  // base stops use variables only Zen's own backgrounds define, so a header
-  // drops the value. Lay the base stops across the header (Zen's angle formula
-  // gives ~90deg at header proportions) and keep the middle strip of a third
-  // colour's overlay. Older values pass through; unknown layers yield "".
   function headerGradient(value) {
     if (typeof value !== "string" || !value.includes("var(--zen-gradient-")) return value;
     const images = [];
@@ -226,7 +169,6 @@
         images.push(image); image = ""; start = i + 1;
       }
     }
-    // Zen paints overlay strips above its base layer, which comes last.
     const base = images.pop().replace("var(--zen-gradient-base-angle)", "90deg").replace(
       /calc\(var\(--zen-gradient-base-start\) \+ ([\d.e+-]+) \* var\(--zen-gradient-base-span\)\)/g,
       (_match, position) => `${+(position * 100).toFixed(3)}%`);
@@ -235,8 +177,6 @@
   }
 
   function tintGradient(background) {
-    // The browser serializes colour stops, including names and nested colour
-    // functions, to flat computed colours. Keep every stop and gradient intact.
     return background.replace(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/gi,
       color => `rgb(from ${color} r g b / calc(alpha * var(--zzgf-saved-tint-factor, 100%) * var(--zzgf-saved-weight, 1)))`);
   }
@@ -258,13 +198,11 @@
     try {
       const adjusted = tintGradient(getComputedStyle(probe).backgroundImage);
       if (CSS.supports("background-image", adjusted)) {
-        // State tokens resolve on the header, never on its parent group.
         header.style.setProperty("--zzgf-saved-tint-background", adjusted);
       }
     } finally { probe.remove(); }
   }
 
-  // A decorative span at the end of a group header, hidden from assistive technology.
   function decorSpan(header, className) {
     const span = document.createElementNS(HTML, "span");
     span.className = className;
@@ -272,11 +210,6 @@
     return header.appendChild(span);
   }
 
-  // A clone keeps the real group's attributes and inline styles (colour,
-  // icon, shape) but builds its own header, so only the header is dressed:
-  // the rim, the saved-gradient tint and, without ATG, the icon control
-  // (with ATG the label draws the icon). Never the close control, which
-  // would act on the clone.
   function dressCopy(copy) {
     const header = copy.labelContainerElement;
     if (!plainShape(copy) || !header || header.querySelector(".zzgf-rim")) return;
@@ -291,7 +224,6 @@
   function refreshGroup(g) {
     const header = g.labelContainerElement;
     if (header && !header.querySelector(".zzgf-rim")) decorSpan(header, "zzgf-rim");
-    // ATG may put a full gradient in this token; colour mixing needs one colour.
     let groupColor = getComputedStyle(g).getPropertyValue("--tab-group-color").trim();
     if (window.advancedTabGroups) {
       const background = groupColor.includes("gradient(") && !/url\s*\(/i.test(groupColor) &&
@@ -333,7 +265,6 @@
         else g.style.removeProperty("--zzgf-container-color");
       }
     }
-    // Native folders keep their icon and controls; only their palette is shared.
     if (g.isZenFolder) return;
     const rule = ruledIcon(g) ?? customIcon(g);
     const picture = !rule && bool("section-icons", true) ? stampedIcon(g) : null;
@@ -343,16 +274,11 @@
     if (!bool("favicons", true)) {
       setIcon(g, 'url("chrome://browser/skin/zen-icons/folder.svg")'); return;
     }
-    // Dominant base host among the group's DIRECT tabs; subgroups compute
-    // their own, so "Youtube > Creator" shows youtube's icon on the parent
-    // and (usually the same) icon on the child from its own members.
     const counts = new Map(), icons = new Map();
     const count = tab => {
       const h = hostOf(tab);
       if (!h) return;
       counts.set(h, (counts.get(h) || 0) + 1);
-      // Zen retains the tab's actual favicon across restore/unloading. A
-      // synthetic https://host/ lookup can miss icons stored for another URL.
       const icon = gBrowser.getIcon(tab) || tab.getAttribute("image");
       if (icon && !/["'()\\]/.test(icon)) icons.set(h, icon);
     };
@@ -360,8 +286,6 @@
       if (!el.matches?.("tab")) continue;
       count(el);
     }
-    // A parent whose direct children are all subgroups: borrow the first
-    // subgroup's members so the parent still gets an icon.
     if (!counts.size) {
       for (const el of g.groupContainer?.children ?? []) {
         if (!gBrowser.isTabGroup(el)) continue;
@@ -374,15 +298,9 @@
     for (const [candidate, count] of counts) {
       if (count > most) { host = candidate; most = count; }
     }
-    // page-icon: is Firefox's own favicon protocol, served from the local
-    // favicon store -- no network fetch happens here.
     setIcon(g, `url("${icons.get(host) ?? `page-icon:https://${host}/`}")`);
   }
 
-  // A member's favicon changes on every page load, and writing an inline
-  // style invalidates style on its element even when the value is
-  // identical; these groups carry the glass effects. Only a changed icon is
-  // written.
   function setIcon(g, value) {
     if (g.style.getPropertyValue("--zzgf-icon") !== value) g.style.setProperty("--zzgf-icon", value);
   }
@@ -398,11 +316,6 @@
     }
   }
 
-  // A favicon change or a session restore names one tab; only that tab's
-  // group chain can have changed. Group lifecycle events name a group whose
-  // members moved, so its old and new parents are both in play -- those
-  // refresh everything. Anything without a usable target also refreshes
-  // everything, so the fallback is always the full pass.
   let timer = null;
   const dirty = new Set();
   let everything = false;
@@ -426,28 +339,17 @@
     dirty.clear();
   }
 
-  // ZenTabIconChanged is dispatched from tabbrowser.setIcon() for every tab
-  // whose favicon is set, and bubbles: a member navigating to another domain
-  // gets a new favicon, the only reason its group's icon needs recomputing.
-  // The group events change what a group contains or, for TabGroupUpdate,
-  // its colour and the label icon rules match on.
   const EVENTS = ["TabGroupCreate", "TabGrouped", "TabUngrouped",
                   "TabGroupRemoved", "TabGroupRemovedFromDOM", "TabGroupUpdate",
                   "FolderGrouped", "FolderUngrouped",
                   "SSTabRestored", "ZenTabIconChanged"];
 
-  // Zen's Library shows clones of every space's strip, which fire the same
-  // group events as the real ones. A clone is a picture of a real group:
-  // never one to save, nest, file, edit, close or refit; only dressCopy
-  // handles its events.
   const isCopy = el => !!el?.closest?.("zen-library, [zen-library-copy]");
   const plainShape = g => g?.tagName === "tab-group" && !g.isZenFolder && !g.hasAttribute("split-view-group");
   const plainGroup = g => plainShape(g) && !isCopy(g);
   const plainGroups = () => [...document.querySelectorAll("tab-group")].filter(plainGroup);
   const workspaceOf = g => g.closest("zen-workspace")?.id || g.getAttribute("zen-workspace-id");
 
-  // A group's two menus: Firefox's editor panel and Zen's folder context menu.
-  // Answers the group shown and where its items go, or null for any other popup.
   function groupMenu(popup) {
     const panel = popup.matches?.(".tab-group-editor-panel");
     if (!panel && popup.id !== "zenFolderActions") return null;
@@ -467,7 +369,6 @@
       if (data && typeof data === "object" && !Array.isArray(data)) return Object.assign(Object.create(null), data);
       throw new Error("Expected an object");
     } catch (error) {
-      // Preserve malformed stored data instead of replacing it with an empty map.
       console.error(`[Groupflow] Cannot read ${key}:`, error);
       return null;
     }
@@ -482,9 +383,6 @@
   }
 
   function trackGroupDetails() {
-    // Firefox restores only groups referenced directly by a tab. Keep the few
-    // fields needed to rebuild parents containing only subgroups, also while
-    // ATG is still installed so a live update can prepare the migration.
     const data = readGroupData("groupflowGroups");
     let timer = null, closed = false;
     const restored = new WeakSet();
@@ -534,7 +432,6 @@
       const saved = details?.[group.id]?.router;
       if (!saved || !/^\d+$/.test(saved.context) || typeof saved.picture !== "string" ||
           (saved.picture !== "" && !/^https:\/\//.test(saved.picture))) return;
-      // A picture association alone never makes a legacy/manual folder managed.
       for (const key of ["context", "picture"]) group.setAttribute(`data-zzrouter-${key}`, saved[key]);
       if (typeof saved.subject === "string" && /^https:\/\//.test(saved.subject))
         group.setAttribute("data-zzrouter-subject", saved.subject);
@@ -546,7 +443,7 @@
       const seen = new Set([group.id]), chain = [];
       let id = parents[group.id];
       while (typeof id === "string" && id && !seen.has(id)) { seen.add(id); chain.push(id); id = parents[id]; }
-      if (id) continue; // Reject saved cycles before creating or moving anything.
+      if (id) continue;
       let child = group;
       for (const parentId of chain) {
         let parent = document.getElementById(parentId);
@@ -573,8 +470,6 @@
     savedGroupColors = colors;
     const decorated = new WeakSet(), appliedColors = new WeakMap(), colorCache = new Map();
     let known = new Set(), pending = null, retired = false, closing = false, pruneNeeded = true;
-    // A native closed/saved parent records all descendant tabs but only its own
-    // group descriptor. Supply the missing descriptors to the native restorer.
     const nativeRestore = gBrowser.createTabsForSessionRestore;
     function restoreTabs(...args) {
       const groups = [...args[3]], included = new Set(groups.map(group => group.id));
@@ -594,9 +489,6 @@
     gBrowser.createTabsForSessionRestore = restoreTabs;
     const root = document.documentElement;
     root.setAttribute("zzgf-standalone", "");
-    // Native tab-group creation/dragging is disabled by Zen's default preference.
-    // An explicit user choice still wins. Groupflow notes that it set it, so
-    // turning Groupflow off hands Zen's default back.
     if (!Services.prefs.prefHasUserValue("browser.tabs.groups.enabled")) {
       Services.prefs.setBoolPref("browser.tabs.groups.enabled", true);
       Services.prefs.setBoolPref(PREFIX + "set-groups-enabled", true);
@@ -628,8 +520,6 @@
         colorCache.set(group.id, value);
       }
       if (CSS.supports("color", value)) {
-        // Zen reapplies these references even when the colour code is unchanged.
-        // Define its source tokens so a theme/workspace refresh retains the colour.
         group.style.setProperty(`--tab-group-${group.color}`, value);
         group.style.setProperty(`--tab-group-${group.color}-invert`, value);
         group.style.setProperty("--tab-group-color", value);
@@ -652,7 +542,6 @@
       colorCache.delete(group.id); appliedColors.delete(group);
       group.color = group.id;
       applyColor(group); refreshGroup(group);
-      // An open Library rebuilds its copies, which carry the group's inline colours.
       document.querySelector("zen-library-spaces-section")?.refreshStripsNow();
       return true;
     }
@@ -712,7 +601,7 @@
             const alpha = pixels[i + 3] / 255; weight += alpha;
             for (let c = 0; c < 3; c++) sum[c] += pixels[i + c] * alpha;
           }
-        } catch {} // A missing favicon never replaces the saved colour.
+        } catch {}
       }
       return weight > 0 && live(group) && group.color === before && JSON.stringify(colors[group.id]) === saved &&
         saveColor(group, { favicon: `rgb(${sum.map(value => Math.round(value / weight)).join(" ")})` });
@@ -723,8 +612,6 @@
       const fromFolder = group.isZenFolder, label = group.label, workspaceId = workspaceOf(group);
       const color = colors?.[group.id], icon = icons?.[group.id], collapsed = group.collapsed;
       const selected = gBrowser.selectedTab;
-      // Native pin/unpin owns workspace placement and session events. Restrict
-      // conversion to leaf containers: never flatten a nested group or split.
       let target;
       if (fromFolder) {
         for (const tab of tabs) gBrowser.unpinTab(tab);
@@ -741,7 +628,6 @@
       if (icon && icons) { icons[target.id] = icon; writeGroupData("tabGroupIcons", icons); }
       target.collapsed = collapsed;
       if (selected?.isConnected && !selected.closing) gBrowser.selectedTab = selected;
-      // Only an empty native placeholder may remain. Never close a real tab.
       if (group.isConnected && !group.tabs.some(tab => !tab.hasAttribute("zen-empty-tab"))) {
         if (fromFolder) group.delete(); else gBrowser.removeTabGroup(group);
       }
@@ -754,7 +640,6 @@
         ["edit-gradient", "Edit gradient…", () => !!colors, () => editGradient(group)],
         ["resample-favicon-colour", "Resample favicon colour", () => !!colors && group.tabs.some(tab => tab.hasAttribute("image")), () => resampleColor(group)],
         [group.isZenFolder ? "convert-to-tab-group" : "convert-to-folder", group.isZenFolder ? "Convert to tab group" : "Convert to folder", () => !!leafTabs(group)?.length, () => convert(group)],
-        // A new tab in a new subfolder of this one, named as you make it.
         ["new-subfolder", "New subfolder", () => !group.isZenFolder, () => {
           const tab = gBrowser.addTab(window.BROWSER_NEW_TAB_URL || "about:newtab", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), tabGroup: group });
           if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
@@ -833,8 +718,6 @@
     }
 
     function pruneClosedState() {
-      // Retain metadata while Firefox can undo the close, including descendants
-      // of a closed parent. Never prune against an unavailable closed-tabs store.
       const scope = { sourceWindow: window, closedTabsFromAllWindows: false, closedTabsFromClosedWindows: false };
       const closed = [...SessionStore.getClosedTabGroups(scope), ...SessionStore.getSavedTabGroups()];
       const closedTabs = SessionStore.getClosedTabData(scope);
@@ -866,8 +749,6 @@
       pending = null;
       if (retired) return;
       let groups = plainGroups();
-      // Closed-group restoration creates new elements; ordinary drag/reparenting
-      // keeps the same element and must not replay its previous saved parent.
       const added = groups.filter(group => !known.has(group));
       if (parents && added.length) {
         restoreParents(parents, added, details);
@@ -892,8 +773,6 @@
         console.error("[Groupflow] Retaining closed group data:", error);
       }
     }
-    // Closed history changes with every tab closed in any window. That only
-    // retires metadata, so it prunes without a sync, at most once a second.
     const historyChanged = () => { pruneTimer ??= setTimeout(prune, 1000); };
     Services.obs.addObserver(historyChanged, "sessionstore-closed-objects-changed");
 
@@ -922,9 +801,6 @@
       if (event.target.id !== "tabGroupEditor_ungroupTabs" || !plainGroup(group)) return;
       event.preventDefault(); event.stopImmediatePropagation();
       gBrowser.tabGroupMenu.close();
-      // Firefox's ungroupTabs reads direct children of <tab-group>. Zen moved
-      // them into groupContainer. Move each direct item out through native APIs,
-      // retaining nested groups and split views as units.
       for (const item of [...group.groupContainer.children]) {
         if (gBrowser.isTab(item) || gBrowser.isTabGroup(item) || gBrowser.isSplitViewWrapper(item)) {
           gBrowser.moveTabBefore(item, group);
@@ -932,8 +808,6 @@
       }
     }
 
-    // Native drag code handles the move. Header edges request insertion;
-    // the middle retains Zen's drop-into target, matching native folders.
     function drag(event) {
       const header = event.target.closest?.(".tab-group-label-container");
       if (!plainGroup(header?.parentElement)) return;
@@ -982,17 +856,8 @@
     };
   }
 
-  // ---- folder pages --------------------------------------------------------
-  // A folder can be a page itself: Tab Router's YouTube folder is youtube.com,
-  // a creator subfolder that creator's page, a Nexus game folder that game's
-  // page. Clicking the folder's icon opens that page, or switches to it when it
-  // is already open; clicking its name or anywhere else on the header folds. The
-  // page's own tab row is hidden and its header shows it instead. Navigation
-  // inside the tab never reassigns the folder's saved starting address.
   const PAGE_KEY = "groupflowPages", PAGE_OF = "zzgfPageOf";
   let pageHeaderClick = null;
-  // Same page: address without #anchor, tracking parameters, www. or a
-  // trailing slash. Tab Router's duplicate check uses the same rule.
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   function pageKey(url) {
@@ -1001,12 +866,10 @@
       if (u.protocol !== "https:" && u.protocol !== "http:") return null;
       let host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^(www|m)\./, ""), path = u.pathname.replace(/%[0-9a-f]{2}/gi, e => e.toUpperCase());
       let drop = TRACKING;
-      // One video, however its link was written: youtu.be/ID, /watch?v=ID with a start time.
       if (host === "youtu.be") { host = "youtube.com"; const id = path.slice(1); path = "/watch"; if (id) u.searchParams.set("v", id); }
       if (host === "youtube.com" || host === "music.youtube.com") drop = YOUTUBE_NOISE;
       const query = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a, x], [b, y]) => a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0);
       const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
-      // Hash-based applications put the destination path after #/ or #!/.
       const route = /^#!?\//.test(u.hash) ? u.hash : "";
       return host + (u.port ? ":" + u.port : "") + (path.replace(/\/+$/, "") || "") + search + route;
     } catch { return null; }
@@ -1014,10 +877,9 @@
   function startFolderPages() {
     const enabled = () => bool("folder-pages", true);
     const saved = readGroupData(PAGE_KEY);
-    const pages = saved || Object.create(null);         // group id -> page URL, "" when cleared by hand
+    const pages = saved || Object.create(null);
     const groupSelector = "tab-group:not([split-view-group]), zen-folder";
     const live = g => g?.isConnected && !isCopy(g) && g.matches?.(groupSelector);
-    // Tab Router reads an unloaded restored tab's address from its session.
     const urlOf = tab => { try { return window.TabRouter?.tabURL?.(tab) || tab.linkedBrowser?.currentURI?.spec || ""; } catch { return ""; } };
     const ctxOf = tab => parseInt(tab?.getAttribute("usercontextid") || "0", 10);
     let retired = false, frame = 0, lastSignature = "";
@@ -1031,7 +893,6 @@
     }
     const markedFor = tab => tab.getAttribute("zzgf-page-of") ||
       (() => { try { return SessionStore.getCustomTabValue(tab, PAGE_OF) || ""; } catch { return ""; } })();
-    // Hidden from the moment it is the page tab, so it never shows as a row.
     function mark(tab, group) {
       tab.setAttribute("zzgf-page-of", group.id);
       try { SessionStore.setCustomTabValue(tab, PAGE_OF, group.id); } catch {}
@@ -1044,25 +905,14 @@
       tab.removeAttribute("zzgf-page-of");
       try { SessionStore.deleteCustomTabValue(tab, PAGE_OF); } catch {}
     }
-    // A folder's tabs, its subfolders' included; members are its own.
     const folderTabs = group => group.tabs.filter(t => !t.closing && !t.hasAttribute("zen-empty-tab"));
     const members = group => folderTabs(group).filter(t => t.group === group);
-    // The folder's container: its tabs' (a site's top-level folder can hold
-    // only subfolders), its own page tab last. Tab Router finds folders by
-    // the same rule.
     function folderContext(group) {
       const tabs = folderTabs(group);
       return ctxOf(tabs.find(t => t.getAttribute("zzgf-page-of") !== group.id) || tabs[0]);
     }
-    // A page tab in a container none of the folder's other tabs use is
-    // signed out of the site (earlier versions opened a folder of
-    // subfolders' page in none): it is replaced in the folder's container.
-    // Tab Router leaves such a tab to Groupflow by the same rule.
     const strayPage = (group, tab) => !!tab && ctxOf(tab) !== folderContext(group) &&
       !folderTabs(group).some(t => t !== tab && ctxOf(t) === ctxOf(tab));
-    // The page tab: the member marked for it, else a member already showing
-    // it. The folder always has its own: a Favorite (Essential) showing the
-    // same page stays a Favorite, and the header never stands for it.
     function pageTab(group, page = pageOf(group)) {
       if (!page) return null;
       const key = pageKey(page), own = members(group);
@@ -1077,13 +927,9 @@
         if (isCopy(group)) continue;
         const page = pageOf(group), tab = page ? pageTab(group, page) : null;
         if (page) signature += `${group.id}=${page}\n`;
-        // The page tab carries the mark: a member showing the page takes it, and
-        // one marked only in the session (after a restart or a live update) gets
-        // its attribute back.
         if (tab && tab.getAttribute("zzgf-page-of") !== group.id) mark(tab, group);
         group.toggleAttribute("zzgf-has-page", !!page);
       }
-      // Tab Router counts folder pages as open, with or without their tab.
       let pageTabsChanged = signature !== lastSignature;
       lastSignature = signature;
       for (const tab of gBrowser.tabs) {
@@ -1093,8 +939,6 @@
         if (tab.hasAttribute("zzgf-page-tab") !== isPage) { tab.toggleAttribute("zzgf-page-tab", isPage); pageTabsChanged = true; }
         if (owner && !group && !tab.closing) unmark(tab);
       }
-      // Tab Router opens links clicked in a page tab in their own tab, and
-      // goes to a folder whose page is opened anywhere.
       if (pageTabsChanged) window.dispatchEvent(new CustomEvent("GroupflowPageTabs"));
     }
     const soon = () => { if (!retired) frame ||= requestAnimationFrame(refresh); };
@@ -1116,9 +960,6 @@
       const url = urlOf(tab);
       return url && url !== "about:blank" && pageKey(url) !== pageKey(page);
     }
-    // Opening tabs is Tab Router's: it switches to the page if it is open
-    // anywhere (changing space as needed), brings a loose copy in this space
-    // into the folder, or opens it there. Without Tab Router, it opens here.
     function open(group, select = true) {
       const page = pageOf(group);
       if (!page) return false;
@@ -1128,9 +969,6 @@
       if (stray) tab = null;
       if (tab) {
         let restore = select && awayFromHome(tab, page);
-        // An unloaded tab restores the address it was left on when selected,
-        // and loading home over it would fetch both. Put home last in its
-        // saved history first, so selecting it loads home once.
         if (restore && tab.hasAttribute("pending") && stageHome(tab, page)) restore = false;
         if (select) gBrowser.selectedTab = tab;
         if (restore) {
@@ -1156,7 +994,6 @@
       if (!tab) return false;
       if (tab.group === group) {
         mark(tab, group);
-        // Keep the old page and its history until a replacement exists in this folder.
         if (stray && stray !== tab) {
           unmark(stray);
           stray.removeAttribute("zzgf-page-tab");
@@ -1166,18 +1003,12 @@
       soon();
       return tab;
     }
-    // The folder's icon is its page: clicking it switches to the page, or
-    // folds the folder when you are already on it. The name and the rest of
-    // the header fold. Called first by toggleSubgroups, so folders with
-    // subfolders behave alike.
     function headerClick(event) {
       if (event.button !== 0 || event.defaultPrevented || !enabled()) return false;
       const header = event.target.closest?.(".tab-group-label-container");
       const group = header?.parentElement;
       if (!live(group) || !pageOf(group)) return false;
       if (event.target.closest(".zzgf-close, .tab-close-button, .tab-reset-button, button, input, [editing]")) return false;
-      // The icon slides over the name on hover, where the name wins the hit
-      // test: go by where the icon is drawn now.
       const iconNode = header.querySelector(":scope > :is(.zzgf-icon, .tab-group-folder-icon)");
       const icon = iconNode?.getBoundingClientRect();
       const onIcon = !!event.target.closest(".zzgf-icon, .tab-group-folder-icon") || (!!icon?.width &&
@@ -1190,8 +1021,6 @@
       return true;
     }
     pageHeaderClick = headerClick;
-    // Discover members arriving at a folder's page. Neither an initial login
-    // redirect nor a later in-page navigation can change its saved address.
     const progress = {
       onLocationChange(browser, webProgress) {
         if (!webProgress?.isTopLevel || retired) return;
@@ -1221,9 +1050,6 @@
         if (eligible) items.add(menuItem(parent, panel, id, label, () => { if (!retired && live(group)) action(); }));
       }
     }
-    // A page tab is the folder itself: closing it (a shortcut, the menu,
-    // Close Other Tabs) unloads it, as a Favorite does, so a folder is never
-    // emptied or lost by accident. Closing the folder closes it with the rest.
     const removing = new WeakSet();
     const groupRemoving = event => removing.add(event.target);
     function keepAsPage(tab) {
@@ -1246,12 +1072,7 @@
       }
       soon();
     }
-    // A folder that holds nothing else -- no other tab, loaded or not, only
-    // page tabs of empty subfolders -- closes with its page: when you close
-    // the page you are on, and when Close Other Tabs (or any close of several
-    // tabs at once) takes everything else in it. Firefox keeps it among
-    // recently closed groups.
-    let bulk = null;                                   // tabs closing together
+    let bulk = null;
     const nothingElse = (group, tab) => !folderTabs(group).some(t => t !== tab && !t.closing &&
       !bulk?.has(t) && !t.hasAttribute("zzgf-page-tab"));
     const onlyPage = tab => (tab.selected || !!bulk) && nothingElse(tab.group, tab);
@@ -1266,8 +1087,6 @@
     const nativeRemoveTab = gBrowser.removeTab, ownRemoveTab = Object.prototype.hasOwnProperty.call(gBrowser, "removeTab");
     const removeTab = function (tab, ...rest) {
       if (keepAsPage(tab)) {
-        // Closing several at once: the page closes with them, and Firefox
-        // drops the folder once it is empty.
         if (onlyPage(tab) && bulk) return nativeRemoveTab.call(this, tab, ...rest);
         if (onlyPage(tab) && closeFolder(tab.group)) return;
         unloadPage(tab); return;
@@ -1284,19 +1103,11 @@
       try { return nativeRemoveTabs.apply(this, [tabs, ...rest]); }
       finally {
         bulk = outer;
-        // A folder left with no tab at all (its subfolders emptied) goes too.
-        // Plain groups only: Zen keeps its own folders, empty or not.
         if (!bulk) for (const g of folders) if (live(g) && !g.isZenFolder && !removing.has(g) && !folderTabs(g).length) closeFolder(g);
       }
     };
     if (typeof nativeRemoveTabs === "function") gBrowser.removeTabs = removeTabs;
-    // A page tab's row is hidden: closing another tab never lands on one
-    // (where closing again would only unload it and land on the next), unless
-    // nothing else is left.
     const nativeBlurTo = gBrowser._findTabToBlurTo, ownBlurTo = Object.prototype.hasOwnProperty.call(gBrowser, "_findTabToBlurTo");
-    // Closing the last tab of a folder that has a page lands on that page, so
-    // closing one tab after another stays in the folder; closing the page
-    // then closes the folder and lands on its parent's page the same way.
     function folderPageAfter(tab) {
       for (let g = tab.group; g && live(g); g = g.group) {
         if (!nothingElse(g, tab)) return null;
@@ -1314,8 +1125,6 @@
       return found || nativeBlurTo.call(this, tab, exclude, ...rest);
     };
     if (typeof nativeBlurTo === "function") gBrowser._findTabToBlurTo = blurTo;
-    // Membership, restores and Tab Router's pages move folder pages;
-    // addresses come through the progress listener.
     const events = ["TabOpen", "TabClose", "TabGrouped", "TabUngrouped",
       "TabGroupCreate", "TabGroupRemoved", "FolderGrouped", "FolderUngrouped", "SSTabRestored", "ZzRouterPagesChanged"];
     const onEvent = event => { if (!isCopy(event.target)) soon(); };
@@ -1340,19 +1149,12 @@
       try { gBrowser.removeTabsProgressListener(progress); } catch {}
       try { Services.prefs.removeObserver(PREFIX + "folder-pages", prefs); } catch {}
       for (const item of items) item.remove();
-      // Tab Router keys off these; the session keeps each tab's mark for the next start.
       for (const el of document.querySelectorAll("[zzgf-has-page], [zzgf-page-tab], [zzgf-page-of]")) {
         for (const a of ["zzgf-has-page", "zzgf-page-tab", "zzgf-page-of"]) el.removeAttribute(a);
       }
     };
   }
 
-  // ---- idle tabs ------------------------------------------------------------
-  // A tab in a folder that has been unloaded and unused for **Idle after**
-  // (1d by default; days, hours, minutes), or that you send there from its
-  // menu, goes behind an "N idle tabs" row at the bottom of its folder. It
-  // stays hidden, folder unfolded or not, until you click that row. Opening
-  // it brings it out; **Keep visible** exempts a tab.
   const IDLE_VALUE = "zzgfIdle", KEEP_VALUE = "zzgfKeep";
   function parseDuration(text) {
     const value = String(text ?? "").trim().toLowerCase();
@@ -1363,16 +1165,14 @@
       total += Number(m[1]) * ({ d: 864e5, h: 36e5, m: 6e4 })[m[2][0]];
       matched += m[0];
     }
-    if (!matched && /^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 6e4;   // a bare number is minutes
+    if (!matched && /^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 6e4;
     return total > 0 ? total : 864e5;
   }
-  // Folders made and filled by hand: Tab Router leaves them where you put them.
   const lockPlacement = scope => { try { window.TabRouter?.setPlacementLock?.(scope, true); } catch {} };
   function newSubfolder(tabs, parent) {
     tabs = tabs.filter(t => t?.isConnected && !t.closing && !t.pinned && !t.hasAttribute("zen-essential") && !t.hasAttribute("zzgf-page-tab") &&
       !t.splitview && !t.group?.hasAttribute("split-view-group"));
     if (!tabs.length) return null;
-    // Made where the first of them is, whichever folder was clicked in.
     parent = tabs[0].group ?? parent;
     const into = parent?.tagName === "tab-group" && !parent.isZenFolder && !parent.hasAttribute("split-view-group") && parent.isConnected ? parent : null;
     const box = into?.groupContainer, at = box ? [...box.children].indexOf(tabs[0]) : -1;
@@ -1393,7 +1193,6 @@
     try { group.addTabs(tabs); } catch (error) { console.error("[Groupflow] Cannot move tabs:", error); return; }
     for (const tab of tabs) lockPlacement(tab);
   }
-  // The folders of a space, nested ones under their parent, as menu rows.
   function folderRows(workspace) {
     return [...document.querySelectorAll("tab-group:not([split-view-group])")]
       .filter(g => !isCopy(g) && (!workspace || (g.closest("zen-workspace")?.id || g.getAttribute("zen-workspace-id")) === workspace))
@@ -1408,7 +1207,7 @@
       try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch {}
     };
     let retired = false, queued = false;
-    const rows = new Map();               // group -> its idle row
+    const rows = new Map();
     function idleTabs(now, after, keep) {
       const idle = new Set(), folders = new Map();
       for (const tab of gBrowser.tabs) {
@@ -1493,7 +1292,6 @@
       }
     }
     const soon = () => { if (!queued && !retired) { queued = true; queueMicrotask(sync); } };
-    // Opening a tab brings it out of the idle row.
     const selected = event => { const tab = event.target; if (flag(tab, IDLE_VALUE)) setFlag(tab, IDLE_VALUE, false); soon(); };
     const events = ["TabOpen", "TabClose", "TabGrouped", "TabUngrouped", "FolderGrouped", "FolderUngrouped",
       "TabGroupRemovedFromDOM", "SSTabRestored", "TabMultiSelect"];
@@ -1503,12 +1301,10 @@
     watch.observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["pending", "discarded"] });
     const prefs = { observe: soon };
     for (const k of ["idle-tabs", "idle-after", "idle-keep-recent"]) Services.prefs.addObserver(PREFIX + k, prefs);
-    // Time alone makes a tab idle.
     const tick = setInterval(soon, 60000);
     sync();
     const tabsOf = tabs => tabs.filter(t => t?.isConnected && !t.closing && t.group?.tagName === "tab-group" && !t.group.isZenFolder && !t.group.hasAttribute("split-view-group"));
     const api = {
-      // Unloads them too; a selected tab hands the selection on first.
       sendToIdle(tabs) {
         if (!enabled()) return;
         tabs = tabsOf(tabs);
@@ -1519,12 +1315,8 @@
           if (next) gBrowser.selectedTab = next;
         }
         if (gBrowser.selectedTabs?.length > 1) gBrowser.clearMultiSelectedTabs?.();
-        // Through Firefox's own two steps, as its Unload Tab does: Peekflow
-        // takes its last view in the first, right before the tab unloads.
         for (const tab of tabs) {
           if (tab.selected || tab.hasAttribute("pending")) continue;
-          // Forced, as Firefox's Unload Tab is: a page asking to stay (an
-          // unsaved form) would otherwise be marked idle and keep running.
           const discard = () => {
             if (retired || !tab.isConnected || tab.closing || tab.selected || tab.hasAttribute("pending")) return;
             try { gBrowser.discardBrowser(tab, true); } catch {}
@@ -1546,7 +1338,6 @@
       idle: tab => tab.hasAttribute("zzgf-idle"),
     };
     if (window.Groupflow) Object.assign(window.Groupflow, { sendToIdle: api.sendToIdle, keepVisible: api.keepVisible, newSubfolder, moveToFolder });
-    // The tab menu, for the tab or the tabs selected with it.
     const menuItems = new Set();
     function tabMenu(event) {
       const popup = event.target;
@@ -1605,25 +1396,6 @@
     } };
   }
 
-  // ---- not opened yet, folder order, wheel switching ------------------------
-  // A tab opened and not yet switched to carries a dot (zzgf-unseen), and so
-  // does every folder holding one (userChrome.css). The mark survives
-  // restarts as a session value and goes once the tab has been selected.
-  //
-  // Folder order (zzgroup.folder-order), plain folders only, each folder's
-  // own tabs and split views (a split view moves as one); subfolders, its
-  // page tab and the idle row keep their places:
-  //   1 open tabs first: loaded tabs sit together at the top; a tab that
-  //     loads joins the bottom of them, one that unloads goes just under them
-  //   2 tabs you pick (click, or settle on with the wheel) go to the top
-  //   3 every tab you use goes to the top once you settle on it
-  //   4 by site, 5 by title, 0 as you arrange them.
-  // With links under their tab (zzgroup.links-under-source), a tab a link
-  // switches to (Tab Router) moves under the tab the link was in, when both
-  // are in the same folder; Firefox already opens a link's new tab there.
-  // Such a tab stays put for a moment, so the rules above do not undo it.
-  // Synced windows mirror each other's moves: only the window in use
-  // arranges, and "loaded" counts a tab loaded in any window.
   const UNSEEN_VALUE = "zzgfUnseen";
   function startTabOrder() {
     let retired = false;
@@ -1637,21 +1409,16 @@
     const twins = tab => !tab?.id ? [] : others().flatMap(w => { try { return w.gBrowser.tabs.filter(t => t.id === tab.id); } catch { return []; } });
     const inUse = () => Services.wm.getMostRecentWindow("navigator:browser") === window;
 
-    // -- not opened yet
     const markable = tab => tab?.isConnected && !tab.closing && !isCopy(tab) && !tab.pinned && !tab.hasAttribute("zen-essential") &&
       !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-glance-tab") && !tab.hasAttribute("zzgf-page-tab");
     function mark(tab, on) {
       if (tab.hasAttribute("zzgf-unseen") !== on) {
         tab.toggleAttribute("zzgf-unseen", on);
-        // A twin in another window: that window keeps its own folder dots.
         const w = tab.ownerDocument?.defaultView;
         if (w && w !== window) { try { w.dispatchEvent(new w.Event("ZzgfUnseenChanged")); } catch {} } else dotsSoon();
       }
       setValue(tab, UNSEEN_VALUE, on);
     }
-    // A folder holding an unseen tab carries zzgf-has-unseen for its dot. The
-    // script keeps it, once per batch of changes, instead of a :has() rule
-    // that Firefox re-checks for every change anywhere in the tab list.
     const FOLDERS = "tab-group:not([split-view-group]), zen-folder";
     let dotTimer = 0;
     function syncDots() {
@@ -1669,12 +1436,9 @@
       if (!tab) return;
       for (const t of [tab, ...twins(tab)]) if (t.hasAttribute("zzgf-unseen") || value(t, UNSEEN_VALUE)) mark(t, false);
     }
-    // Tabs coming back (a restored session, a reopened tab) were opened
-    // before: they keep only the mark they were saved with.
     const restored = new WeakSet();
     const opened = event => {
       const tab = event.target;
-      // A tab opened in front is selected straight after TabOpen.
       later(() => {
         if (restored.has(tab) || !markable(tab) || tab.selected || twins(tab).some(t => t.selected)) return;
         mark(tab, true);
@@ -1688,10 +1452,8 @@
     };
     for (const tab of gBrowser.tabs) if (value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab)) tab.setAttribute("zzgf-unseen", "");
     dotsSoon();
-    // Tabs moving between folders or closing change which folders hold one.
     const DOT_EVENTS = ["TabClose", "TabMove", "TabGrouped", "TabUngrouped", "ZzgfUnseenChanged"];
 
-    // -- folder order
     const order = () => num("folder-order", 1);
     const plain = g => g?.tagName === "tab-group" && !g.isZenFolder && !g.hasAttribute("split-view-group") && g.isConnected && !isCopy(g);
     const unitOf = tab => tab?.group?.hasAttribute("split-view-group") ? tab.group : tab;
@@ -1702,8 +1464,6 @@
     const units = group => [...(group.groupContainer?.children || [])].filter(isUnit);
     const unitTabs = unit => unit.tagName === "tab-group" ? [...unit.tabs] : [unit];
     const loadedHere = t => !!t.linkedPanel && !t.hasAttribute("pending") && !t.hasAttribute("discarded");
-    // Tab ids loaded in another window, gathered once per pass rather than
-    // searching every window's tabs for each tab of the folder.
     let loadedElsewhere = null;
     const elsewhere = () => {
       if (!loadedElsewhere) {
@@ -1714,16 +1474,12 @@
       return loadedElsewhere;
     };
     const loaded = unit => unitTabs(unit).some(t => loadedHere(t) || (!!t.id && elsewhere().has(t.id)));
-    // Placed by a link: left alone for a moment.
     const placed = new WeakMap();
     const fresh = unit => Date.now() - (placed.get(unit) || 0) < 3000;
     let arranging = false;
-    // Zen's Library mirrors the tabs and rebuilds its copies when one moves:
-    // nothing moves while it is open; the folder settles once it closes.
     const libraryOpen = () => {
       try { const L = customElements.get("zen-library"); return !!(L?.isLibraryOpen || L?.isLibrarySlightlyOpen); } catch { return false; }
     };
-    // Puts the folder's units in this order, in the slots they hold now.
     function arrange(group, wanted) {
       const box = group.groupContainer, current = units(group);
       if (!box || wanted.length !== current.length || current.every((u, i) => u === wanted[i])) return false;
@@ -1755,10 +1511,7 @@
       rest.splice(at + 1, 0, unit);
       arrange(group, rest);
     }
-    // Open tabs first, each part in its current order; `moved` (a unit that
-    // just loaded or unloaded) goes to the boundary instead.
     function openFirst(group, moved = null) {
-      // A tab a link just placed counts as open where it is.
       const isOpen = u => loaded(u) || fresh(u);
       const all = units(group), open = all.filter(u => u !== moved && isOpen(u)), shut = all.filter(u => u !== moved && !isOpen(u));
       if (moved && all.includes(moved)) (loaded(moved) ? open.push(moved) : shut.unshift(moved));
@@ -1775,7 +1528,6 @@
       const keys = new Map(all.map(u => [u, key(u)]));
       arrange(group, all.slice().sort((a, b) => keys.get(a).localeCompare(keys.get(b)) || titleOf(a).localeCompare(titleOf(b))));
     }
-    // Brings a folder back into order (a tab joined, a setting changed).
     function settle(group) {
       if (!plain(group) || !inUse()) return;
       const mode = order();
@@ -1797,7 +1549,6 @@
     };
     const settleAll = () => { for (const g of plainGroups()) settleSoon(g); };
 
-    // Loading and unloading, for open tabs first.
     const changes = new MutationObserver(records => {
       if (arranging || order() !== 1 || !inUse()) return;
       for (const r of records) {
@@ -1811,7 +1562,6 @@
     });
     changes.observe(gBrowser.tabContainer, { subtree: true, attributes: true, attributeFilter: ["pending", "discarded"] });
 
-    // Which selections were picked: a press on the tab itself, or wheel switching.
     let pressed = null, pressedAt = 0;
     const press = event => {
       if (event.button !== 0) return;
@@ -1829,13 +1579,11 @@
       if (mode === 2 && !picked && !wheelBusy()) return;
       if (fresh(unit) && !picked) return;
       clearTimeout(useTimer);
-      // Move once settled, so switching through tabs is not reshuffled under you.
       useTimer = later(function moveIfSettled() {
         if (wheelBusy()) { useTimer = later(moveIfSettled, 300); return; }
         if (tab.selected && unit.isConnected) toTop(unit);
       }, picked ? 150 : 700);
     };
-    // A link switched to an open tab (Tab Router): under the tab it came from.
     const switchedTo = event => {
       const tab = event.target, from = event.detail?.from;
       if (!bool("links-under-source", true) || !gBrowser.isTab(tab) || !gBrowser.isTab(from)) return;
@@ -1844,7 +1592,6 @@
       placed.set(unit, Date.now());
       under(unit, anchor);
     };
-    // A tab a link opened next to its opener stays there for a moment.
     const opening = event => {
       const tab = event.target;
       if (tab.owner || tab.openerTab) placed.set(unitOf(tab), Date.now());
@@ -1859,7 +1606,6 @@
       titleTimer = later(() => settleSoon(folderOf(event.target)), 800);
     };
 
-    // -- wheel switching: hold the key and the wheel steps through tabs.
     const wheelKey = () => ({ 1: "shiftKey", 2: "altKey" })[num("wheel-switch-key", 1)] || null;
     let wheelUntil = 0, wheelCarry = 0, keyHeld = false;
     const wheelBusy = () => keyHeld || Date.now() < wheelUntil;
@@ -1868,7 +1614,6 @@
       if (!key || !event[key] || event.ctrlKey || event.metaKey || (key === "shiftKey" ? event.altKey : event.shiftKey)) return;
       const hit = event.originalTarget?.nodeType === 1 ? event.originalTarget : event.originalTarget?.parentElement;
       if (!gNavToolbox.contains(hit) || !hit.closest?.("#tabbrowser-tabs, zen-workspace, #zen-essentials") || isCopy(hit)) return;
-      // Shift turns the wheel sideways: either axis counts.
       const delta = event.deltaY || event.deltaX;
       if (!delta) return;
       event.preventDefault(); event.stopPropagation();
@@ -1881,8 +1626,6 @@
       } else steps = Math.sign(delta);
       if (!steps) return;
       const items = gBrowser.tabContainer.ariaFocusableItems?.filter(el => gBrowser.isTab(el)) ?? gBrowser.visibleTabs;
-      // Peekflow can show an unloaded tab by its last view instead of loading
-      // it; the next step starts from the tab shown.
       const peek = window.Peekflow, from = peek?.previewing?.() ?? gBrowser.selectedTab;
       const at = items.indexOf(from);
       const next = items[Math.max(0, Math.min(items.length - 1, (at < 0 ? 0 : at) + steps))];
@@ -1895,13 +1638,13 @@
       const key = wheelKey();
       if (!keyHeld || (key === "shiftKey" ? event.key !== "Shift" : event.key !== "Alt")) return;
       keyHeld = false; wheelCarry = 0;
-      if (key === "altKey") event.preventDefault();   // no menu bar after switching
+      if (key === "altKey") event.preventDefault();
     };
     const blurred = () => { keyHeld = false; wheelCarry = 0; };
 
     const prefs = { observe: (_s, _t, data) => {
       if (data === PREFIX + "folder-order") settleAll();
-      if (data === PREFIX + "unseen-dot" && !bool("unseen-dot", true)) { /* marks stay, only hidden (userChrome.css) */ }
+      if (data === PREFIX + "unseen-dot" && !bool("unseen-dot", true)) {  }
     } };
     for (const k of ["folder-order", "unseen-dot"]) Services.prefs.addObserver(PREFIX + k, prefs);
     window.addEventListener("TabOpen", opened, true);
@@ -1913,8 +1656,6 @@
     for (const type of DOT_EVENTS) window.addEventListener(type, dotsSoon, true);
     gBrowser.tabContainer.addEventListener("TabSelect", selected);
     gNavToolbox.addEventListener("mousedown", press, true);
-    // On the window, ahead of the sidebar's own listeners: Firefox turns a
-    // Shift+wheel sideways, and Zen switches spaces on a sideways wheel there.
     window.addEventListener("wheel", wheel, { capture: true, passive: false });
     window.addEventListener("keyup", released, true);
     window.addEventListener("blur", blurred);
@@ -1937,7 +1678,6 @@
       window.removeEventListener("wheel", wheel, true);
       window.removeEventListener("keyup", released, true);
       window.removeEventListener("blur", blurred);
-      // The session values stay, so the marks come back with the next copy.
       for (const el of document.querySelectorAll("[zzgf-unseen], [zzgf-has-unseen]")) { el.removeAttribute("zzgf-unseen"); el.removeAttribute("zzgf-has-unseen"); }
     } };
   }
@@ -1948,21 +1688,14 @@
     const tabSelector = ".tabbrowser-tab:not(zen-library *)";
     const marker = "zzgf-visible";
     const lastTabs = new WeakMap();
-    // Background tabs can all inherit the same lastSeenActive. Keep their
-    // opening order until Zen records a selection or restores a saved tab.
     const opened = new WeakMap();
     let openOrder = 0;
     const open = tab => tab.isOpen && !tab.hasAttribute("zen-empty-tab");
     let queued = false, retired = false, membershipDirty = true, allDirty = true;
     let members = new Map();
     const affected = new Set();
-    // A tab showing in a folded folder keeps showing when it unloads: only
-    // folding the folder again by hand decides afresh which rows it keeps.
-    const stayed = new WeakSet();          // shown when they unloaded
+    const stayed = new WeakSet();
 
-    // CSS cannot change Zen's keyboard-navigation visibility. Keep its guards
-    // for hidden/closing tabs and collapsed pinned sections, replacing only
-    // the collapsed-folder decision. Leave native activeTabs/animations alone.
     const prototypes = [customElements.get("tabbrowser-tab").prototype,
       customElements.get("tab-group").prototype];
     const originals = prototypes.map(proto => Object.getOwnPropertyDescriptor(proto, "visible"));
@@ -1986,8 +1719,6 @@
         membershipDirty = false;
       }
       const targets = new Set(allDirty ? document.querySelectorAll(tabSelector) : affected);
-      // A split wrapper is one visibility/accessibility unit, including its
-      // unloaded peer when a targeted update touches either member.
       for (const tab of targets) for (const peer of tab.splitview?.tabs ||
         (tab.group?.hasAttribute("split-view-group") ? tab.group.tabs : [])) targets.add(peer);
       const chains = list => [...new Set(list.flatMap(tab => {
@@ -1996,18 +1727,13 @@
       let tabs = [...targets];
       const retained = new Set();
       let groups = allDirty ? [...members.keys()] : chains(tabs);
-      // A folded folder keeps at most this many tabs showing (0: no limit).
-      // Which ones depends on the whole folder, so every row in it is decided,
-      // with each subfolder's last-used tab.
       const limit = Math.max(0, num("collapse-loaded-limit", 3));
       if (limit && !allDirty) {
         for (const group of groups) if (group.collapsed) for (const tab of members.get(group) || []) targets.add(tab);
         tabs = [...targets];
         groups = chains(tabs);
       }
-      // Existing explicit/seeded false values remain unchanged.
       const keepLast = bool("collapse-keep-last-used", true);
-      // lastSeenActive looks up the frontmost window on every read: once per tab a pass.
       const seen = new Map();
       const seenAt = tab => { if (!seen.has(tab)) seen.set(tab, tab.lastSeenActive); return seen.get(tab); };
       for (const group of groups) {
@@ -2020,16 +1746,11 @@
         lastTabs.set(group, last);
         if (last && keepLast) retained.add(last);
       }
-      // Zen may leave visuallyselected on a restored, unloaded pin. It is
-      // native paint state, not an additional selection/retention authority.
       const kept = tab => retained.has(tab) || tab.selected || tab.multiselected;
       const shown = new Set(tabs.filter(tab => open(tab) && !tab.hidden && tab.group &&
         (!tab.hasAttribute("zzgf-idle-hidden") || tab.selected || tab.multiselected) &&
         (kept(tab) || (!tab.hasAttribute("pending") && !tab.hasAttribute("discarded")) ||
           stayed.has(tab))));
-      // Over the limit, a folded folder keeps its most recently used tabs. The
-      // selected tab, multi-selected ones and the last-used tab always show,
-      // and count towards it. Each tab answers to the folded folder nearest it.
       if (limit) {
         const byFolder = new Map();
         for (const tab of shown) {
@@ -2086,7 +1807,6 @@
           }
         }
       } else if (event?.type !== "rows") {
-        // Folded (by hand, or by a parent header): its rows are decided afresh.
         if (event?.type === "TabGroupCollapse" && event.target?.tabs) for (const tab of event.target.tabs) stayed.delete(tab);
         allDirty = true;
         if (!event || ["TabOpen", "TabClose", "TabGrouped", "TabUngrouped", "FolderGrouped", "FolderUngrouped",
@@ -2101,18 +1821,11 @@
       "TabClose", "SSTabRestoring", "SSTabRestored"];
     for (const event of events) window.addEventListener(event, changed, true);
     const keepLastPref = PREFIX + "collapse-keep-last-used";
-    // A changed setting decides every folder's rows afresh.
     const keepLastChanged = () => { for (const tab of document.querySelectorAll(tabSelector)) stayed.delete(tab); changed(); };
     Services.prefs.addObserver(keepLastPref, keepLastChanged);
     const limitPref = PREFIX + "collapse-loaded-limit", limitChanged = () => { allDirty = true; changed(); };
     Services.prefs.addObserver(limitPref, limitChanged);
-    // Native restoration can clear pending without a TabAttrModified event.
-    // Each of these attributes changes only its own row (sync adds a split
-    // peer), never membership or a folder's last-used tab, so only those
-    // rows are updated.
     const observer = new MutationObserver(records => {
-      // Firefox also writes aria-hidden on selection, regrouping and splits.
-      // Restore only retained rows it just hid, using the existing visibility decision.
       for (const { attributeName, target } of records) {
         if (attributeName !== "aria-hidden" || target.getAttribute("aria-hidden") !== "true" ||
             !target.closest(collapsedSelector)) continue;
@@ -2124,7 +1837,6 @@
       for (const record of relevant) {
         const tab = record.target;
         affected.add(tab);
-        // Unloaded while showing: it stays. Loaded again: an ordinary row.
         if (!record.attributeName || record.attributeName === "pending" || record.attributeName === "discarded") {
           const unloaded = tab.hasAttribute("pending") || tab.hasAttribute("discarded");
           if (unloaded && tab.hasAttribute(marker)) stayed.add(tab); else if (!unloaded) stayed.delete(tab);
@@ -2135,10 +1847,6 @@
     observer.observe(gBrowser.tabContainer, { subtree: true, attributes: true,
       attributeFilter: ["pending", "discarded", "hidden", "multiselected", "zzgf-idle-hidden", "zzgf-page-tab", "aria-hidden"] });
 
-    // Firefox unfolds a collapsed group whenever a tab is inserted into it
-    // (bug 1997096); Zen unfolds one when a tab joins it without an active
-    // tab, and a collapsed folder once every tab in it would show. A collapsed group now stays folded until it is unfolded by
-    // hand; the new tab shows through it like any loaded or selected tab.
     const groupProto = customElements.get("tab-group").prototype;
     const nativeCollapsed = Object.getOwnPropertyDescriptor(groupProto, "collapsed");
     let automatic = 0;
@@ -2168,11 +1876,7 @@
       });
     };
     wrap(gBrowser, "addTab");
-    // Zen sets a collapsed group's state from has-active when a tab joins it,
-    // which unfolds one with no active tab (tabs opened or moved into it).
     wrap(window.gZenFolders, "on_TabGrouped");
-    // Zen asks again while this answers "expanded": a folder kept folded is
-    // reported as not expanded, so its loop ends.
     wrap(window.gZenFolders, "animateSelect", (result, [group]) => {
       if (!keptFolded.has(group)) return result;
       keptFolded.delete(group);
@@ -2214,25 +1918,17 @@
     const selector = "tab-group, zen-folder";
     if (!group?.matches(selector) || group.hasAttribute("split-view-group") ||
         group.parentElement?.closest(selector) || isCopy(group)) return;
-    // Only the subfolders directly under it; theirs keep their own state.
     const children = [...group.querySelectorAll(selector)].filter(child => !child.hasAttribute("split-view-group") &&
       child.parentElement?.closest(selector) === group);
     if (!children.length) return;
-    // Capture before Zen toggles the parent: this header controls its subfolders.
     event.preventDefault();
     event.stopPropagation();
     const collapse = children.some(child => !child.collapsed);
-    // Loaded and last-used rows (and rows that were showing) remain visible
-    // through collapsed ancestors.
     for (const child of children.reverse()) child.collapsed = collapse;
     group.collapsed = false;
     gBrowser.tabGroupMenu.close();
   }
 
-  // A wheel landing on a group's own container is the connector gutter beside
-  // its rows, not a tab. userChrome.css caps each top-level group's body
-  // (zzgroup.folder-height); a wheel on any gutter inside it scrolls that body,
-  // so subgroups slide past while its header and the other tabs stay put.
   const gutterOf = el => el?.classList?.contains("tab-group-container") &&
     el.parentElement?.matches("tab-group:not([split-view-group]), zen-folder") ? el : null;
   function folderBox(gutter) {
@@ -2241,22 +1937,13 @@
     return g.tagName === "tab-group" && !g.hasAttribute("split-view-group")
       ? g.querySelector(":scope > .tab-group-container") : null;
   }
-  // The tab the list treats as current. While Peekflow shows an unloaded tab
-  // by its last view that tab is (it takes the selected look, zzpeek-previewing)
-  // and the tab still selected under the picture is not (zzpeek-away):
-  // folders scroll to it, hold it in view and light it as they do a tab you
-  // switch to.
   const currentTab = () => window.Peekflow?.previewing?.() ?? gBrowser.selectedTab;
   const CURRENT = ".tabbrowser-tab:is([selected]:not([zzpeek-away]), [visuallyselected])";
-  // The rows of a box, once each: a split view is one row, its halves and its
-  // own hidden header included.
   function boxRows(box, selector) {
     const rows = new Set();
     for (const el of box.querySelectorAll(selector)) rows.add(el.closest?.("tab-group[split-view-group]") ?? el);
     return rows;
   }
-  // Row slots inside a box, in scroll coordinates: where each tab or subgroup
-  // header begins, including its top margin. Scrolling stops only on these.
   function rowStops(box) {
     const top = box.getBoundingClientRect().top - box.scrollTop;
     const stops = new Set([0]);
@@ -2266,10 +1953,6 @@
     }
     return [...stops].sort((a, b) => a - b);
   }
-  // The selected tab is held in view at an edge of a scrolling folder
-  // (position: sticky, userChrome.css), away from its own place in the rows;
-  // a split view is held whole, so its halves rest with it.
-  // Where it rests: after the row before it, or at the top of its folder.
   function restTop(row, r) {
     const held = row.matches?.(".tabbrowser-tab[split-view]") ? row.closest("tab-group[split-view-group]") : row;
     if (!held?.matches?.(`${CURRENT}, tab-group[split-view-group]`) ||
@@ -2283,24 +1966,16 @@
     const parent = held.parentElement;
     return parent ? parent.getBoundingClientRect().top + px(parent, "paddingTop") + px(parent, "borderTopWidth") + px(held, "marginTop") + inside : r.top;
   }
-  // Top-level folders stay on screen: their bodies share the height the rest
-  // of the list leaves (shareList), each also capped by zzgroup.folder-height,
-  // and scroll inside. A body's height is trimmed so its bottom edge lands
-  // where a row begins, whatever spacing the theme gives rows, and never
-  // below three rows. Returns the scroll positions and the height for each.
-  const shares = new WeakMap();             // box -> height its list gives it
+  const shares = new WeakMap();
   const prefCap = box => parseFloat(getComputedStyle(box).getPropertyValue("--zzgf-box-cap")) || Infinity;
   function rowsCap(box, ends) {
     const parent = box.querySelector(":scope > :is(tab-group, zen-folder):not([split-view-group])");
     const limit = parent ? num("parent-folder-rows", 0) : num("folder-rows", 5);
     return limit > 0 && limit < ends.length ? ends[limit] : Infinity;
   }
-  // Reads only: null when the body fits (releaseBox then clears it).
   function measureBox(box) {
     const end = box.scrollHeight;
     const stops = rowStops(box), ends = [...stops, end];
-    // A registered <length> | none, so it computes to pixels without touching
-    // the box's own height (which would clamp its scroll position).
     const cap = Math.max(Math.min(shares.get(box) ?? prefCap(box), rowsCap(box, ends)), ends[Math.min(3, ends.length - 1)]);
     if (end <= cap) return null;
     const last = stops.find(y => end - y <= cap) ?? end - cap;
@@ -2312,9 +1987,6 @@
     for (const v of ["fit", "scroll"]) box.style.removeProperty("--zzgf-box-" + v);
     markEdges(box, false);
   }
-  // One measurement per wheel gesture, mouse notches as much as touchpads:
-  // rows and caps change only with tabs, folders or sizes, whose refit clears
-  // it (fitSoon), as does a pause in the wheel.
   const measures = new Map();
   let measureTimer = null;
   const forgetMeasures = () => { measures.clear(); clearTimeout(measureTimer); measureTimer = null; };
@@ -2324,15 +1996,9 @@
     if (!measures.has(box)) measures.set(box, measureBox(box));
     return measures.get(box);
   }
-  // Everything in a list but the folder bodies keeps its height; the bodies
-  // share what is left, smallest first, so a folder that fits keeps its full
-  // height and the rest split the remainder. With too little left the bodies
-  // keep three rows each and the list scrolls as usual.
   function shareList(host) {
     const port = host.scrollbox, boxes = topBoxes(host);
     if (!port || !boxes.length) return;
-    // The sections stretch to fill the list, so the content ends where its
-    // last row does. A folder has no box of its own: its header and body do.
     const pad = parseFloat(getComputedStyle(port).paddingTop) || 0;
     const top = port.getBoundingClientRect().top - port.scrollTop + pad;
     let end = top;
@@ -2341,9 +2007,6 @@
       if (r.height) end = Math.max(end, r.bottom);
     }
     const used = boxes.reduce((a, b) => a + b.getBoundingClientRect().height, 0);
-    // The list shrinks to its content and Zen's empty space takes the rest,
-    // so both count; otherwise folders could never grow back after tabs close.
-    // One row of that empty space is left free to move the window by.
     const empty = host.parentElement?.querySelector(":scope > .zen-workspace-empty-space");
     const strip = Services.prefs.getBoolPref("zen.view.draggable-sidebar", false)
       ? parseFloat(getComputedStyle(host).getPropertyValue("--tab-min-height")) || 36 : 0;
@@ -2357,17 +2020,13 @@
     });
   }
   const nearest = (list, y) => list.reduce((a, b) => Math.abs(b - y) < Math.abs(a - y) ? b : a);
-  // Scroll and rail move in the same frame. Waiting for the scroll event left
-  // the rail a frame behind, which showed as a gap at the box's edge.
-  const glides = new Map();                // box -> { to, raf }; entries leave when done
-  const setTops = new WeakMap();            // box -> the scrollTop this mod last set
-  let motionQuery = null;                   // one live query, asked per rail per frame
+  const glides = new Map();
+  const setTops = new WeakMap();
+  let motionQuery = null;
   const reducedMotion = () => (motionQuery ??= window.matchMedia("(prefers-reduced-motion: reduce)")).matches;
   function scrollBox(box, to, instant, measured) {
     instant ||= reducedMotion();
-    if (!instant && glides.get(box)?.to === to) return;   // already gliding there
-    // Already there: settle in one frame. A glide to where the box already is
-    // re-lit every list for 240ms on each tab switch.
+    if (!instant && glides.get(box)?.to === to) return;
     if (!instant && !glides.has(box) &&
         Math.abs(Math.max(0, Math.min(to, box.scrollHeight - box.clientHeight)) - box.scrollTop) < 0.5) instant = true;
     cancelAnimationFrame(glides.get(box)?.raf);
@@ -2382,7 +2041,6 @@
       markEdges(box, true, max);
     };
     if (instant) { set(to); return; }
-    // Measured once: each frame then writes without forcing a layout.
     max = box.scrollHeight - box.clientHeight;
     const from = box.scrollTop, start = performance.now(), ms = 240;
     const step = now => {
@@ -2392,12 +2050,6 @@
     };
     glides.set(box, { to, raf: requestAnimationFrame(step) });
   }
-  // What is out of view. A body that scrolls is marked on the sides where
-  // rows are hidden (edge fade), its connector lines are
-  // lit at one height that follows the scroll: at the top when the body is
-  // at its top, sliding to the bottom as it reaches its end. Subfolder
-  // lines get the same light, measured from their own tops. Layout is read
-  // only for a body that scrolls, and max only when the caller has not.
   function markEdges(box, scrolls, max) {
     if (scrollItems.size) pruneScrollItems();
     if (scrolls) max ??= box.scrollHeight - box.clientHeight;
@@ -2409,9 +2061,6 @@
     lightSoon();
     outSoon(box);
   }
-  // How many rows are out of view above and below, on the folder's header
-  // (each half scrolls a page that way).
-  // Counted once the scrolling settles, not on every frame of a glide.
   const outBoxes = new Set();
   let outTimer = null;
   function outSoon(box) {
@@ -2423,8 +2072,6 @@
     const header = box.parentElement?.querySelector?.(":scope > .tab-group-label-container");
     if (!header?.matches?.(".tab-group-label-container")) return;
     let chip = header.querySelector(":scope > .zzgf-out");
-    // The folder's name ends before the chip (--zzgf-out-room, userChrome.css):
-    // the chip sat on top of a long name, and on the dot after it.
     const drop = () => { chip?.remove(); header.style.removeProperty("--zzgf-out-room"); };
     if (!box.isConnected || !header || !box.hasAttribute("zzgf-glow") || box.parentElement.collapsed) { drop(); return; }
     const view = box.getBoundingClientRect();
@@ -2432,14 +2079,13 @@
     for (const row of boxRows(box, ".tabbrowser-tab, .tab-group-label-container")) {
       const r = row.getBoundingClientRect();
       if (!r.height) continue;
-      if (row.matches(CURRENT) || row.querySelector?.(`:scope > .tab-group-container > ${CURRENT}`)) continue;   // held in view
+      if (row.matches(CURRENT) || row.querySelector?.(`:scope > .tab-group-container > ${CURRENT}`)) continue;
       if (r.bottom <= view.top + 1) above++; else if (r.top >= view.bottom - 1) below++;
     }
     if (!above && !below) { drop(); return; }
     if (!chip) {
       chip = document.createElementNS(HTML, "span");
       chip.className = "zzgf-out";
-      // The half pressed decides: its count changes, and it may move, before the click lands.
       let pressed = null;
       chip.addEventListener("mousedown", event => { event.stopPropagation(); pressed = event.target.closest?.("button")?.dataset.dir ?? null; });
       chip.addEventListener("click", event => {
@@ -2463,7 +2109,6 @@
       b.title = n ? `${n} more ${where}` : "";
     };
     set(up, above, "\u2191", "above"); set(down, below, "\u2193", "below");
-    // Its width once written (one or two counts, of one to three figures), and a gap.
     const room = Math.ceil(chip.getBoundingClientRect().width) + 6 + "px";
     if (header.style.getPropertyValue("--zzgf-out-room") !== room) header.style.setProperty("--zzgf-out-room", room);
   }
@@ -2482,7 +2127,6 @@
     if (ahead.length) scrollBox(box, nearest(ahead, from + (down ? 1 : -1) * box.clientHeight), false, measured);
   }
   const scrollItems = new Set();
-  // An open folder menu drops a scroll item the folder can no longer follow.
   function pruneScrollItems() {
     for (const item of scrollItems) {
       if (!item.isConnected || item.zzgfEligible()) continue;
@@ -2506,21 +2150,6 @@
     }
   }
 
-  // Dynamic connectors: every connector line carries a light showing where
-  // you are, scrolling or not, so a folder looks the same however it opens.
-  // Each line, subfolders included, has its own: how far you are through
-  // that line, like a scrollbar thumb. A folder that scrolls inside itself
-  // lights its own line (markEdges) and is the view its subfolders are seen
-  // through. With "the selected tab", lines holding it light at its row,
-  // except a scrolling folder you point at or scroll from its connector: its
-  // line shows where you are. Every other line goes by its own tabs only,
-  // never by where it sits (other folders move that): the selected tab,
-  // else its most recently used loaded tab, else its own top. With "where
-  // you are", a folder that fits shows how far it has travelled up through
-  // the list (resting at its top while nothing in it is loaded), and a
-  // subfolder's line how much of it has scrolled past. The light glides between positions
-  // (userChrome.css). lightLists is the only writer; every rect is read
-  // before any light is written, and unchanged lights are not rewritten.
   const LOADED = ".tabbrowser-tab:not([pending], [discarded], [zen-empty-tab])";
   const listPorts = new Set();
   let listFrame = 0;
@@ -2529,32 +2158,20 @@
     : (vt + vh - top - height) / Math.max(vh - height, 1)));
   const past = (r, v) => r.height > v.height ? through(r.top, r.height, v.top, v.height) * r.height
     : Math.min(r.height, Math.max(0, v.top - r.top));
-  // Whatever you did or pointed at last decides a folder's own line. Its
-  // tabs and subfolders (pointing at them, or selecting a tab, by scrolling
-  // over the tabs or otherwise) light the selected tab; its own connector
-  // and the strip left of it (pointing at them, or scrolling the folder by
-  // wheel or from its menu) light where you are in it. Leaving the sidebar
-  // keeps whichever it was.
-  const scrolled = new WeakSet();           // boxes whose line shows where you are
+  const scrolled = new WeakSet();
   const roams = box => scrolled.has(box);
   function showWhere(box, where) {
     if (!box || scrolled.has(box) === where) return;
     if (where) scrolled.add(box); else scrolled.delete(box);
     lightSoon();
   }
-  // Firefox also sends a mousemove when the rows scroll under a pointer that
-  // has not moved; only a pointer that moved counts, or the light would flip
-  // between the two as tabs and gutters pass beneath it.
-  // A subfolder (its header, line and tabs) counts as tabs, for pointing and
-  // for the wheel alike, so rows passing under a still pointer never flip a
-  // folder between switching tabs and scrolling.
   function asTab(hit) {
     if (hit?.closest?.(".tabbrowser-tab")) return true;
     const body = hit?.closest?.(bodySelector), box = body && folderBox(body);
     return !!box && hit.closest("tab-group, zen-folder") !== box.parentElement;
   }
   let pointFrame = 0, pointEvent = null, pointX = NaN, pointY = NaN;
-  let pointTab = null, startTab = null;     // the tab the pointer moved onto; where the next scroll starts
+  let pointTab = null, startTab = null;
   function pointAt(event) {
     if (event.screenX === pointX && event.screenY === pointY) return;
     pointX = event.screenX; pointY = event.screenY;
@@ -2570,10 +2187,6 @@
       else if (!hit.closest(".tab-group-label-container, toolbarbutton, button")) showWhere(boxAt(ev, hit), true);
     });
   }
-  // The tab a subfolder's line marks when the selected tab is elsewhere, and
-  // whether a folder holds a loaded tab. Both only change when tabs do, so
-  // they are kept until the next tab event (onFitEvent) rather than looked
-  // up on every frame of a scroll.
   let tabFacts = new WeakMap();
   function recentTab(group) {
     if (tabFacts.has(group)) return tabFacts.get(group);
@@ -2585,12 +2198,7 @@
   const gliding = new Set();
   let glideTimer = null;
   const endGlides = () => { for (const c of gliding) c.toggleAttribute("zzgf-glide", false); gliding.clear(); };
-  // Where a tab sits on a line: by its place among the line's own rows (its
-  // tabs and subfolders), first at the top and last at the bottom, so a lone
-  // tab or a lone subfolder is at the top. Rows are counted, not measured,
-  // so the light does not move while the list scrolls.
   function placeOf(container, tab) {
-    // A collapsed folder shows only the rows it keeps (loaded and last-used tabs).
     const folded = container.parentElement?.hasAttribute("collapsed");
     const rows = [...container.children].filter(n => n.matches?.(".tabbrowser-tab, tab-group, zen-folder") && !n.hidden &&
       (!folded || n.hasAttribute("zzgf-visible") || !!n.querySelector?.("[zzgf-visible]")));
@@ -2602,9 +2210,6 @@
     const glow = bool("scroll-glow", true);
     const sel = glow && num("glow-follows", 1) === 1 ? currentTab() : null;
     const lit = [];
-    // Only the space on screen. The others stay laid out, so measuring them
-    // cost a pass over every folder in every space on each frame of a glide;
-    // a space is lit again when it becomes active.
     const shown = document.querySelectorAll("zen-workspace[active] arrowscrollbox");
     for (const host of shown.length ? shown : document.querySelectorAll("zen-workspace arrowscrollbox")) {
       const port = host.scrollbox;
@@ -2615,9 +2220,6 @@
         if (on) {
           const own = box.hasAttribute("zzgf-glow"), roam = roams(box);
           const max = box.scrollHeight - box.clientHeight, holds = sel && box.contains(sel);
-          // A folder that fits has no scroll of its own to show, and never goes
-          // by where it sits in the list (other folders move it there): like a
-          // subfolder, it lights the selected tab, else its last used loaded tab.
           const t = own ? !roam && holds && sel : holds ? sel : sel && recentTab(box.parentElement);
           rails.push({ c: box, r: b, v: own ? b : view, roam, place: t ? placeOf(box, t) : null,
             own: own ? box.scrollTop / max * box.clientHeight : null });
@@ -2638,18 +2240,12 @@
           : !sel && (roam || recentTab(c.parentElement)) ? through(r.top, r.height, v.top, v.height) * r.height : 0;
         const px = at + "px", was = parseFloat(c.style.getPropertyValue("--zzgf-glow"));
         if (c.style.getPropertyValue("--zzgf-glow") === px) continue;
-        // Glide only when the light jumps (a tab selected, a switch between
-        // the tab and where you are); while scrolling it follows directly, so
-        // no line animates on every frame.
         if (!reducedMotion() && Math.abs(at - was) > 12) { c.toggleAttribute("zzgf-glide", true); gliding.add(c); clearTimeout(glideTimer); glideTimer = setTimeout(endGlides, 320); }
         c.style.setProperty("--zzgf-glow", px);
       }
     }
   }
   const lightSoon = () => { listFrame ||= requestAnimationFrame(lightLists); };
-  // Only "where you are" reads the list's own scroll; following the selected
-  // tab, every line goes by its own rows or its own scroll, so scrolling the
-  // list re-measures nothing.
   const onListScroll = () => { if (num("glow-follows", 1) !== 1) lightSoon(); };
   function watchLists() {
     for (const host of document.querySelectorAll("zen-workspace arrowscrollbox")) {
@@ -2660,8 +2256,6 @@
     }
     lightSoon();
   }
-  // Visit each real tab once, accumulating into its ancestors. Selection does
-  // not invalidate these facts; loading/playback and membership do.
   let countsDirty = true;
   const folderStatus = new WeakMap();
   function countTabs() {
@@ -2685,23 +2279,18 @@
       const header = g.labelContainerElement;
       if (!header) continue;
       const text = `${n.loaded}/${n.total} loaded${n.playing ? ` · ${n.playing} playing` : ""}`;
-      // Unchanged text is not rewritten (each write fires mutation and
-      // accessibility events).
       const put = (el, name) => { if (el && el.getAttribute(name) !== text) el.setAttribute(name, text); };
       put(header, "tooltiptext"); put(header, "aria-description"); put(g.labelElement, "aria-description");
       let badge = header.querySelector(":scope > .zzgf-count");
-      // Native folders keep their own header controls: the tooltip carries their count.
       if (!on || g.isZenFolder) { badge?.remove(); continue; }
       badge ??= decorSpan(header, "zzgf-count");
       const figures = `${n.loaded}/${n.total}`;
       if (badge.textContent !== figures) {
         badge.textContent = figures;
-        // How long it is: while it shows, the folder's name ends before it (userChrome.css).
         header.style.setProperty("--zzgf-count-len", figures.length);
       }
     }
   }
-  // Loading changes counts, rows and lights; playback only the counts' text.
   let countTimer = null;
   function onStatusEvent(event) {
     const changed = event.detail?.changed;
@@ -2711,8 +2300,7 @@
       countTimer ??= setTimeout(() => { countTimer = null; countTabs(); }, 150);
     }
   }
-  const settles = new Map();                // box -> timer: pixel scrolling snaps once it pauses
-  // Glides and snaps in flight, stopped when the mod retires or folders stop scrolling.
+  const settles = new Map();
   const stopScrolling = (boxes = new Set([...glides.keys(), ...settles.keys()])) => {
     for (const box of boxes) {
       cancelAnimationFrame(glides.get(box)?.raf);
@@ -2722,21 +2310,12 @@
   };
   const topBoxes = (root = document) => [...root.querySelectorAll("tab-group:not([split-view-group]) > .tab-group-container")]
     .filter(box => !box.parentElement.parentElement?.closest("tab-group") && !isCopy(box));
-  // Firefox aims a whole burst of wheel events at whatever was under the
-  // pointer when the burst began, until scrolling pauses for about 1.5s, so
-  // event.target can be a section the pointer has since left. Go by position.
   const hitOf = event => document.elementFromPoint(event.clientX, event.clientY);
-  // Anything in a top-level folder's body (its tabs, subfolders and
-  // connector gutters), or any non-row point left of the body and level with
-  // it: the strip left of the line belongs to the folder too. The folder's
-  // own header is not in its body, so it scrolls the list.
   const bodySelector = "tab-group:not([split-view-group]) > .tab-group-container";
   function boxAt(event, hit = hitOf(event)) {
     const body = gutterOf(hit) || hit?.closest?.(bodySelector);
     if (body) return folderBox(body);
     if (hit?.closest?.(".tabbrowser-tab, .tab-group-label-container, toolbarbutton, button")) return null;
-    // Other workspaces retain layout while visually hidden. Only the space
-    // under this pointer can own its outer gutter; empty space stays in it too.
     const workspace = hit?.closest?.("zen-workspace");
     if (!workspace) return null;
     for (const box of topBoxes(workspace)) {
@@ -2746,39 +2325,30 @@
     }
     return null;
   }
-  // Returns true when the wheel went to a folder box.
   function scrollFolder(event, hit) {
     const box = boxAt(event, hit);
-    if (!box || box.scrollHeight <= box.clientHeight) return false;   // fits: the list scrolls (see below)
+    if (!box || box.scrollHeight <= box.clientHeight) return false;
     const measured = gestureMeasure(box);
     if (!measured) { releaseBox(box); return false; }
     const { positions } = measured;
     const from = glides.get(box)?.to ?? box.scrollTop;
-    // At its end in the wheel's direction the folder passes the wheel on, so
-    // the list carries on scrolling past it, as nested scrolling does natively.
     if (event.deltaY > 0 ? from >= positions.at(-1) - 0.5 : from <= 0.5) return false;
-    event.preventDefault();                 // also cancels any tab switch by scrolling
+    event.preventDefault();
     event.stopPropagation();
     showWhere(box, true);
     if (event.deltaMode === event.DOM_DELTA_PIXEL) {
-      // Touchpads send many small deltas: follow them, then settle on a row.
       scrollBox(box, Math.max(0, Math.min(positions.at(-1), box.scrollTop + event.deltaY)), true);
       clearTimeout(settles.get(box));
       settles.set(box, setTimeout(() => { settles.delete(box); scrollBox(box, nearest(positions, box.scrollTop), false, measured); }, 180));
       return true;
     }
-    // A line matches the list's own native line scroll: one line of the font.
     const line = Math.round(parseFloat(getComputedStyle(box).fontSize) * 1.2) || 17;
     const step = event.deltaMode === event.DOM_DELTA_PAGE ? box.clientHeight : line;
     const target = from + event.deltaY * step;
-    // At least one row per notch, then the row nearest the requested distance.
     const ahead = positions.filter(y => event.deltaY > 0 ? y > from + 0.5 : y < from - 0.5);
     scrollBox(box, ahead.length ? nearest(ahead, target) : from, false, measured);
     return true;
   }
-  // Any other wheel in the sidebar scrolls the section under the pointer.
-  // The sidebar below the tab list (empty space, bottom buttons) scrolls the
-  // list. Native scrolling is left alone whenever it already goes there.
   const scrollerOf = el => {
     for (let n = el; n?.nodeType === 1; n = n.parentElement) {
       const s = n.localName === "arrowscrollbox" ? n.scrollbox : n;
@@ -2792,17 +2362,11 @@
     if (!to && list && event.clientY >= list.getBoundingClientRect().bottom) to = scrollerOf(list);
     if (to === scrollerOf(event.target)) return;
     event.preventDefault();
-    if (!to) return;                        // over a section that cannot scroll
+    if (!to) return;
     const line = Math.round(parseFloat(getComputedStyle(to).fontSize) * 1.2) || 17;
     const unit = event.deltaMode === event.DOM_DELTA_PIXEL ? 1 : event.deltaMode === event.DOM_DELTA_PAGE ? to.clientHeight : line;
-    // A smooth scrollBy adds to the destination of one already running.
     to.scrollBy({ top: event.deltaY * unit, behavior: reducedMotion() || event.deltaMode === event.DOM_DELTA_PIXEL ? "instant" : "smooth" });
   }
-  // With Firefox's switch-tabs-by-scrolling on, the wheel over a tab selects
-  // the next or previous tab; its folder then brings it into view. Moving
-  // the pointer onto a tab makes the next scroll start there; from then on
-  // it carries on tab to tab, however the rows move under a still pointer,
-  // until the pointer moves onto another tab (pointAt sets startTab).
   const switching = () => Services.prefs.getBoolPref("toolkit.tabbox.switchByScrolling", false);
   function onWheel(event) {
     if (!event.deltaY || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
@@ -2812,7 +2376,7 @@
       const start = startTab, overTab = hit.closest(".tabbrowser-tab");
       startTab = null;
       if (overTab && start === overTab && overTab !== gBrowser.selectedTab) {
-        event.preventDefault();             // start here, not next to the old tab
+        event.preventDefault();
         event.stopPropagation();
         gBrowser.selectedTab = overTab;
       }
@@ -2821,10 +2385,6 @@
     if (bool("connector-scroll", true) && scrollFolder(event, hit)) return;
     if (bool("hover-scroll", true)) scrollHovered(event, hit);
   }
-  // Refit a resting box after tabs, folders or the window change: nearest row,
-  // keeping a selected tab inside the box fully in view unless told to keep
-  // the rows where they are.
-  // Where a resting box should sit (reads only): null when it fits.
   function planFit(box, keep) {
     const measured = measureBox(box);
     if (!measured) return null;
@@ -2845,8 +2405,6 @@
     if (plan) scrollBox(box, plan.to, !glide, plan.measured);
     else releaseBox(box);
   }
-  // Zen's button owns the outer list. Reveal our capped body first so its
-  // native click handler reads the selected tab's final layout coordinates.
   function revealSelected(event) {
     if (!event.target.closest?.('.zen-workspace-scroll-to-tab') ||
         !Services.prefs.getBoolPref('zen.view.show-scroll-to-selected-tab', true) ||
@@ -2858,19 +2416,15 @@
   }
   let fitTimer = null, showSelected = false;
   function fitAll(keep = true) {
-    watchLists();                           // the list's light needs no folder scrolling
+    watchLists();
     if (!bool("connector-scroll", true)) {
-      // Turned off: clear what folder scrolling left, so the list's light can take over.
       stopScrolling();
       for (const box of topBoxes()) releaseBox(box);
       return;
     }
-    // The space on screen; another is fitted as it becomes active.
     const spaces = document.querySelectorAll("zen-workspace[active]");
     const roots = spaces.length ? [...spaces] : [document];
     for (const root of roots) for (const host of root.querySelectorAll("arrowscrollbox")) shareList(host);
-    // Every read, then every write, then the edges' one read: a refit costs a
-    // few layout passes in all rather than a few per folder.
     const plans = roots.flatMap(root => topBoxes(root)).filter(box => !glides.has(box))
       .map(box => [box, planFit(box, keep)]);
     for (const [box, plan] of plans) {
@@ -2882,18 +2436,13 @@
     const maxes = plans.map(([box]) => box.scrollHeight - box.clientHeight);
     plans.forEach(([box, plan], i) => markEdges(box, !!plan, maxes[i]));
   }
-  // A refit keeps each body's rows where they are, unless a tab was selected
-  // or brought into view: then that tab is kept fully inside its body.
   const fitSoon = (select = false) => {
-    forgetMeasures();                       // whatever asked for a refit moved rows or sizes
+    forgetMeasures();
     showSelected ||= select === true;
     if (fitTimer === null) fitTimer = setTimeout(() => { fitTimer = null; const keep = !showSelected; showSelected = false; countTabs(); fitAll(keep); }, 150);
   };
   const onFitEvent = event => {
     if (isCopy(event.target)) return;
-    // A selected tab glides into view at once, so switching tabs by scrolling keeps up.
-    // So does a tab Peekflow shows by its last view, and the selected tab
-    // again when that ends.
     const shown = event.type === "ZzPeekPreview";
     const select = event.type === "TabSelect" || shown;
     const now = shown ? currentTab() : event.target;
@@ -2901,12 +2450,11 @@
     if (event.type === "TabSelect") {
       for (const tab of [event.target, event.detail?.previousTab])
         for (let g = tab?.group; g; g = g.group) tabFacts.delete(g);
-    } else if (!shown) {                    // a preview changes no tab, only which one is current
+    } else if (!shown) {
       tabFacts = new WeakMap();
       if (!["TabGroupCollapse", "TabGroupExpand"].includes(event.type)) countsDirty = true;
     }
     if (box) {
-      // Selecting a tab is the latest thing done here: its line follows the tab.
       showWhere(box, false);
       if (bool("connector-scroll", true)) fitBox(box, false, true);
     }
@@ -2915,63 +2463,43 @@
   };
   const FIT_EVENTS = ["TabSelect", "ZzPeekPreview", "TabOpen", "TabClose", "TabGroupCollapse", "TabGroupExpand",
                       "TabGrouped", "TabUngrouped", "FolderGrouped", "FolderUngrouped", "TabGroupCreate", "TabGroupRemoved", "TabMove", "TabPinned", "TabUnpinned",
-                      "TabBrowserDiscarded", "SSTabRestoring", "SSTabRestored"];   // a folder's line rests at its top once nothing in it is loaded
-  // Scrolls this mod did not start, such as a selected tab brought into view.
-  // Its own scrolls are recognised by position: refitting after them would
-  // pull the body back to the selected tab, so a folder could not scroll away.
+                      "TabBrowserDiscarded", "SSTabRestoring", "SSTabRestored"];
   function holdRail(event) {
     const box = event.target;
     if (box.classList?.contains("tab-group-container") && !glides.has(box)) {
       box.style.setProperty("--zzgf-box-scroll", box.scrollTop + "px");
-      // Then settle it on a row. The selected tab is held in view at the
-      // box's edge, so the body is not pulled back to where that tab rests.
       if (box.scrollTop !== setTops.get(box)) fitSoon();
     }
   }
-  // With toolkit.tabbox.switchByScrolling on, Firefox turns every wheel over
-  // the tab strip into a tab switch (selecting, and so loading, the next tab).
-  // Over the gutter of a group that fits, hide the legacy scroll event from
-  // that handler so the list scrolls natively instead.
   function scrollOnConnectors(event) {
     const hit = hitOf(event);
-    // Tabs and subfolders still switch tabs; only the folder's own gutters do not.
     if (bool("connector-scroll", true) && !asTab(hit) && (gutterOf(hit) || boxAt(event, hit))) event.stopPropagation();
   }
 
   function foldStartupGroups() {
     if (instance.startupFolded) return;
-    // Finish ATG's restore when it is present. Standalone nesting is already
-    // restored before this pass decides which groups are roots.
     const atg = window.advancedTabGroups;
     atg?.applySavedParents?.();
-    // Descendants first: expanding a parent must see its children's final state.
     const selector = "tab-group, zen-folder";
     for (const group of [...document.querySelectorAll(selector)].reverse()) {
       if (group.hasAttribute("split-view-group")) continue;
       group.collapsed = !!group.parentElement?.closest(selector);
-      // ATG also reapplies its saved states later, even if its observers have
-      // not started yet. Give that restore the same startup state.
       if (group.tagName === "tab-group") atg?.saveGroupCollapsedState?.(group.id, group.collapsed);
     }
     instance.startupFolded = true;
   }
 
   function start() {
-    // ATG's Arc behavior forcibly removes every collapsed attribute. Its
-    // isArcMode method only controls collapse restoration/observers; the
-    // appearance still follows the user's unchanged CSS preferences.
     const atg = window.advancedTabGroups;
     const arcMode = atg?.isArcMode;
     const allowCollapse = () => false;
     if (typeof arcMode === "function") atg.isArcMode = allowCollapse;
     Services.prefs.addObserver(PREFIX, prefVarObserver);
-    // Standalone sync refreshes group lifecycle changes in its existing pass.
     const iconEvents = atg ? EVENTS : ["SSTabRestored", "ZenTabIconChanged"];
     for (const ev of iconEvents) window.addEventListener(ev, schedule, true);
     window.addEventListener("click", toggleSubgroups, true);
     window.addEventListener("click", revealSelected, true);
     window.addEventListener("TabGroupCreate", dressCopies, true);
-    // Capture on the strip runs before tabbox.js's bubble listener there.
     const strip = gBrowser.tabContainer;
     window.addEventListener("popupshowing", scrollMenu);
     strip.addEventListener("DOMMouseScroll", scrollOnConnectors, { capture: true, passive: true });
@@ -2980,22 +2508,15 @@
     strip.addEventListener("scroll", holdRail, { capture: true, passive: true });
     for (const ev of FIT_EVENTS) window.addEventListener(ev, onFitEvent, true);
     window.addEventListener("TabAttrModified", onStatusEvent, true);
-    // The tab area changes size with the window, and without any event of
-    // its own: the media bar or a video preview (Mediaflow) appearing,
-    // essentials or the window toolbar. Without the wrapper, the window's
-    // resize stands in.
     const resized = () => fitSoon();
     const tabArea = new ResizeObserver(resized);
     const wrapper = document.getElementById("zen-tabs-wrapper");
     if (wrapper) tabArea.observe(wrapper);
     else window.addEventListener("resize", resized);
-    // Lists are lit only in the active space; light a space as it becomes
-    // active, even when no tab is selected on the way (an Essential kept).
     const spaceShown = new MutationObserver(records => {
       if (records.some(r => r.target.localName === "zen-workspace" && r.target.hasAttribute("active"))) { lightSoon(); fitSoon(); }
     });
     spaceShown.observe(strip, { subtree: true, attributes: true, attributeFilter: ["active"] });
-    // Container colours matter only to the Tab container colour accent.
     const identityChanged = () => { if (num("color-source", 0) === 3) schedule(); };
     try { Services.obs.addObserver(identityChanged, "contextual-identity-updated"); } catch {}
 
@@ -3003,7 +2524,6 @@
       automaticPictureAllowed: group => plainGroup(group) && !ruledIcon(group) && !customIcon(group) && bool("section-icons", true),
       pictureForSearch: group => group && !ruledIcon(group) && !customIcon(group) && bool("section-icons", true) ? stampedIcon(group) : null,
       folderStatus(group) { countTabs(); return folderStatus.get(group) || { loaded: 0, total: 0, playing: 0 }; },
-      // Additions may batch; removals/history purge and console calls stay immediate.
       refresh(defer = false, targets = null) {
         if (targets) {
           for (const group of targets) dirty.add(group);
@@ -3015,7 +2535,6 @@
         clearTimeout(timer); timer = null; dirty.clear(); everything = false;
         refreshAll();
       },
-      // Which group would get which icon, and from where. Reads only.
       explain() {
         const out = [];
         for (const g of document.querySelectorAll("tab-group")) {
@@ -3040,11 +2559,6 @@
     let tabOrder = null;
     let groupDetails = null;
 
-    // This script is injected per window and lives as long as the window
-    // does, so every registration has to be released here or it leaks
-    // across window open/close cycles. The capture flag must match the
-    // one used to add, or removeEventListener silently does nothing.
-    // Sine cleanup and window unload can both run; retire this copy once.
     let retired = false;
     const cleanup = () => {
       if (retired) return;
@@ -3087,7 +2601,6 @@
       idleTabs?.cleanup();
       tabOrder?.cleanup();
       groupDetails?.retire();
-      // What refreshGroup (setSavedBackground included), countTabs and dressCopy wrote on groups and headers.
       for (const group of document.querySelectorAll("tab-group, zen-folder")) {
         for (const name of ["--zzgf-icon", "--zzgf-group-color", "--zzgf-container-color", "--zzgf-saved-background"]) group.style.removeProperty(name);
         for (const name of ["zzgf-shape", "zzgf-picture", "zzgf-saved-gradient"]) group.removeAttribute(name);
@@ -3101,17 +2614,9 @@
       dirty.clear();
     };
     window.addEventListener("unload", cleanup, { once: true });
-    // Registered with Sine, so an update re-injects this script live, no
-    // restart: Sine calls cleanup, then loads the new file into the same
-    // window, and the instance guard at the top retires whatever copy is
-    // still here. Safe now that start() is contained and the top level
-    // does nothing that can throw; the DOM unload listener above still
-    // releases everything when the window closes.
     try {
       window.addUnloadListener?.(() => {
         cleanup();
-        // Turned off or removed (not a window closing or an update), and no
-        // other window still runs it: Zen's own tab-group setting comes back.
         if (window.__zzSineWindowClosing || window.__zzSineUnloadReasons?.get("zz-groupflow") !== "release") return;
         const others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && w.Groupflow);
         if (others || !Services.prefs.getBoolPref(PREFIX + "set-groups-enabled", false)) return;
@@ -3121,8 +2626,6 @@
     } catch {}
     instance.retire = cleanup;
 
-    // Zen resolves this after workspace/session restoration. Its folder
-    // creation code also queues collapsed-state writes on the next task.
     window.gZenStartup.promiseInitialized.then(() => {
       if (retired) return;
       foldTimer = setTimeout(() => {
@@ -3143,22 +2646,6 @@
     }).catch(e => console.error("[Groupflow] startup folding failed:", e));
   }
 
-  // ---- declared defaults --------------------------------------------------
-  // Sine does not write the defaults declared in preferences.json into the
-  // profile. manager.sys.mjs says so outright: "TODO: Apply default
-  // preferences." So an unset pref reads as whatever the READER falls back
-  // to, and the readers disagree with each other.
-  //
-  // A mod's own reader falls back one way (this script's bool(name, true)),
-  // Sine's settings panel another (getBoolPref(name, false) when deciding
-  // whether a conditioned row shows), and a -moz-pref() media query in the
-  // stylesheet a third. Each is reasonable alone; together they produce a mod
-  // behaving as if a setting is on while every row it governs is hidden as if
-  // it were off.
-  //
-  // Writing each declared default once, and only when the pref has never
-  // been set, removes the disagreement for all three at once. Nothing that
-  // was already chosen is touched.
   const MOD_ID = "zz-groupflow";
   async function seedDefaults() {
     let declared;
@@ -3175,7 +2662,7 @@
       const value = pref?.defaultValue;
       if (!name || !name.startsWith(PREFIX) || value === undefined || value === null) continue;
       try {
-        if (S.getPrefType(name) !== S.PREF_INVALID) continue;   // already chosen
+        if (S.getPrefType(name) !== S.PREF_INVALID) continue;
         if (typeof value === "boolean") S.setBoolPref(name, value);
         else if (typeof value === "number") S.setIntPref(name, value);
         else if (typeof value === "string") S.setStringPref(name, value);
@@ -3186,27 +2673,11 @@
     return wrote;
   }
 
-  // Written the moment this script is injected, not from start(). These
-  // variables need only Services.prefs and the document element -- never
-  // gBrowser -- and browser-delayed-startup-finished, which start() waits for,
-  // fires well AFTER first paint: deferred, every window would paint the CSS
-  // fallbacks (10px roundness, the default tints) and then snap to the
-  // configured values.
   try { injectPrefVars(); } catch {}
-  // Seeding is a file read, so it cannot happen before first paint like the
-  // line above. Re-inject after it, and only if it actually wrote something,
-  // so a profile that already has its prefs pays nothing.
   seedDefaults().then((wrote) => { if (wrote) injectPrefVars(); }).catch(() => {});
 
 
 
-  // ---- startup ------------------------------------------------------------
-  // browser-delayed-startup-finished fires once. A script injected after it
-  // -- Sine's rebuild path does that -- would wait forever, so the observer
-  // is backed by a bounded poll and startOnce() makes whichever loses a
-  // no-op. start() is wrapped: a throw here escapes into Sine's injection
-  // loop, which does not catch, and every mod queued after this one is never
-  // injected.
   let started = false;
   let waitTimer = null;
   let obs = null;
@@ -3220,30 +2691,20 @@
   };
 
   const startOnce = () => {
-    // A newer copy of this script may have claimed the window while this one
-    // was waiting; that copy owns the registrations, so this one stays quiet.
     if (started || window[INSTANCE_KEY] !== instance) return;
     started = true;
     stopWaiting();
-    // Zen's Little Zen window (1.25b) has no sidebar or folders to look after.
     if (document.documentElement.hasAttribute("zen-little-window")) return;
     try { start(); } catch (e) {
       console.error("[Groupflow] failed to start:", e);
     }
   };
 
-  // Read through the window first, then the bare global. A sub-script loaded
-  // with the window as its target sees the same object either way, but that
-  // is a property of how Sine loads us, not a guarantee -- and reading only
-  // one of the two is how this check silently returns false in a window that
-  // is in fact ready.
   const windowReady = () => {
     try { return !!(window.gBrowserInit ?? gBrowserInit)?.delayedStartupFinished; }
     catch { return false; }
   };
 
-  // Until start() swaps in the real cleanup, releasing this copy means
-  // dropping whatever it is waiting on.
   instance.retire = stopWaiting;
 
   if (windowReady()) {
@@ -3253,13 +2714,8 @@
       if (topic === "browser-delayed-startup-finished" && subject === window) startOnce();
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
-    // A window closed before delayed startup never fires the topic, and the
-    // observer service would keep this whole window alive for the session.
     window.addEventListener("unload", stopWaiting, { once: true });
 
-    // The backstop. In the failure above the window is ALREADY past delayed
-    // startup, so the first tick starts the mod half a second later. Bounded,
-    // because a window that never gets there is not one this mod belongs in.
     const deadline = Date.now() + 60000;
     waitTimer = setInterval(() => {
       if (windowReady()) startOnce();

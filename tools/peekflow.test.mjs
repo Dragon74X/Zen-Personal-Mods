@@ -30,7 +30,6 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     removeObserver: (_, observer) => { for (const item of observers) if (item.observer === observer) observers.delete(item); },
   }, obs: { addObserver: (fn, topic) => { if (topic === "browser-delayed-startup-finished") waiting.add(fn); }, removeObserver: fn => waiting.delete(fn) },
   wm: { getEnumerator: () => windows.values() } };
-  // Pictures are fake blobs that carry their own object URL.
   const URL = { createObjectURL: blob => blob.url, revokeObjectURL() {} };
   function add({ started = true } = {}) {
     const pending = [], idle = [], unloaders = [], classes = new Set(), types = [];
@@ -39,7 +38,6 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     const panel = { ...events(), querySelector: selector => selector === ".tab-preview-thumbnail-container" ? box : null,
       querySelectorAll: () => [] };
     const tabPanel = Object.create({ get popupOptions() { return {}; }, activate() {} });
-    // Sine's reason for unloading: "release" is the mod being turned off or removed.
     const window = { ...events(), gBrowserInit: { delayedStartupFinished: started }, __zzSineUnloadReasons: new Map([["zz-peekflow", "release"]]),
       addUnloadListener: fn => unloaders.push(fn), requestIdleCallback: fn => idle.push(fn),
       PageThumbs: { captureTabPreviewThumbnail: (_, canvas) => new Promise(resolve => pending.push({ resolve, canvas })) } };
@@ -171,7 +169,6 @@ test("same document shares one capture; navigation rejects the old result", asyn
   w.unload(); assert.equal(w.box.firstChild, null);
 });
 
-// A loaded tab whose page can be drawn; counts the drawings.
 function drawable() {
   const t = { ...tab(false), isConnected: true, closing: false, snapshots: 0 };
   t.linkedBrowser = { currentURI: { spec: "https://example.com/" },
@@ -302,10 +299,9 @@ test("What a page reports is checked: http(s) links only, known kinds, bounded, 
 test("A point on the picture maps back to the page, and to the smallest link or control under it", () => {
   const links = [{ href: "https://outer.example/", rects: [[0, 0, 0.5, 0.5]] }];
   const items = [{ kind: "control", rect: [0.1, 0.1, 0.2, 0.2], label: "Play" }, { kind: "media", rect: [0, 0, 1, 1] }];
-  // A 1000x500 picture filling an 800x600 area from its top left corner: scale 1.2, cropped on the right.
   const img = { naturalWidth: 1000, naturalHeight: 500, getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }) };
   const ctx = vm.createContext({ preview: { img, view: { links, items } } });
-  vm.runInContext(slice("  function pointAt(", "  // Over the picture, as over the page") + "\nthis.pointAt = pointAt; this.hitAt = hitAt;", ctx);
+  vm.runInContext(slice("  function pointAt(", "  let overHref = \"\";") + "\nthis.pointAt = pointAt; this.hitAt = hitAt;", ctx);
   const at = (clientX, clientY) => { const hit = ctx.hitAt(ctx.pointAt({ clientX, clientY })); return hit?.link?.href ?? hit?.item?.label ?? hit?.item?.kind ?? null; };
   assert.equal(at(250, 120), "Play", "the control inside the link's box");
   assert.equal(at(500, 300), "https://outer.example/");
@@ -314,8 +310,6 @@ test("A point on the picture maps back to the page, and to the smallest link or 
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.pointAt({ clientX: 100 + 600, clientY: 50 + 300 }))), { fx: 0.5, fy: 0.5 });
 });
 
-// The page side, on fake elements: finding a control again, putting media
-// back, and typing.
 const childSource = (await readFile(new URL("../peekflow/page-child.sys.mjs", import.meta.url), "utf8"))
   .replace(/^import .*$/m, "const setTimeout = (fn) => Promise.resolve().then(fn);").replace(/export /g, "");
 function childWith(doc, win = {}) {
@@ -373,7 +367,7 @@ test("Typed keys reach the focused field as text, Backspace deletes, other keys 
 
 test("A saved folder preview opens a child in its group and keeps the home tab unloaded", async () => {
   const start = source.indexOf("  async function follow(");
-  const code = source.slice(start, source.indexOf("  // Wheel and window-level", start));
+  const code = source.slice(start, source.indexOf("  const MODIFIERS = event => (event.ctrlKey ? 2 : 0) | (event.metaKey ? 8 : 0);", start));
   const group = {}, tab = { group, isConnected: true, userContextId: 3, hasAttribute: k => k === "zzgf-page-tab",
     linkedBrowser: { currentURI: { scheme: "https", spec: "https://example.org/" } } };
   const added = [], gBrowser = { tabs: [tab], addTab(href, options) { added.push({ href, options }); return {}; } };
@@ -427,7 +421,6 @@ test("A press meant for a video never reaches something else that came with the 
   }
 });
 
-// ---- the tab shown is the current tab in the list ------------------------------
 function listEnv() {
   const fake = (name, ...attrs) => {
     const a = new Map(attrs.map(k => [k, ""])), events = [];
@@ -444,7 +437,7 @@ function listEnv() {
     showView: (tab, view) => shown.push([tab.name, view]), endPreview: () => ctx.api.unmarkList(),
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: id => { if (timers[id - 1]) timers[id - 1].fn = null; } });
-  vm.runInContext(slice('  const VISUAL = "visuallyselected";', "  // The picture goes in Zen's page area") +
+  vm.runInContext(slice('  const VISUAL = "visuallyselected";', "  function previewHosts() {") +
     "\nthis.api = { markList, unmarkList, markAway, unpaint, rest, stopResting, resting: () => resting?.tab ?? null, marked: () => marked?.tab ?? null };", ctx);
   const fire = () => { const due = timers.splice(0); for (const t of due) t.fn?.(); };
   return { ctx, api: ctx.api, gBrowser, fake, timers, shown, selections, fire };
@@ -471,12 +464,10 @@ test("The tab shown takes the selected look in the list and the tab under the pi
 
 test("A tab Firefox paints selected while a last view shows is unpainted, and painted again at the end if its page is the one showing", () => {
   const e = listEnv(), a = e.fake("a", "visuallyselected"), next = e.fake("next", "selected"), b = e.fake("b", "pending");
-  // A switch from a to next still under way: a's page shows, next is selected.
   e.gBrowser._selected = next; e.gBrowser._switcher = { visibleTab: a };
   e.api.markList(b);
   assert.equal(a.state(), "", "the page still showing gives the look up too");
   assert.equal(next.state(), "selected zzpeek-away");
-  // The switch completes: Firefox paints next.
   e.gBrowser._switcher = { visibleTab: next };
   next.setAttribute("visuallyselected", ""); e.api.unpaint(next);
   assert.equal(next.state(), "selected zzpeek-away", "only the tab shown looks selected");
@@ -490,13 +481,12 @@ test("The tab shown keeps the look when it becomes the selected one; one it alre
   const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending");
   e.gBrowser._selected = a; e.gBrowser._switcher = { visibleTab: a };
   e.api.markList(b);
-  e.gBrowser.selectedTab = b;               // its picture was clicked: it loads
+  e.gBrowser.selectedTab = b;
   e.api.markAway();
   assert.equal(a.state(), "", "the old tab is simply not selected now");
   e.api.unmarkList();
   assert.equal(b.state(), "pending selected visuallyselected", "no flash back to the old tab while the page paints");
   assert.equal(a.state(), "");
-  // Zen can leave the paint state on a restored, unloaded pin.
   const pin = e.fake("pin", "pending", "visuallyselected");
   e.api.markList(pin); e.api.unmarkList();
   assert.equal(pin.state(), "pending visuallyselected");
@@ -509,7 +499,7 @@ test("A tab with no last view loads once the stepping rests on it; passing over 
   assert.equal(e.api.resting(), b);
   assert.equal(b.state(), "pending visuallyselected zzpeek-previewing", "the list shows where you are at once");
   assert.equal(e.timers.at(-1).ms, 220);
-  e.api.rest(c);                            // stepped on before the wait ended
+  e.api.rest(c);
   e.fire(); await flush();
   assert.deepEqual(e.selections, ["c"], "only the tab rested on is loaded");
   assert.equal(e.api.resting(), null);
@@ -519,7 +509,6 @@ test("A tab with no last view loads once the stepping rests on it; passing over 
 test("A picture on its way is waited for and shown instead of loading the tab", async () => {
   const e = listEnv(), a = e.fake("a", "selected", "visuallyselected"), b = e.fake("b", "pending"), view = { blob: {} };
   e.gBrowser._selected = a;
-  // Still being made: the tab unloaded a moment ago.
   let made; e.ctx.encoding.set(b, new Promise(resolve => { made = resolve; }));
   e.api.rest(b);
   e.fire(); await flush();
@@ -527,7 +516,6 @@ test("A picture on its way is waited for and shown instead of loading the tab", 
   made(view); await flush();
   assert.deepEqual(e.shown, [["b", view]]);
   assert.equal(e.api.resting(), null);
-  // Kept in the profile.
   const c = e.fake("c", "pending");
   e.ctx.saved = view;
   e.api.rest(c); await flush();
@@ -548,7 +536,6 @@ test("Stepping away ends the wait: nothing loads afterwards", async () => {
 test("A page says when it has drawn, however long the rest of its load takes", async () => {
   let ready, frames = 0;
   const doc = { readyState: "loading", addEventListener: (type, fn) => { if (type === "DOMContentLoaded") ready = fn; } };
-  // The fallbacks never fire here: only the page's own signals count.
   const ctx = vm.createContext({ JSWindowActorChild: class {}, Promise });
   vm.runInContext(childSource.replace("const setTimeout = (fn) => Promise.resolve().then(fn);", "const setTimeout = () => {};") + "\nthis.Child = ZzPeekPageChild;", ctx);
   const child = new ctx.Child();
@@ -583,32 +570,24 @@ test("Glassflow and Groupflow paint the tab shown as selected and the tab under 
     assert.equal(text.includes(":is([selected], [visuallyselected])"), false, `${name}: the selected tab under a picture is not the current one`);
     assert.equal(text.includes(":not([selected], [visuallyselected]"), false, name);
   }
-  // Same weight as before: the new parts sit in :where().
   assert.ok(glass.includes(":is(:is([selected]:not(:where([zzpeek-away])), [visuallyselected]):not([pending]), [multiselected], :where([zzpeek-previewing]))"));
   assert.ok(glass.includes(":not([selected]:not(:where([zzpeek-away])), [visuallyselected], [multiselected]):hover"));
-  // The tab shown is unloaded: the unloaded look (dimmed, grey icon) is not laid over the selected one.
   assert.equal(/\.tabbrowser-tab\[pending\](?:\[zen-essential\])?:where\(:not\(\[multiselected\]\)\)/.test(glass), false);
   assert.equal(/\[pending\]\[pinned\]:not\(\[zen-essential\], \[multiselected\]\)(?!:where\(:not\(\[zzpeek-previewing\]\)\))/.test(glass), false);
-  // Held in view in a scrolling folder, as the selected tab is.
   assert.match(group, /\.tabbrowser-tab:not\(\[split-view\]\):is\(\[selected\]:not\(:where\(\[zzpeek-away\]\)\), \[visuallyselected\]\),[^{]+\{\s*position: sticky !important;/);
   assert.equal(/outline/.test(peek.slice(peek.indexOf("The tab whose last view shows"))), false, "no second marker beside the selected look");
 });
 
-// Zen 1.27b Integrations: hovering a pinned or Essential tab that has an
-// integration, Zen cancels the preview panel's popupshowing, so no preview
-// opens and TabPreviewUpdated never fires. Peekflow yields: it adds nothing of
-// its own there, and the next preview on another tab is unaffected.
 const pinnedWithIntegration = () => ({ selected: true, pinned: true, linkedBrowser: {},
   hasAttribute: a => a === "zen-essential" || a === "zen-integrations-pill" });
 
 test("a preview Zen suppresses for an integration tab leaves nothing behind and the next preview works", async () => {
   const e = environment(), w = e.add();
   const integration = pinnedWithIntegration();
-  w.tabPanel.activate(integration);                 // Zen activates, then cancels popupshowing: no TabPreviewUpdated
+  w.tabPanel.activate(integration);
   assert.doesNotThrow(() => w.panel.fire("popuphidden"));
   w.pending.shift().resolve(true);
   await flush();
-  // Hovering an ordinary unloaded tab next: Zen fills the panel and fires its event.
   const ordinary = { selected: false, linkedBrowser: {}, hasAttribute: a => a === "pending" };
   w.tabPanel.activate(ordinary);
   w.panel.fire("TabPreviewUpdated");

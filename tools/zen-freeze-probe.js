@@ -1,7 +1,3 @@
-// Paste this complete IIFE into Zen's Browser Console. Capture starts immediately.
-// Reproduce sidebar/workspace lag, then move outside the sidebar for comparison.
-// Recording lasts 30 s; Stop + copy is optional.
-// Saves only the redacted report, never raw profiler data, in Downloads.
 (async () => {
   'use strict';
   const w = Services.wm.getMostRecentWindow('navigator:browser');
@@ -133,8 +129,6 @@
       const second = Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= report.elapsedMs ? Math.floor(elapsed / 1000) : -1; let stack = sample[thread.samples.schema.stack], category = 'Other', categoryResolved = false, categoryKnown = false;
       for (let depth = 0; Number.isInteger(stack) && depth < 128; depth++) {
         const entry = st.data[stack]; if (!entry) break; const id = entry[st.schema.frame], f = ft.data[id]; if (!f) break;
-        // Raw Gecko frames inherit a null category from their nearest ancestor.
-        // An explicit category ends that search even when its name is not exported.
         const categoryIndex = Number.isInteger(ft.schema.category) ? f[ft.schema.category] : null;
         if (!categoryResolved && categoryIndex != null) {
           categoryResolved = true;
@@ -165,8 +159,6 @@
     out.modLines = [...hits].sort((a, b) => b[1].samples - a[1].samples).slice(0, 40).map(([key, hit]) => { const [file, line] = key.split(':'); return { file, line: +line, samples: hit.samples, categories: hit.categories, samplesBySecond: [...hit.seconds] }; });
     out.truncated += Math.max(0, rows.length - 5000) + Math.max(0, hits.size - 40); return out;
   }
-  // activeConfiguration carries a unique nonmatching thread filter, so a later
-  // recording belongs to its owner and is never read or stopped by this probe.
   const ownsProfiler = () => attempt(() => !!profilerToken && profiler.IsActive() && profiler.activeConfiguration?.threads?.includes(profilerToken), false);
   try {
     profiler = Services.profiler;

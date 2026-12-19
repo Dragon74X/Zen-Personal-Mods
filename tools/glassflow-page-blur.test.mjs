@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 const source = await readFile(new URL('../glassflow/glassflow.uc.js', import.meta.url), 'utf8');
 const section = source.slice(source.indexOf('  const SHOWN ='), source.indexOf('  const APPEARANCE ='));
-const observer = source.slice(source.indexOf('  const prefVarObserver ='), source.indexOf('  // ---- keep the favicon'));
+const observer = source.slice(source.indexOf('  const prefVarObserver ='), source.indexOf("  const lastIcon = new WeakMap();"));
 const key = 'zzglass.sidebar.blur-transparent-pages';
 
 function setup(saved) {
@@ -52,7 +52,6 @@ function setup(saved) {
   services.addObserver('zzglass.', context.api.prefVarObserver);
   const notify = value => {
     prefs.set(key, value);
-    // Deliver already queued notifications even after an observer is removed.
     for (const { branch, o } of [...prefObservers]) if (key.startsWith(branch)) o.observe(null, null, key);
   };
   return { prefs, root, box, toolbox, frames, mutations, notify, api: context.api, browser, progress, timers, window,
@@ -192,15 +191,15 @@ test('A page still loading or still painting after its load is repainted under a
   const h = setup(false), stop = h.api.sidebarBackdrop(), listener = [...h.progress][0];
   const slide = type => { for (const fn of h.toolbox.listeners.get(type)) fn({ type, target: h.toolbox, propertyName: 'translate' }); };
   const repaints = () => h.box.writes.filter(k => k === 'zzg-repaint').length;
-  slide('transitionrun'); h.flush();                          // launch page
+  slide('transitionrun'); h.flush();
   const base = repaints();
-  listener.onStateChange(h.browser.selectedBrowser, { isTopLevel: true }, null, 0x40001);   // START | IS_NETWORK
+  listener.onStateChange(h.browser.selectedBrowser, { isTopLevel: true }, null, 0x40001);
   slide('transitionrun'); h.flush();
   assert.equal(repaints(), base + 1, 'opening while the page loads repaints it');
   listener.onLocationChange(h.browser.selectedBrowser, { isTopLevel: true });
   slide('transitionrun'); h.flush();
   assert.equal(repaints(), base + 2, 'and so does a move within the page');
-  listener.onStateChange(h.browser.selectedBrowser, { isTopLevel: true }, null, 0x40010);   // STOP | IS_NETWORK
+  listener.onStateChange(h.browser.selectedBrowser, { isTopLevel: true }, null, 0x40010);
   h.flush();
   assert.equal(repaints(), base + 3);
   assert.deepEqual([...h.timers.values()].map(t => t[1]), [400, 1500, 4000], 'three follow-ups as it settles');
@@ -215,11 +214,11 @@ test('A site changing page in place, and a finished tab switch, repaint an open 
   const h = setup(false), stop = h.api.sidebarBackdrop(), listener = [...h.progress][0];
   const repaints = () => h.box.writes.filter(k => k === 'zzg-repaint').length;
   h.flush(); const base = repaints();
-  listener.onLocationChange(h.browser.selectedBrowser, { isTopLevel: true }, null, {}, 1);   // same document (pushState)
+  listener.onLocationChange(h.browser.selectedBrowser, { isTopLevel: true }, null, {}, 1);
   h.flush();
   assert.equal(repaints(), base + 1, 'an in-place page change repaints at once');
   assert.equal(h.timers.size, 3, 'and as it settles');
-  listener.onLocationChange(h.browser.selectedBrowser, { isTopLevel: true }, null, {}, 0);   // a load: STATE_STOP repaints
+  listener.onLocationChange(h.browser.selectedBrowser, { isTopLevel: true }, null, {}, 0);
   h.flush();
   assert.equal(repaints(), base + 1);
   for (const fn of h.window.listeners.get('TabSwitchDone')) fn({});
@@ -254,13 +253,10 @@ test('Page blur uses only primitives WebRender draws, pads the page edges and ke
   const [svg] = h.root.children, [filter] = svg.children;
   const all = []; (function walk(e) { for (const c of e.children) { all.push(c); walk(c); } })(filter);
   const tags = new Set(all.map(e => e.tagName));
-  // gfx.webrender.svg-filter-effects.* defaults: anything else falls back to
-  // software, where remote pages went blank.
   for (const tag of tags) assert.ok(['feFlood', 'feGaussianBlur', 'feOffset', 'feMerge', 'feMergeNode', 'feComponentTransfer', 'feFuncA', 'feComposite'].includes(tag), tag);
   const byResult = name => all.find(e => e.getAttribute('result') === name);
   const num = (e, k) => Number(e.getAttribute(k));
   const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.01, `${message || ''} ${actual} vs ${expected}`);
-  // The mock panel fills the page, so it touches every edge: blur 15 reaches 45px.
   assert.deepEqual(['x', 'y', 'width', 'height'].map(k => num(filter, k)), [-45, -45, 390, 690]);
   assert.deepEqual(['dx', 'x', 'width'].map(k => num(byResult('pl'), k)), [-45, -45, 45]);
   assert.deepEqual(['dx', 'x', 'width'].map(k => num(byResult('pr'), k)), [45, 300, 45]);
@@ -269,7 +265,6 @@ test('Page blur uses only primitives WebRender draws, pads the page edges and ke
   assert.equal(byResult('pt').getAttribute('in'), 'px', 'top and bottom bands copy the widened page, corners included');
   assert.equal(byResult('b').getAttribute('in'), 'p');
   assert.equal(all.some(e => e.hasAttribute('edgeMode')), false, 'WebRender ignores edgeMode');
-  // Round 12px corner: 45-degree point 3.515px in; the cut passes 0.545 sigma in.
   near(num(byResult('fb'), 'stdDeviation'), 6.45);
   const fn = byResult('m').children[0];
   assert.equal(fn.tagName, 'feFuncA');
@@ -294,7 +289,6 @@ test('A page filter wiped with the box style is put back; another owner\'s filte
   h.api.syncPageBlur();
   const [queued, wiped] = [...h.mutations], current = () => h.box.style.getPropertyValue('filter');
   assert.equal(current(), 'brightness(0.9) url(#zzg-strip)');
-  // Zen's split view: gBrowser.tabbox.removeAttribute("style") on every tab switch.
   h.box.style.removeProperty('filter');
   wiped.callback();
   assert.equal(current(), 'url(#zzg-strip)', 'back before the next frame');
@@ -337,7 +331,5 @@ test('Window edge: the page stays square where the window rounds it', async () =
   const prefs = JSON.parse(await readFile(new URL('../glassflow/preferences.json', import.meta.url), 'utf8'));
   assert.equal(prefs.find(p => p.property === 'zzglass.corner.window-edge')?.defaultValue, true);
   const block = css.slice(css.indexOf('@media (-moz-pref("zzglass.corner.window-edge"))'));
-  // No gap, and page fullscreen: the two states where the page meets the
-  // window or screen edge. Three ids outrank an id-anchored !important rule.
   assert.match(block, /^@media[^{]+\{\s*:root:is\(\[zen-no-padding="true"\], \[inDOMFullscreen="true"\]\) #zen-main-app-wrapper :is\(#zen-appcontent-wrapper, #zen-tabbox-wrapper\):is\([^)]*#zzg-window-edge\) \{\s*border-radius: 0 !important;\s*\}/);
 });

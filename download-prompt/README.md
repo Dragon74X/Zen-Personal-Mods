@@ -1,62 +1,32 @@
 # Download Prompt
 
-Asks how to handle an existing filename when Firefox saves a download directly to its configured download folder.
+Asks what to do when a download's file name already exists in the downloads folder. Without the mod, Firefox saves the new file as `name(1).ext`.
 
-## Install
+## Behavior
 
-Add this URL in Sine:
+- Wraps `promptForSaveToFileAsync` of the browser's download dialog module (`HelperAppDlg.sys.mjs`).
+- Acts only when `browser.download.useDownloadDir` is on (downloads go straight to a folder) and the target file already exists in that folder. Otherwise Firefox's own handling runs.
+- In Ask me mode, shows a modal dialog in the browser window with the file name, folder, existing size, existing modified time and incoming size (when known).
+- Dialog buttons: Replace it, Keep both, Cancel. Escape cancels. Closing the window or waiting 120 seconds selects Keep both. Keep both is the default focus.
+- Replace saves over the existing file. Cancel cancels the download. Keep both falls through to Firefox's default naming.
+- If the browser's download code does not expose the expected method, the mod does not install.
 
-```
-https://github.com/Dragon74X/Zen-Personal-Mods/tree/main/download-prompt
-```
+## Settings
 
-Requires Sine script loading and `sine.allow-unsafe-js=true` for installation outside its store. Restart Zen after updating the bundled Sine update guard; that guard stays installed for the browser session.
+- When a download's name is already taken
+  - Ask me (default)
+  - Always replace the file
+  - Always keep both (Firefox's default behavior)
 
-## Choices
+## Console helpers
 
-| Choice | Behavior |
-|---|---|
-| Replace it | Returns the existing destination path to Firefox's download launcher. Firefox handles the file replacement. |
-| Keep both | Delegates to Firefox's original save handler, which selects a unique filename. |
-| Cancel | Returns a null destination to the launcher. |
+- `DownloadPrompt.status()` reports the setting, hook state and whether downloads save straight to a folder.
+- `DownloadPrompt.preview(name)` shows the dialog without downloading anything.
+- `DownloadPrompt.install()` reinstalls the hook.
+- `DownloadPrompt.log()` returns recent log lines.
 
-Focus starts on **Keep both**. Enter activates the focused button; Escape chooses **Cancel**, which stops the new download and leaves the existing file alone. An unanswered question chooses **Keep both** after 120 seconds. Closing the window displaying a question also chooses **Keep both**. Closing the window that installed the shared hook preserves questions displayed in other windows.
+## Files
 
-A second colliding download in the same window keeps both files. Other windows can display separate questions. The `zzdl.mode` setting selects Ask (`0`), Always replace (`1`), or Always keep both (`2`).
-
-## Scope
-
-The mod wraps `promptForSaveToFileAsync` from `resource://gre/modules/HelperAppDlg.sys.mjs`. It checks the preferred download directory, sanitizes the filename with the dialog's `getFinalLeafName`, and asks only when that target is an existing file.
-
-Forced save dialogs and `browser.download.useDownloadDir=false` use Firefox's original handler. Missing or unwritable directories also fall back to that handler. Download entry points that bypass this method are outside the hook's scope.
-
-The question is a labelled native HTML modal dialog appended to `document.body`, with a document-root fallback. Firefox contains keyboard focus and restores it on close. Its stylesheet uses Glassflow tokens with fallback values; inline positioning is applied if the stylesheet has not loaded.
-
-## Hook ownership and diagnostics
-
-The mod patches the prototype of the module's `nsUnknownContentTypeDialog` class. The download dialog component is an instance of that class, so its method lookup reaches the patch.
-
-Only a window that owns a patch removes it during cleanup. When that window retires, another loaded window can install the replacement. A method wrapped by another patch is left intact.
-
-Browser Console (`Ctrl+Shift+J`):
-
-```js
-DownloadPrompt.status()
-DownloadPrompt.log()
-DownloadPrompt.preview()
-DownloadPrompt.install()
-```
-
-`status()` reports whether the hook is installed and which window owns it, and the download-folder setting. These fields inspect JavaScript objects; they do not prove that a real download reached the hook. Repeated `preview()` calls resolve the previous preview before displaying another.
-
-## Verification
-
-Run `node --test tools/lifecycle.test.mjs` from the repository root for mocked lifecycle checks. Actual download behavior, file replacement, and styling require testing in Zen.
-
-## License
-
-MIT
-
-## October 2026 update
-
-Existing-file collisions show known file size and modified time, plus expected incoming size when available. Keep both retains initial focus; native replacement, cancellation, and concurrent download handling remain unchanged. No hashing, directory scan, or speculative second download is added.
+- `download-prompt.uc.js` holds the logic.
+- `userChrome.css` styles the dialog.
+- `sine-update-guard.sys.mjs` is loaded first by Sine.

@@ -1,46 +1,12 @@
-/* ============================================================
-   Glassflow Library -- Zen's Library space cards (Zen 1.24b and later).
-
-   The cards hold clones of each space's tab strip. Glassflow's tab glass
-   and Groupflow's folder styling already reach those clones; this styles
-   the cards around them. Cards sit on the window background, a smooth
-   gradient, so a backdrop blur would have nothing to blur: the glass here
-   is a translucent fill, a rim and a sheen. Rim and sheen use Glassflow's
-   tokens when it is installed, with matching fallbacks.
-
-   Since 1.24 Zen paints a card's gradient on a child, Zen's generic
-   background (.zen-library-space-background: the gradient on its ::before
-   and ::after, the grain on .zen-browser-grain), and gives that child the
-   card's shadow and a fixed 14px radius. In compact mode the child is also
-   a toolbar background: an opaque base colour, and with Zen's acrylic
-   sidebar switch a 42px backdrop blur (1.24.1b adds an 80% tint to it;
-   Glassflow lays its own acrylic on every toolbar background). Behind the
-   card is the window background, so that blur only blurs the card's own
-   fill and a smooth gradient, once per card, and the tint and base hide the
-   fill. The fill owns the card's translucency, so the child keeps only the
-   space's gradient and grain.
-
-   Bottom to top:
-     the card's own background   Card fill
-     Zen's background child      the space's gradient and grain, at Space
-                                 gradient opacity
-     ::before                    Zen's shadow (Card shadow) and the sheen
-     the card's contents         (the header's hover pill is at this layer)
-     ::after                     the rim
-   ============================================================ */
-
 zen-library .zen-library-spaces {
   --zen-library-space-width: var(--zzlib-card-width, 242px) !important;
   --zen-library-space-gap: var(--zzlib-card-gap, 24px) !important;
 }
 
 zen-library .zen-library-space {
-  /* Zen leaves the card itself unpainted; the fill lets the window show through. */
   background: color-mix(in srgb, var(--zen-branding-bg) var(--zzlib-card-fill, 70%), transparent) !important;
   border-radius: var(--zzlib-card-radius, 14px) !important;
 
-  /* The space's own gradient and grain, at the chosen strength. The class
-     pair outranks Glassflow's acrylic on every compact toolbar background. */
   & > .zen-library-space-background.zen-browser-generic-background {
     z-index: -2 !important;
     opacity: var(--zzlib-card-gradient, 1) !important;
@@ -51,8 +17,6 @@ zen-library .zen-library-space {
     &::before, &::after { border-radius: inherit !important; }
   }
 
-  /* Zen's shadow, off the gradient so it does not fade with it, and the
-     sheen, above the gradient and below everything on the card. */
   &::before {
     content: "";
     position: absolute;
@@ -98,10 +62,6 @@ zen-library .zen-library-space-header {
   }
 }
 
-/* The rim is drawn above the card's layers but never takes the pointer.
-   It replaces the 1px outline Zen draws inside compact-mode cards. Glassflow
-   writes the pointer direction on the card in variables that do not
-   inherit, so the rim takes them explicitly. */
 @media (-moz-pref("zzlib.card.rim")) {
   zen-library .zen-library-space::after {
     --zzg-follow-angle: inherit; --zzg-follow-ring-x: inherit; --zzg-follow-ring-y: inherit;
@@ -110,7 +70,7 @@ zen-library .zen-library-space-header {
     inset: 0;
     z-index: 1;
     border-radius: inherit;
-    corner-shape: inherit;          /* Zen's squircle, where it is on */
+    corner-shape: inherit;
     pointer-events: none;
     box-shadow:
       inset calc(cos(var(--zzg-follow-angle, 90deg)) * 1px) calc(sin(var(--zzg-follow-angle, 90deg)) * 1px) 0 var(--zzg-rim-top, rgb(255 255 255 / 0.42)),
@@ -120,13 +80,6 @@ zen-library .zen-library-space-header {
   zen-library .zen-library-space > .zen-library-space-background::after { outline: none !important; }
 }
 
-/* ============================================================
-   Floating Library. Zen slides the Library in on the tab bar's side and
-   moves the page, the toasts and the sidebar out of its way; the script
-   leaves those where they are and sets zzlib-float to the side it floats
-   on, plus the slide in and out. The panel takes Zen's window background,
-   as it now sits over the page rather than beside it.
-   ============================================================ */
 zen-library[zzlib-float] {
   top: var(--zzlib-float-gap, 10px) !important;
   bottom: var(--zzlib-float-gap, 10px) !important;
@@ -154,12 +107,6 @@ zen-library[zzlib-float="centre"] {
   & #zen-library-panel { flex-direction: row !important; }
 }
 
-/* ============================================================
-   Recent downloads: the list that rises above the Library button.
-   Which of them show, and on hover or click, is the script's; how many
-   (Zen builds four, the script adds older ones above), their order, their
-   size and the box behind them are here.
-   ============================================================ */
 @media (-moz-pref("zzlib.stack.count", 1)) { #zen-library-download-list > :nth-last-child(n + 2 of :not([hidden])) { display: none !important; } }
 @media (-moz-pref("zzlib.stack.count", 2)) { #zen-library-download-list > :nth-last-child(n + 3 of :not([hidden])) { display: none !important; } }
 @media (-moz-pref("zzlib.stack.count", 3)) { #zen-library-download-list > :nth-last-child(n + 4 of :not([hidden])) { display: none !important; } }
@@ -168,8 +115,6 @@ zen-library[zzlib-float="centre"] {
   #zen-library-download-list { flex-direction: column-reverse !important; }
 }
 
-/* Size scales Zen's row: 52px tall, a 20px picture drawn at twice its size,
-   11pt and 9pt text. At 1 every value is Zen's own. */
 #zen-library-download-list .zen-library-download-list-download {
   --zzlib-s: var(--zzlib-stack-size, 1);
   height: calc(52px * var(--zzlib-s)) !important;
@@ -184,30 +129,24 @@ zen-library[zzlib-float="centre"] {
     height: calc(25px * var(--zzlib-s)) !important;
   }
   :root[zen-sidebar-expanded="true"] & .zen-library-download-badge {
-    /* The picture is drawn at twice its box; keep its outer edge where Zen has it. */
     margin-inline: calc(8px + 10px * (var(--zzlib-s) - 1)) calc(20px + 10px * (var(--zzlib-s) - 1)) !important;
   }
   & .zen-library-download-list-title { font-size: calc(11pt * var(--zzlib-s)) !important; }
   & .zen-library-download-list-subtitle { font-size: calc(9pt * var(--zzlib-s)) !important; }
 }
 
-/* While the list is up it sits above everything else in the sidebar. */
 #zen-sidebar-foot-buttons[zen-library-stack-open],
 :root:has(#TabsToolbar-customization-target[zen-library-stack-closing]) #zen-sidebar-foot-buttons {
   z-index: 100 !important;
 }
 
-/* One box behind them all. It fades in with the list. With Glassflow it is
-   glass: its overlay fill and blur, one layer, so no tab shows between the
-   rows. Without, it is solid, Zen's window colour, over the tab list Zen
-   fades out. */
 @media (-moz-pref("zzlib.stack.box")) {
   #zen-sidebar-foot-buttons #zen-library-download-list {
     padding: 6px !important;
     bottom: calc(100% + 6px) !important;
 
     &::before {
-      --zzg-follow-ring-x: inherit; --zzg-follow-ring-y: inherit;   /* written on the list */
+      --zzg-follow-ring-x: inherit; --zzg-follow-ring-y: inherit;
       content: "";
       position: absolute;
       inset: 0;
@@ -215,7 +154,7 @@ zen-library[zzlib-float="centre"] {
       background: var(--zzg-ov-downloads-fill, var(--zen-main-browser-background, light-dark(rgb(235 235 235), rgb(27 27 27))));
       backdrop-filter: var(--zzg-ov-downloads, none);
       box-shadow: inset var(--zzg-follow-ring-x, 0px) var(--zzg-follow-ring-y, 0px) 0 1px var(--zzg-rim-all, rgb(255 255 255 / 0.1)), 0 8px 24px rgb(0 0 0 / 0.22);
-      /* Badge progress lives on a sibling; it never reaches this backing. */
+
       opacity: 0;
       transition: opacity var(--zen-library-open-duration) var(--zen-library-open-easing);
       pointer-events: auto;

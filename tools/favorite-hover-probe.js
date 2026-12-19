@@ -1,9 +1,3 @@
-// Favorite (Essentials) hover probe: does a Favorite's icon move on hover, and
-// which stylesheet rule moves it? Paste into the Browser Console (Ctrl+Shift+J)
-// and leave the window alone. It starts at once, hover-locks up to four
-// Favorites (a synthetic CSS state), records Favorites the mouse crosses in the
-// first 6 s (optional), restores every lock, stops within 15 s (zzFavStop()
-// stops early) and copies the report. No page titles or addresses are reported.
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms)), locked = new Set(), real = [], t0 = Date.now(); let done = false;
   const r = e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(n => +n.toFixed(2)); };

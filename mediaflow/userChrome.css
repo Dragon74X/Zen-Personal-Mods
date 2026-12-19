@@ -1,12 +1,3 @@
-/* ============================================================
-   Mediaflow -- Zen's music bar.
-
-   The media player is a card at the bottom of the sidebar. Zen shows its
-   title row and progress bar only while it is hovered, floating them up
-   over the tabs.
-   Its colour and the glass behind it are Glassflow's (Overlays section).
-   ============================================================ */
-
 @media (-moz-pref("zzmedia.bar.always-expanded")) {
   #zen-media-controls-toolbar .zen-media-card .show-on-hover {
     max-height: 50px !important;
@@ -16,14 +7,11 @@
     transform: none !important;
     pointer-events: auto !important;
   }
-  /* Zen's own exceptions to the padding above. */
+
   #zen-media-controls-toolbar .zen-media-card .zen-media-info-container { padding-inline-end: 0 !important; }
   #zen-media-controls-toolbar .zen-media-card .zen-media-progress-hbox { padding-top: 0 !important; }
 }
 
-/* Keep native bar geometry: Arc also changes the toolbar to 120px with a
-   -10px margin and collapses the control row until hover. All three move
-   the preview's anchor even when the title/progress padding stays fixed. */
 @media (-moz-pref("zzmedia.bar.still-on-hover")), (-moz-pref("zzmedia.bar.always-expanded")) {
   #navigator-toolbox #zen-media-controls-toolbar {
     height: calc(var(--zen-media-collapsed-height, 2.5rem) + var(--zen-media-stack-peek, 8px) * var(--zen-media-stack-behind, 0)) !important;
@@ -39,9 +27,6 @@
   }
 }
 
-/* Wait before expanding: the rows (and the stacked cards) start rising only
-   after the pointer has stayed a moment; leaving drops them at once. The
-   delay comes from mediaflow.uc.js, which also holds the preview's grow. */
 #zen-media-controls-toolbar:hover :is(.show-on-hover, .zen-media-card) {
   transition-delay: var(--zzmf-hover-delay, 0s) !important;
 }
@@ -58,14 +43,11 @@
 @media (-moz-pref("zzmedia.bar.hide-notes")) {
   #zen-media-controls-toolbar .zen-media-notes { display: none !important; }
 }
-/* Nothing left to show: hide the player entirely. */
+
 @media (-moz-pref("zzmedia.bar.hide-info")) and (-moz-pref("zzmedia.bar.hide-progress")) and (-moz-pref("zzmedia.bar.hide-controls")) {
   #zen-media-controls-toolbar { display: none !important; }
 }
 
-/* The Library's recent-downloads list rises over the bottom of the sidebar,
-   where the video preview sits. The preview is drawn above the whole window,
-   so nothing in the sidebar can cover it: it steps aside while the list is up. */
 :root:has(#zen-sidebar-foot-buttons[zen-library-stack-open], #TabsToolbar-customization-target[zen-library-stack-closing]) :is(#zen-sidebar-pip-container, #zen-sidebar-pip-caption) {
   opacity: 0 !important;
   pointer-events: none !important;

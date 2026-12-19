@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Measure a local probe ZIP without extracting it. Requires Pillow, like zen-smoke.
-
-python3 tools/analyze-native-blur.py /path/to/capture.zip > /path/to/analysis.json
-python3 tools/analyze-native-blur.py --self-test
-No upload. Output omits user paths, dates, window/process IDs and graphics data.
-Metrics describe captured samples; they do not certify smoothness or freshness.
-"""
 import io
 import json
 from pathlib import Path
@@ -14,7 +7,6 @@ import sys
 import zipfile
 
 from PIL import Image, ImageChops, ImageStat
-
 
 def metrics(image):
     image = image.convert('RGB')
@@ -28,14 +20,12 @@ def metrics(image):
             'edgeOverMean':round(edge/max(mean, 1), 4),
             'redMinusBlue255':round(rgb[0]-rgb[2], 4)}
 
-
 def compare(a, b):
     if a.size != b.size:
         return {'sameSize':False}
     delta = ImageChops.difference(a.convert('RGB'), b.convert('RGB'))
     return {'sameSize':True, 'identical':not any(v[1] for v in delta.getextrema()),
             'meanAbsoluteRGB255':round(statistics.mean(ImageStat.Stat(delta).mean), 4)}
-
 
 def analyze(path):
     with zipfile.ZipFile(path) as archive:
@@ -88,7 +78,6 @@ def analyze(path):
                 out['nativeNudgeSettled'].append({'right':c['right'],'page':c['page'],
                     **compare(picture(f"{c['id']:02d}-sidebar.png"),picture(f"{peer['id']:02d}-sidebar.png"))})
         return out
-
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--self-test']:

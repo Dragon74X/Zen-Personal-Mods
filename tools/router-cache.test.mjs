@@ -1,5 +1,3 @@
-// Tab Router's profile cache: clearing history and forgetting a site reach
-// the file once per process; nothing is saved while history is off.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

@@ -1,10 +1,6 @@
-// On-demand report shared by the Tools menu and tools/check.js. No sampling unless requested.
 export async function collectReport(W, { timedMedia = false } = {}) {
   const P = Services.prefs;
   const TYPE = { 0: "unset", 32: "string", 64: "int", 128: "bool" };
-  // Values and errors stay readable without what could name the user: a
-  // url()'s target and web addresses are removed, and other paths (a profile
-  // path names the Windows user, spaces and all) shrink to their file name.
   const strip = value => String(value).replace(/url\([^)]*\)/gi, "url()")
     .replace(/\b(?:https?|wss?|ftp):\/\/[^\s'"`()]*/gi, "<address>")
     .replace(/[^\s'"`()\\/]*[\\/](?:[^'"`\\/\n]*[\\/])*[^\s'"`()\\/]*/g, path => path.split(/[\\/]/).pop());
@@ -22,9 +18,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
     ["zz-peekflow",     "Peekflow",     null],
   ];
 
-  // What a declared pref type should be stored as. A dropdown is only an int
-  // when its declaration says value:"number"; without that Sine stores the
-  // chosen option as a string and every numeric -moz-pref() stops matching.
   const wantType = (pref) =>
     pref.type === "checkbox" ? "bool"
     : pref.type === "dropdown" ? (pref.value === "number" ? "int" : "string")
@@ -41,8 +34,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
     } catch (e) { return { type: t, value: "ERROR " + strip(e) }; }
   };
 
-  // Sine uses OR at the row level, AND inside an unlabelled nested group,
-  // and typed false/0/"" defaults for unset dependencies.
   function conditionsPass(conditions, operator = "AND") {
     const rows = Array.isArray(conditions) ? conditions : [conditions];
     if (!rows.length) return true;
@@ -94,9 +85,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
                     "zz-zen-turbo":"__zzturboInstance" }[id]];
     if (id !== "zz-mediaflow") out.injected = gen ? `yes${gen.generation ? ` (generation ${gen.generation})` : ""}` : "no marker -- old version or never injected";
 
-    // The version actually on disk. Settings that exist in the repository but
-    // not here mean Sine has not pulled the update -- which looks exactly like
-    // a broken feature, and is the first thing to rule out.
     try {
       const t = await fetch(`chrome://sine/content/${id}/theme.json`);
       out.installedVersion = (await t.json())?.version ?? "(none)";
@@ -129,7 +117,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
 
       if (pref.conditions) {
         try {
-          // Rows on another page of a paged menu are hidden by design.
           if (!JSON.stringify(pref.conditions).includes('.ui.page"') &&
               !conditionsPass(pref.conditions, pref.operator || "OR")) {
             out.hiddenRows.push(`${pref.property} hidden: ${pref.operator || "OR"} ${JSON.stringify(pref.conditions)}`);
@@ -137,8 +124,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
         } catch (e) { out.problems.push(`${pref.property}: cannot evaluate visibility: ${strip(e)}`); }
       }
     }
-    // Named explicitly: if one of these is absent the installed copy predates
-    // the feature, and no amount of looking in the panel will find it.
     const EXPECT = {
       "zz-groupflow": ["zzgroup.icon-rules"],
       "zz-tab-router": ["zzrouter.media-subgroups", "zzrouter.section-icons", "zzrouter.auto-path-mode"],
@@ -151,16 +136,12 @@ export async function collectReport(W, { timedMedia = false } = {}) {
         : "present";
     }
 
-    // Live state of the creator/avatar pipeline: counts only, never contents.
     try {
       if (id === "zz-tab-router" && W.TabRouter?.pictureCounts) {
         out.creators = W.TabRouter.pictureCounts();
       }
     } catch (e) { out.problems.push(`live state: ${strip(e)}`); }
 
-    // Sine finds a conditional row by its id or property; a separator with
-    // conditions and neither makes its panel builder throw, and every row
-    // after it vanishes. Checked here so it cannot recur.
     for (const pref of prefs) {
       if (pref?.type === "separator" && pref.conditions && !pref.id && !pref.property) out.problems.push(`separator "${pref.label}" has conditions: rows after it will not render`);
     }
@@ -176,7 +157,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
     report.mods[name] = out;
   }
 
-  // Live state: what each mod is doing in this window right now.
   async function state(w) {
     const d = w.document, P = Services.prefs, cs = (e, p) => e ? w.getComputedStyle(e, p) : null;
     const wait = ms => new Promise(r => w.setTimeout(r, ms));
@@ -204,7 +184,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
     out.ourPrefs = prefs("zz");
     out.otherModPrefs = prefs("arc", "btr", "uc.", "mod.", "superpins", "sine.");
 
-    // Glassflow: the sidebar panel's blur, its edge shade and the glass on overlays.
     const tb = d.getElementById("titlebar"), shade = cs(tb, "::after");
     const panel = d.querySelector("#navigator-toolbox .zen-toolbar-background, #zen-toolbar-background");
     const filter = sel => { const e = d.querySelector(sel); return e ? strip(cs(e).backdropFilter) : "absent"; };
@@ -223,9 +202,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
       rows: d.querySelectorAll("#zen-library-download-list > :not([hidden])").length,
     };
     const bar = d.getElementById("zen-media-controls-toolbar");
-    // The music bar and video preview over 15 seconds: position, size,
-    // transform and opacity whenever one changes, and which attributes
-    // changed. No text or style values are read.
     if (timedMedia) {
       console.log("Recording the music bar for 15 seconds: switch away from the playing video's tab now, then point at the preview.");
       const pipEl = () => d.getElementById("zen-sidebar-pip-container"), t0 = w.performance.now();
@@ -247,8 +223,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
       out.mediaTrace = { columns: "top height width transform opacity", frames, changes };
     }
 
-    // Mediaflow and Zen's media bar. If Zen has a playing tab but no card, it
-    // is asked once to make one, to tell a missed start from a broken bar.
     const Z = w.gZenMediaController, ws = w.gZenWorkspaces?.activeWorkspace;
     const tabs = [...d.querySelectorAll(".tabbrowser-tab:not(zen-library *)")];
     const cards = () => [...(bar?.querySelectorAll(".zen-media-card") ?? [])].map(c => ({ hidden: c.hidden, hiding: c.getAttribute("zen-hiding"), playing: c.classList.contains("playing"), h: Math.round(c.getBoundingClientRect().height) }));
@@ -259,7 +233,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
       bar: bar && { hidden: bar.hidden, display: cs(bar).display, opacity: cs(bar).opacity, box: box(bar), cards: cards() },
       playingTabs: playing.length,
       mediaflow: { source: !!w.ZzMediaflowController?.getActiveBC?.(), preview: pip && { display: cs(pip).display, box: box(pip) } } };
-    // Tab Unloader: why each loaded background tab is kept, without names.
     const T = w.TabUnloader, now = Date.now(), st = T ? T.status() : [];
     const count = a => a.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {});
     out.unloader = T ? { settings: T.settings(), anchors: Object.keys(T.anchors()).length, verdicts: count(st.map(s => s.verdict.replace(/^idle \d+s/, "idle"))),
@@ -273,7 +246,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
     try { out.turbo = (({ packs, unknownPrefs, hoverWarmup, warmupRequests }) => ({ packs, unknownPrefs, hoverWarmup, warmupRequests }))(w.ZenTurbo.status()); } catch {}
     try { out.downloadPrompt = (({ setting, hook }) => ({ setting, hook }))(w.DownloadPrompt.status()); } catch {}
 
-    // Only counts: arbitrary console text can contain page/file identifiers.
     out.consoleErrors = (Services.console.getMessageArray() || []).filter(m => m instanceof Ci.nsIScriptError).length;
     return out;
   }

@@ -4,8 +4,6 @@ const SLOW_FRAME_RATIO = 1.5;
 const FAST_FRAME_RATIO = 0.5;
 const SLOW_FRAMES_BEFORE_DOWNGRADE = 3;
 const FAST_FRAMES_BEFORE_UPGRADE = 30;
-// Keepalive re-tick when a frame never comes back (tab throttled, video not
-// ready, capture threw). Keeps the loop alive at ~2fps instead of dead.
 const SAFETY_TICK_MS = 500;
 const CAPTION_TICK_MS = 50;
 
@@ -46,10 +44,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
       case "ZenPiP:Frame": {
         if (!this._isShownSource(controller)) return;
 
-        // Deliberately no tick restart here: frames only exist in response to
-        // ticks, so a stray in-flight frame arriving after capture is stopped
-        // must not resurrect the loop while the mirror is hidden. Still draw
-        // it — it's the freshest frame we have.
         try {
           controller.drawFrame(msg.data);
         } catch (e) {
@@ -88,9 +82,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
             controller.setCaption("");
           }
         }
-        // The page has already torn its source down, processing state
-        // included, before telling us, so nothing is sent back: a reply
-        // arriving after a quick resume would act on the resumed video.
         this._dropSource(controller);
         break;
       }
@@ -98,13 +89,11 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     }
   }
 
-  // Only the source the preview shows may draw into it or steer it.
   _isShownSource(controller) {
     return !!controller?.isSource(this.browsingContext.id, this) &&
       controller.getActiveBC()?.id === this.browsingContext.id;
   }
 
-  // Neither clock outlives the source, and the preview lets it go.
   _dropSource(controller) {
     this._captionsActive = false;
     this._stopTicking();
@@ -113,7 +102,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     }
   }
 
-  // A source that is already ticking keeps its loop and adapted quality.
   _startTicking(win) {
     if (this._tickScheduled && this._timerWindow === win) return;
     this._stopTicking();
@@ -159,8 +147,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     return this._timerWindow?.performance?.now?.() ?? Date.now();
   }
 
-  // The pref names the best tier the adaptive controller may use; under load
-  // it can still downgrade below it, and recovery climbs back up to it.
   _prefQualityIndex() {
     let label = "360";
     try {
@@ -221,8 +207,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
   }
 
   _scheduleNextTick() {
-    // The pending-timer check keeps this a single chain: a stale frame from a
-    // pre-restart tick must not fork a second tick loop.
     if (!this._tickScheduled || this._nextTickTimer) return;
     const win = this._timerWindow || this.browsingContext?.topChromeWindow;
     if (!win) return;
@@ -251,11 +235,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     this._safetyWin = null;
   }
 
-  // Each timer is cleared on the window that created it. The window is looked
-  // up again on every call, and ZenWindowSync can move this tab's browser to
-  // another window in between: clearing there missed the real 20Hz caption
-  // clock (which then ran on, with another added at each activation) and could
-  // cancel an unrelated timer that shared its id.
   _startCaptionClock() {
     const win = this._timerWindow || this.browsingContext?.topChromeWindow;
     if (this._captionTimer && this._captionWin?.closed) this._captionTimer = null;
@@ -312,7 +291,6 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     this._timerWindow = null;
   }
 
-  // The child went with this actor, so nothing is sent to it.
   didDestroy() {
     this._dropSource(this.browsingContext?.topChromeWindow?.ZzMediaflowController);
   }

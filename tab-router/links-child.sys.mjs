@@ -1,37 +1,24 @@
-// Tab Router: switch to an already open page instead of opening a copy.
-// Runs in each page's top frame. Only a real click on a link is considered:
-// back/forward, reloads, form submissions, redirects and script navigation
-// never pass through here. Holding Alt opens a copy as usual.
 const OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
 const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
 
-// Same page: address without #anchor, tracking parameters, www. or a
-// trailing slash. Groupflow's folder pages use the same rule.
 export function pageKey(url) {
   try {
     const u = new URL(url);
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
     let host = u.hostname.toLowerCase().replace(/\.$/, "").replace(/^(www|m)\./, ""), path = u.pathname.replace(/%[0-9a-f]{2}/gi, e => e.toUpperCase());
     let drop = TRACKING;
-    // One video, however its link was written: youtu.be/ID, /watch?v=ID with a start time.
     if (host === "youtu.be") { host = "youtube.com"; const id = path.slice(1); path = "/watch"; if (id) u.searchParams.set("v", id); }
     if (host === "youtube.com" || host === "music.youtube.com") drop = YOUTUBE_NOISE;
     const query = [...u.searchParams].filter(([k]) => !drop.test(k)).sort(([a, x], [b, y]) => a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0);
     const search = query.length ? "?" + new URLSearchParams(query).toString() : "";
-    // Hash-based applications put the destination path after #/ or #!/.
     const route = /^#!?\//.test(u.hash) ? u.hash : "";
     return host + (u.port ? ":" + u.port : "") + (path.replace(/\/+$/, "") || "") + search + route;
   } catch { return null; }
 }
 
-// Who made this page, read from the page itself when Tab Router asks: works
-// for any site, signed in or age-gated, with no request of its own. Only
-// inert markup is read (structured data, meta and link tags); every value is
-// bounded here and checked again by the parent, which treats it as untrusted.
 const MAX = 500;
 const text = value => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, MAX) : "";
-// Structured data gives a value, or a list of them.
 const first = value => [].concat(value || [])[0];
 function authorsFromJSON(node, out, types, depth = 0) {
   if (!node || typeof node !== "object" || depth > 6 || out.length > 8) return;
@@ -83,9 +70,6 @@ function readMeta(doc) {
   };
 }
 
-// Zen's own link clicks (Glance, split view and, from 1.25, Little Zen) each
-// use a modifier set chosen in its settings, e.g. "alt" or "ctrl+alt". A click
-// holding exactly one of those sets belongs to Zen, whichever actor hears it first.
 const ZEN_LINK_ACTIONS = ["zen.glance.activation-method", "zen.splitView.link-activation-method",
   "zen.little-window.link-activation-method"];
 const MODIFIERS = ["ctrl", "alt", "shift", "meta"];
@@ -107,9 +91,6 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     try { return this.document ? readMeta(this.document) : null; } catch { return null; }
   }
   handleEvent(event) {
-    // Middle-clicks never reach this listener; Tab Router checks them in the
-    // parent, where Firefox opens the new tab, before the tab exists. Alt
-    // opens a deliberate copy and Shift a new window.
     if (!event.isTrusted || event.defaultPrevented || event.button !== 0 || event.altKey || event.shiftKey) return;
     if ((event.ctrlKey || event.metaKey) && zenTakesClick(event)) return;
     const link = event.composedPath().find(node =>
@@ -117,21 +98,17 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     if (!link || link.hasAttribute("download")) return;
     if (this.document.sandboxFlags || this.browsingContext.sandboxFlags) return;
     const target = (link.target || this.document.querySelector?.("base[target]")?.target || "_self").toLowerCase();
-    // Named frames/windows and explicit opener relationships belong to Firefox.
     if (!["_self", "_blank", "_top", "_parent"].includes(target) ||
         link.relList?.contains("opener") ||
         (link.hasAttribute("ping") && Services.prefs.getBoolPref("browser.send_pings", false))) return;
     const href = link.href, key = pageKey(href);
-    if (!key || key === pageKey(this.document.documentURI)) return;   // same page, #anchor or not a web page
+    if (!key || key === pageKey(this.document.documentURI)) return;
     const attrs = this.browsingContext.originAttributes || {};
-    // A private window's pages are listed apart ("p" keys): a link here only
-    // ever matches a page open in the same kind of window.
     const ctx = (attrs.privateBrowsingId ? "p" : "") + (attrs.userContextId || 0);
     const any = (attrs.privateBrowsingId ? "p" : "") + "*";
     const newTab = event.ctrlKey || event.metaKey || target === "_blank";
     let open = null, pageTabs = null;
     try { open = Services.cpmm.sharedData.get(OPEN_PAGES); pageTabs = Services.cpmm.sharedData.get(PAGE_TABS); } catch {}
-    // Open in this container, or in any other.
     let name;
     if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`${any}|${key}`)) name = "ZzRouter:SwitchTo";
     else if (!newTab && pageTabs?.has?.(this.browsingContext.browserId)) name = "ZzRouter:OpenFromPage";
@@ -145,7 +122,7 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
         referrerInfo: E10SUtils.serializeReferrerInfo(referrer),
         background: newTab && (event.ctrlKey || event.metaKey ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)
           : Services.prefs.getBoolPref("browser.tabs.loadDivertedInBackground", false)) });
-    } catch { return; }   // Actor teardown leaves the original event with Firefox.
+    } catch { return; }
     event.preventDefault();
     event.stopImmediatePropagation();
   }

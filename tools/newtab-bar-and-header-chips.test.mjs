@@ -8,16 +8,13 @@ const groupflow = await readFile(new URL("../groupflow/groupflow.uc.js", import.
 const groupCss = await readFile(new URL("../groupflow/userChrome.css", import.meta.url), "utf8");
 const slice = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
-// ---- Tab Router: Zen's new-tab address bar ---------------------------------------
 function newTabEnv({ overridden = true, on = true, field = true } = {}) {
   const calls = [];
-  // Firefox's AboutNewTab: a getter over a private field.
   const page = { get newTabURLOverridden() { return field ? this._newTabURLOverridden : overridden; } };
   if (field) page._newTabURLOverridden = overridden;
   const native = function (...args) {
     calls.push({ args, sawOverride: page.newTabURLOverridden, self: this });
     if (args[0] === "throw") throw new Error("boom");
-    // Zen 1.25b: the address bar opens only when nothing replaced the new-tab page.
     return !page.newTabURLOverridden;
   };
   const manager = { handleNewTab: native };
@@ -54,7 +51,6 @@ test("Tab Router puts its new-tab handler on Zen's manager and takes it off agai
   assert.match(router, /if \(uiManager\?\.handleNewTab === handleNewTab\) \{\s*delete uiManager\.handleNewTab;/);
 });
 
-// ---- Groupflow: a folder's name and the marks after it ---------------------------
 function headerEnv(rows, { glow = true, collapsed = false } = {}) {
   const el = () => {
     const kids = [], style = new Map();
@@ -62,7 +58,6 @@ function headerEnv(rows, { glow = true, collapsed = false } = {}) {
       style: { getPropertyValue: k => style.get(k) ?? "", setProperty: (k, v) => style.set(k, String(v)), removeProperty: k => style.delete(k) },
       addEventListener() {}, appendChild(child) { kids.push(child); child.parent = this; },
       remove() { const list = this.parent?.children; if (list) list.splice(list.indexOf(this), 1); },
-      // As wide as its counts: 14px a figure, hidden halves take none.
       getBoundingClientRect() { return { width: kids.filter(k => !k.hidden).reduce((w, k) => w + 10 + k.textContent.length * 7, 0) }; } };
   };
   const header = el();
@@ -98,8 +93,6 @@ test("The folder's name is told how much room the out-of-view chip takes, and ge
 });
 
 test("A folder's name ends before the dot, the chip and the count badge instead of running under them", () => {
-  // The dot's room outweighs the header's own "no padding" rule (it lost to it:
-  // the dot sat on the name's last letter).
   const weight = selector => {
     const plain = selector.replace(/:is\(#navigator-toolbox, \.zen-library-space-tabs\)/, "#navigator-toolbox").replace(/:is\(tab-group:not\(\[split-view-group\]\), zen-folder\)/, "tab-group:not([split-view-group])");
     return [(plain.match(/#[\w-]+/g) || []).length, (plain.match(/\.[\w-]+|\[[^\]]+\]|:root|:has|:hover/g) || []).length];
@@ -108,10 +101,8 @@ test("A folder's name ends before the dot, the chip and the count badge instead 
   const dotRoom = ':root:root #navigator-toolbox :is(tab-group:not([split-view-group]), zen-folder)[zzgf-has-unseen] > .tab-group-label-container > .tab-group-label.tab-group-label';
   assert.ok(groupCss.includes(noPadding + " {") && groupCss.includes(dotRoom + " {\n    padding-inline-end: 13px !important;"));
   assert.ok(weight(dotRoom)[1] > weight(noPadding)[1], `${weight(dotRoom)} over ${weight(noPadding)}`);
-  // The chip: the name stops short of it; the count badge sits beside it.
   assert.match(groupCss, /\.tab-group-label-container\.tab-group-label-container:has\(> \.zzgf-out\) > \.tab-group-label \{\s*max-width: calc\(100% - var\(--zzgf-out-room, 34px\)\) !important;/);
   assert.match(groupCss, /:has\(> \.zzgf-out\) > \.zzgf-count \{\s*inset-inline-end: calc\(8px \+ var\(--zzgf-out-room, 34px\)\);/);
-  // The count badge, while it shows: solid, and the name stops short of it too.
   assert.match(groupCss, /background: color-mix\(in srgb, currentColor 14%, Canvas\);/);
   assert.match(groupCss, /:has\(> \.zzgf-count:hover\) > \.tab-group-label \{\s*max-width: calc\(100% - var\(--zzgf-out-room, 0px\) - \(var\(--zzgf-count-len, 4\) \* 6\.5px \+ 18px\)\) !important;/);
   assert.match(groupflow, /header\.style\.setProperty\("--zzgf-count-len", figures\.length\);/);

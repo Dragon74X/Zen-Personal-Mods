@@ -1,4 +1,3 @@
-# Run with Windows PowerShell 5.1 or pwsh. No desktop capture or user data.
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'native-blur-probe.js')
 $worker = [regex]::Match($source, 'const capturePS = String.raw`([\s\S]*?)`;').Groups[1].Value
@@ -7,8 +6,6 @@ $tokens = $null; $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($worker, [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 
-# Execute the shipped scale/ROI/occlusion code. Only Win32 calls are substituted;
-# this catches PowerShell expression semantics that the JS mock cannot exercise.
 $start = $ast.Find({ param($n)
     $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$sx'
 }, $true).Extent.StartOffset
@@ -76,7 +73,6 @@ function Expect-Rejection([string]$Expected) {
     }
     throw "Expected capture refusal: $Expected"
 }
-# Every sampled corner and the center must still reject an occluding window.
 for ($i=0; $i -lt 5; $i++) {
     [BlurWindow]::OccludedAt = $i
     Expect-Rejection 'occluded'
@@ -93,7 +89,6 @@ Expect-Rejection 'scale mismatch'
 $client.R = 9600; $client.B = 5400
 Expect-Rejection 'scale mismatch'
 
-# Exercise the shipped per-request error journal, not a reimplementation.
 $captureCatch = $ast.Find({ param($n)
     $n -is [System.Management.Automation.Language.CatchClauseAst] -and $n.Body.Extent.Text.Contains('$answer.error=')
 }, $true)
@@ -104,8 +99,6 @@ if ($answer.error -ne 'synthetic failure' -or $answer.failure.stage -ne $stage -
     !$answer.failure.id -or $answer.failure.line -lt 1) { throw 'Worker failure lost its stage, identifier or line' }
 Write-Output "PowerShell $($PSVersionTable.PSVersion): 5 coordinate cases, 9 refusal cases and error-journal check passed; Win32 substituted, no pixel claim."
 
-# Execute the shipped identity gate. Missing titles must omit captures, then
-# recover only after process, marker and previously authenticated HWND agree.
 $identityStart = $ast.Find({ param($n)
     $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$stage' -and $n.Right.Extent.Text -eq "'verify-window'"
 }, $true).Extent.StartOffset

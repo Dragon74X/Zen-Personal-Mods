@@ -1,26 +1,10 @@
 #!/usr/bin/env python3
-"""Hover in real Zen chrome: Favorites (Essentials) keep their icon in place,
-and a regular tab's close X grows in on the icon's resting slot.
-
-python tools/zen1241-iconflow-hover.py --zen /path/to/zen [--root /path/to/mods]
-Disposable profile only; never touches a user profile. Requires Pillow, like
-zen-smoke.py. Loads every suite mod plus the captured Arc 2.0 Essentials unload
-button rule, the theme case that shows a minus on a Favorite. Zen 1.24.1 gives
-that minus position: relative, which outranks the theme's own position, so it
-took a slot and pushed the Favorite's icon aside. Zen 1.24.1 also draws the
-close X as two line pseudo-elements, which Glassflow scales in (the target
-keeps its size; earlier Zen's X is the target itself). :hover locks and WebDriver
-pointer moves are synthetic input; they do not certify physical input or
-Windows compositor pixels.
-"""
 import argparse, contextlib, json, os, runpy, socket, subprocess, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 M = runpy.run_path(str(ROOT / 'tools/zen-smoke.py'))['Marionette']
 MODS = ['glassflow', 'groupflow', 'iconflow', 'glassflow-library', 'download-prompt', 'tab-router', 'tab-unloader', 'mediaflow']
-# Captured from YashjitPal/Arc-2.0 49674d5, modules/chrome/tab-styles.css
-# (Add *unload button* to Essentials, pref arc-essentials-unload-button).
 ARC_ESSENTIALS = '''
 .tab-close-button, .tab-reset-button { border-radius: calc(var(--arc-border-radius, 12px) - 4px) !important; transition: opacity 0.25s ease-out !important; }
 .tabbrowser-tab:hover .tab-reset-button { opacity: 0.4 !important; }
@@ -99,7 +83,6 @@ CONFIG = r'''return (async () => {
  return out;
 })();'''
 
-
 CLOSE = r'''return (async () => {
  const c = favCase, out = [];
  for (const set of [0, 4]) {
@@ -120,11 +103,8 @@ CLOSE = r'''return (async () => {
  return out;
 })();'''
 
-
 @contextlib.contextmanager
 def suite(zen, root, out, sheets=()):
-    """Disposable profile with every suite mod at its defaults; yields Marionette.
-    `sheets` are extra user sheets (path, text) registered after the mods."""
     with tempfile.TemporaryDirectory(prefix='zen-iconflow-1241-') as d:
         profile = Path(d); folder = profile / 'chrome/sine-mods'; folder.mkdir(parents=True)
         out.mkdir(parents=True, exist_ok=True)
@@ -159,7 +139,6 @@ def suite(zen, root, out, sheets=()):
                 for script in theme['scripts']:
                     if script.endswith('.uc.js'):
                         m.script('Services.scriptloader.loadSubScript(' + json.dumps('chrome://sine/content/' + theme['id'] + '/' + script) + ',window);return true;')
-            # Extra sheets come last, so ties in specificity go to them.
             uris = []
             for name, text in sheets:
                 (profile / name).write_text(text); uris.append((profile / name).as_uri())
@@ -170,7 +149,6 @@ def suite(zen, root, out, sheets=()):
             proc.terminate()
             try: proc.wait(timeout=5)
             except subprocess.TimeoutExpired: proc.kill(); proc.wait()
-
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -190,14 +168,11 @@ def main():
                 m.call('WebDriver:PerformActions', {'actions': [{'type': 'pointer', 'id': 'hover-mouse', 'parameters': {'pointerType': 'mouse'}, 'actions': actions}]})
             try:
                 pointer([{'type': 'pointerMove', 'duration': 0, 'x': 900, 'y': 600}])
-                # Regular tab close X, with Glassflow's defaults (motion on, X under the
-                # icon), while the sidebar is still in its initial expanded layout.
                 result['close'] = m.script(CLOSE)
                 for sidebar in ['expanded', 'collapsed']:
                     for icon_set, name in SETS.items():
                         values = json.dumps({'sidebar': sidebar, 'set': icon_set, 'name': name})
                         result['configs'].append(m.script(CONFIG.replace('VALUES', values)))
-                # Pixels: the Morph minus contributes paint inside the theme's button.
                 m.script("Services.prefs.setBoolPref('zen.view.sidebar-expanded',true);document.documentElement.setAttribute('zen-sidebar-expanded','true');Services.prefs.setIntPref('zzicon.set',4);return true;"); time.sleep(.7)
                 m.script("InspectorUtils.addPseudoClassLock(favCase.loaded,':hover');return true;"); time.sleep(.5)
                 from PIL import ImageChops
@@ -212,14 +187,11 @@ def main():
                 changed = sum(ImageChops.difference(*crops).convert('L').histogram()[25:])
                 result['morphMinusPixels'] = changed
                 m.script("favCase.ok('Morph minus is visible inside the Favorite button',%d>=4,%d);return true;" % (changed, changed))
-                # WebDriver pointer onto the Favorite. Tolerance covers Glassflow's
-                # one-device-pixel alignment; the reported shift was 12px.
                 time.sleep(.4)
                 t = m.script("favCase.rest=favCase.center(favCase.loaded);const b=favCase.loaded.getBoundingClientRect();return [b.x,b.y,b.width,b.height];")
                 pointer([{'type': 'pointerMove', 'duration': 120, 'x': round(t[0] + t[2] / 2), 'y': round(t[1] + t[3] / 2)}]); time.sleep(.8)
                 result['pointer'] = m.script("const c=favCase,now=c.center(c.loaded),s=getComputedStyle(c.loaded.querySelector('.tab-reset-button'));c.ok('pointer hovers the Favorite',c.loaded.matches(':hover'));c.ok('pointer hover keeps the Favorite icon in place',c.moved(c.rest,now)<=1.01,{rest:c.rest,now});c.ok('pointer hover shows the out-of-flow minus',s.display!=='none'&&s.position==='absolute',[s.display,s.position]);return {rest:c.rest,now,display:s.display,position:s.position};")
                 pointer([{'type': 'pointerMove', 'duration': 0, 'x': 900, 'y': 600}]); time.sleep(.5)
-                # Without the theme, Zen keeps the Favorite minus hidden.
                 m.script('Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService).unregisterSheet(Services.io.newURI(' + json.dumps(fixture) + '),1);return true;'); time.sleep(.4)
                 result['stock'] = m.script('''return (async()=>{const c=favCase,rest=c.center(c.loaded);InspectorUtils.addPseudoClassLock(c.loaded,':hover');await c.wait(450);
                   const now=c.center(c.loaded),d=getComputedStyle(c.loaded.querySelector('.tab-reset-button')).display;InspectorUtils.removePseudoClassLock(c.loaded,':hover');
@@ -234,7 +206,6 @@ def main():
             failures = result['summary']['failures']
             assert not failures, json.dumps(failures, indent=1)
             print(f"PASS {result['summary']['checks']} hover checks", flush=True)
-
 
 if __name__ == '__main__':
     main()

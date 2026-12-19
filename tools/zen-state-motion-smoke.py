@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-"""Real Zen state paint/motion/actions check in a disposable profile (Pillow).
-Uses production sheets/scripts and native tabs. No user profile access.
-"""
 import argparse, json, runpy, socket, subprocess, tempfile, time, hashlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -59,8 +56,6 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
               return {tab:motionTab.getBoundingClientRect().toJSON(),header:motionGroup.labelContainerElement.outerHTML};
             })();''')
             (OUT/'setup.json').write_text(json.dumps(setup,indent=2));print('SETUP',setup['tab'],flush=True)
-            # Zen 1.24 moves a title vertically when its sublabel appears. Keep
-            # that native transition live during our horizontal click settle.
             if m.script("return Services.vc.compare(Services.appinfo.version,'1.24b')>=0;"):
                 native_title=m.script('''return (async()=>{
                   const label=motionTab.querySelector('.tab-label');
@@ -79,16 +74,13 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
                 assert abs(native_title['shown']['y']-native_title['before']['y']+6)<.02,native_title
                 assert abs(native_title['hidden']['y']-native_title['before']['y'])<.02,native_title
                 assert abs(native_title['shown']['x']-native_title['before']['x'])<.02,native_title
-            # Captured Arc whole-tab scale must not compose with image growth.
             m.script("window.arcTabFixture=Services.io.newURI('data:text/css,'+encodeURIComponent('.tabbrowser-tab:hover{transform:scale(1.03)}'));Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService).loadAndRegisterSheet(arcTabFixture,1);InspectorUtils.addPseudoClassLock(motionTab,':hover');return true;")
             assert m.script('return getComputedStyle(motionTab).transform;')=='none'
-            # Native dragging uses inline transforms; closing is also released.
             for attribute,target in [('movingtab','gBrowser.tabContainer'),('closing','motionTab')]:
                 value=m.script(target+".setAttribute('"+attribute+"','true');motionTab.style.transform='translateX(12px)';return getComputedStyle(motionTab).transform;")
                 assert value=='matrix(1, 0, 0, 1, 12, 0)',(attribute,value)
                 m.script(target+".removeAttribute('"+attribute+"');motionTab.style.removeProperty('transform');return true;")
             m.script("InspectorUtils.removePseudoClassLock(motionTab,':hover');return true;")
-            # Basic rims must paint with Detailed rim control off (the regression).
             rim_pixels=[]
             for state in ['selected','unselected','hover','pending']:
                 m.script("Services.prefs.setBoolPref('zzglass.edges.enabled',false);gBrowser.selectedTab="+('motionTab' if state=='selected' else 'motionOutside')+";motionTab.toggleAttribute('pending',"+json.dumps(state=='pending')+");InspectorUtils."+('add' if state=='hover' else 'remove')+"PseudoClassLock(motionTab,':hover');return true;")
@@ -123,9 +115,8 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
             (OUT/'motion.json').write_text(json.dumps(results,indent=2));print('MOTION',[(r['profile'],r['moved'],r['settled']) for r in results['profiles']],flush=True)
             for row in results['profiles']:
                 assert row['before']['image'] != row['during']['image'] != row['after']['image'], row
-                assert row['moved']!=row['rest'] and row['settled']==row['rest'] and row['boxStable'] and row['iconStable'],row  # the jiggle rides on the label's resting translate (the hover slide)
-            assert results['reduced']['translate']==results['reduced']['idle'] and results['reduced']['animations']==0,results['reduced']  # no jiggle: the title stays at its resting translate
-            # Freeze actual CSS transitions for repeatable before/mid/after pixels.
+                assert row['moved']!=row['rest'] and row['settled']==row['rest'] and row['boxStable'] and row['iconStable'],row
+            assert results['reduced']['translate']==results['reduced']['idle'] and results['reduced']['animations']==0,results['reduced']
             m.script("Services.prefs.setIntPref('zzglass.motion.profile',1);gBrowser.selectedTab=motionOutside;InspectorUtils.removePseudoClassLock(motionTab,':hover');return true;");time.sleep(.65)
             box=m.script("return motionTab.querySelector('.tab-background').getBoundingClientRect().toJSON();")
             def pixels(name):
@@ -139,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
             assert len(set(hover_hashes))==3,hover_hashes
             assert close_before==m.script("return motionTab.querySelector('.tab-close-button').getBoundingClientRect().toJSON();"),'Close target moved'
             repeat=m.script("return (async()=>{const label=motionTab.querySelector('.tab-label'),rest=getComputedStyle(label).translate;gBrowser.selectedTab=motionTab;await motionPause(30);gBrowser.selectedTab=motionOutside;gBrowser.selectedTab=motionTab;await motionPause(500);return {rest,settled:getComputedStyle(label).translate};})();")
-            assert repeat['settled']==repeat['rest'],repeat  # a quick reselect lands back on the resting (hover-slid) translate
+            assert repeat['settled']==repeat['rest'],repeat
             light_hashes=[]
             for light in range(4):
                 m.script(f"Services.prefs.setIntPref('zzglass.motion.light',{light});return true;");time.sleep(.65)

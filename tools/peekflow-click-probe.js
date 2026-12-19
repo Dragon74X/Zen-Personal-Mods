@@ -1,13 +1,3 @@
-// Peekflow click probe. Paste into the Browser Console (Ctrl+Shift+J) and press
-// Enter. It starts at once and needs no setup:
-//   1. picks an unloaded tab in this window and shows it by its last view;
-//   2. clicks the middle of the picture through Windows itself (the pointer
-//      moves there for a moment);
-//   3. shows it again and waits up to 15 s for one real click on the picture;
-// then puts the tab back as it was (unloaded, your tab selected) and copies a
-// report to the clipboard ("Copied" in the console). It records what is under
-// the pointer, which events arrive, versions, settings and errors; it sends
-// nothing anywhere.
 (async () => {
   const report = { probe: "peekflow-click 1", at: new Date().toISOString(), steps: {} };
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -74,10 +64,8 @@
     target = gBrowser.visibleTabs.find(t => !t.selected && !t.pinned && !t.hasAttribute("zen-essential") && (t.hasAttribute("pending") || t.hasAttribute("discarded")));
     if (!target) { report.error = "No unloaded tab is shown in this window. Unload one (right-click a tab, Unload Tab) and run this again."; return; }
     report.target = { label: (target.label || "").slice(0, 40), hasView: null };
-    // 1) the picture, and a click through Windows itself
     report.steps.shown = !!win.Peekflow?.previewSwitch?.(target);
     await wait(900);
-    // Peekflow 1.7 and later: a tab with no last view loads instead (nothing to click).
     if (!overlay() && !state().unloaded) { loadedByUs = true; report.steps.loadedInstead = true; }
     report.steps.layers = layers();
     seen.length = 0;
@@ -88,7 +76,6 @@
       loadedByUs = !state().unloaded;
     }
     await putBack();
-    // 2) a real click by you
     if (win.Peekflow?.previewSwitch?.(target)) {
       await wait(700);
       const label = overlay()?.querySelector(".zzpeek-switch-label");

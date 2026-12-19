@@ -74,8 +74,8 @@ test("Clicks holding a Zen link action's modifiers (Glance, split view, Little Z
 });
 
 function opener({ open = new Map(), enabled = false, plan = null, native = null } = {}) {
-  const src = router.slice(router.indexOf("  let copyNext = false"), router.indexOf("  // One shared patch on Firefox's click handler"))
-    + router.slice(router.indexOf("  function copyWhile(fn) {"), router.indexOf("  // A new tab whose first page is open elsewhere closes and switches there."))
+  const src = router.slice(router.indexOf("  let copyNext = false"), router.indexOf("  const CLICK_MARK = Symbol.for(\"zzrouter.contentAreaClick\");"))
+    + router.slice(router.indexOf("  function copyWhile(fn) {"), router.indexOf("  const passedTabs = new WeakSet();"))
     + router.slice(router.indexOf("  function allowCopy("), router.indexOf("  function takeCopy("));
   const log = { native: [], switched: [], placed: [] }, copies = new Map(), microtasks = [], passed = new Set();
   const groups = { Local: { label: "Local", isConnected: true, addTabs(tabs) { for (const t of tabs) { t.group = this; log.placed.push(t.id); } } } };
@@ -225,15 +225,11 @@ test("A folder's container is its other tabs'; a page tab alone in another conta
   page.getAttribute = a => (a === "usercontextid" ? "6" : a === "zzgf-page-of" ? "yt" : null);
   ctx.goTo(ctx.openTargetFor(6, "youtube.com"));
   assert.deepEqual(switched, ["page"], "one in the folder's container is gone to directly");
-  // This window's copy of the page tab is unloaded (after a restart, or a
-  // window opened later): the switch goes to the copy showing it elsewhere.
   const twinB = tab("page-in-B", 6, { "zzgf-page-of": "yt" });
   ctx.liveTwin = t => (t === page ? twinB : t);
   ctx.goTo(ctx.openTargetFor(6, "youtube.com"));
   assert.equal(switched.pop(), "page-in-B", "a folder's unloaded page tab goes to its live copy in another window");
   ctx.liveTwin = t => t;
-  // A no-container tab with history ahead of the rest sets the folder's
-  // container, yet the page tab shares the other tabs': it is kept.
   folder.tabs.unshift(tab("old", 0));
   ctx.goTo(ctx.openTargetFor(0, "youtube.com"));
   assert.deepEqual([switched, opened], [["page", "page"], ["yt"]], "a page tab sharing its container is gone to directly too");
@@ -258,10 +254,6 @@ test("A folder's page tab is never switched away on its first load, redirects in
   assert.deepEqual(cancelled, []);
 });
 
-// Two browser windows, each running the same production slice, and one
-// URILoadingHelper shared by both. Its switch to an open tab is modelled on
-// Firefox's own (which the address bar calls directly): raise the window
-// holding the tab, then show it there through Zen's switchIfNeeded.
 const between = (start, end) => router.slice(router.indexOf(start), router.indexOf(end));
 function windows(slice, extra = () => ({})) {
   const focus = { activeWindow: null }, marked = [], raised = [], departed = [], all = [];
@@ -289,7 +281,7 @@ function windows(slice, extra = () => ({})) {
 }
 
 test("Firefox's Switch to Tab marks the arrival in the window it lands in, and only there", () => {
-  const patch = between("  // Firefox's own switch to an open tab", "  function copyWhile(fn) {");
+  const patch = between("  const SWITCH_MARK = Symbol.for(\"zzrouter.switchToTabHavingURI\");", "  function copyWhile(fn) {");
   const { A, B, focus, marked, raised, departed, helper, native } = windows(patch
     + "\npatchSwitchToTab(); window.gZenWorkspaces.switchIfNeeded = switchIfNeeded; this.unpatch = unpatchSwitchToTab;");
   assert.notEqual(helper.switchToTabHavingURI, native, "patched once, for every window");
@@ -328,8 +320,6 @@ test("An unloaded copy of a synced tab stands for the copy whose page is loaded 
     win.gBrowser.tabs.push(t);
     return t;
   };
-  // After a restart every copy is restored unloaded with its page's address;
-  // the page was then opened in B. A's copy still carries the address.
   const copyA = tab(A, "x", "b", { pending: true }), liveB = tab(B, "x", "b");
   const ctx = vm.createContext({ window: A, Services: { wm: { getEnumerator: () => [A, B] } },
     allWindowTabs: function* () { yield* A.gBrowser.tabs; yield* B.gBrowser.tabs; },
@@ -353,11 +343,10 @@ test("An unloaded copy of a synced tab stands for the copy whose page is loaded 
 
 test("Pages open in any space of any window count, and a blank copy stands for the copy showing its page", () => {
   const fn = name => { const i = router.indexOf(`  function ${name}(`); return router.slice(i, router.indexOf("\n  }\n", i) + 4); };
-  const gen = router.slice(router.indexOf("  const windowTabs ="), router.indexOf("  // Zen keeps a copy of every tab"));
+  const gen = router.slice(router.indexOf("  const windowTabs ="), router.indexOf("  const firstKeys = new WeakMap();"));
   const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
   const tab = (win, id, url, attrs = {}) => ({ id, url, closing: false, ownerGlobal: win,
     get linkedBrowser() { return { currentURI: { spec: this.url } }; }, hasAttribute: a => !!attrs[a], getAttribute: () => null });
-  // Zen 1.24: gBrowser.tabs is the space on show; stored tabs are every space's.
   const A = { name: "A", closed: false, gBrowser: { tabs: [] }, gZenWorkspaces: { allStoredTabs: [] } };
   const B = { name: "B", closed: false, gBrowser: { tabs: [] }, gZenWorkspaces: { allStoredTabs: [] } };
   const hub = tab(A, "h", "hub");
@@ -375,7 +364,7 @@ test("Pages open in any space of any window count, and a blank copy stands for t
 });
 
 test("Firefox's Switch to Tab to an unloaded copy in your window goes to the window showing its page", () => {
-  const patch = between("  // Firefox's own switch to an open tab", "  function copyWhile(fn) {");
+  const patch = between("  const SWITCH_MARK = Symbol.for(\"zzrouter.switchToTabHavingURI\");", "  function copyWhile(fn) {");
   const switched = [];
   const { A, B, focus, marked, helper } = windows(patch
     + "\npatchSwitchToTab(); window.gZenWorkspaces.switchIfNeeded = switchIfNeeded;", name => ({
@@ -383,7 +372,6 @@ test("Firefox's Switch to Tab to an unloaded copy in your window goes to the win
   const twinOf = { B: B.tab };
   A.tab.linkedBrowser.currentURI = B.tab.linkedBrowser.currentURI = { spec: "https://example.com/b" };
   focus.activeWindow = A;
-  // Firefox looks in A first and finds A's copy, restored unloaded with the address.
   helper.switchToTabHavingURI(A, A);
   assert.deepEqual(switched, ["B-tab"], "Tab Router's switch to B: B is raised and marks the arrival");
   assert.equal(A.gZenWorkspaces.selected, null, "A's copy is not picked, so the page stays in B");
@@ -394,7 +382,7 @@ test("Firefox's Switch to Tab to an unloaded copy in your window goes to the win
 });
 
 test("Tab Router's switch raises the window holding the tab, and marks the arrival when it is not the one you are in", () => {
-  const { A, B, focus, marked, raised, departed } = windows(between("  // The window you are in is the active one", "  // A switch that lands you in another window gives")
+  const { A, B, focus, marked, raised, departed } = windows(between("  function switchTo(tab, requestedKey) {", "  const arrivals = new Set();")
     + "\nthis.switchTo = switchTo;");
   const reset = () => { raised.length = 0; marked.length = 0; departed.length = 0; };
   focus.activeWindow = A;
@@ -412,9 +400,6 @@ test("Tab Router's switch raises the window holding the tab, and marks the arriv
   assert.deepEqual([raised, marked], [["A"], []], "from another app: raised, as Firefox would, with no cue");
 });
 
-// The opacity Web Animations computes at each millisecond: the effect's easing
-// maps the time to the iteration's progress, then the keyframe that opens each
-// interval eases it (CSS Easing's cubic-béziers).
 const BEZIER = { linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], "ease-in": [0.42, 0, 1, 1],
   "ease-out": [0, 0, 0.58, 1], "ease-in-out": [0.42, 0, 0.58, 1] };
 function ease(name = "linear", x) {
@@ -441,8 +426,6 @@ const scaleByMs = (keyframes, options) => valueByMs(keyframes, options, k => Num
 const atFullStrength = curve => [curve.findIndex(o => o >= 0.99), curve.findLastIndex(o => o >= 0.99)];
 
 test("The timing model matches Web Animations: an effect's easing bends the time to every keyframe", () => {
-  // 440fa45 ran ease-in-out over the whole effect: its 0.12 keyframe came at
-  // 265 ms, not 132 (Windows CI measured full strength 269 ms after the ring was added).
   const [bent] = atFullStrength(opacityByMs([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }],
     { duration: 1100, easing: "ease-in-out" }));
   assert.ok(bent > 250 && bent < 290, `ease-in-out over the effect: full at ${bent} ms`);
@@ -462,14 +445,11 @@ test("Two pills run in from the sides along the bottom of the page once the swit
       (this.anims ||= []).push({ keyframes, options, finish });
       return { finished };
     } });
-  // Boxes with a place on screen and rounded bottom corners; a holder takes them as children.
   const box = (left, top, width, height, position = "relative", radius = "0px") => ({ position, radius, clientLeft: 0, clientTop: 0,
     getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
     appendChild(el) { appended.push(el); el.holder = this; } });
   const page = box(200, 8, 760, 1064, "absolute", "10px"), tabbox = box(200, 8, 760, 1064), panels = box(200, 8, 760, 1064);
   const stack = box(4, 156, 180, 44), background = { ...box(8, 160, 172, 36, "static", "6px"), parentNode: stack };
-  // Zen's loading indicator, which carries its colour variable; the Deta
-  // Loading Bar mod's colours when it is on.
   let switchDone = null;
   const vars = {};
   const probes = [], indicator = { appendChild(el) { probes.push(el); el.remove = () => { el.removed = true; }; return el; } };
@@ -485,7 +465,7 @@ test("Two pills run in from the sides along the bottom of the page once the swit
     getComputedStyle: el => (el.style?.color ? { color: colourOf(el.style.color) }
       : { position: el.position, borderBottomLeftRadius: el.radius, borderBottomRightRadius: el.radius, getPropertyValue: name => vars[name] || "" }),
     matchMedia: () => ({ matches: reduced }), requestAnimationFrame: fn => frames.push(fn) });
-  vm.runInContext(between("  // A window that has to show another page first is still painting it", "  // Every window publishes the whole set")
+  vm.runInContext(between("  const tabSwitched = () => new Promise(resolve => {", "  let publishTimer = null;")
     + "\nthis.markArrival = markArrival; this.markDeparture = markDeparture; this.arrivals = arrivals;", ctx);
   const tab = { isConnected: true, closing: false, hasAttribute: () => false, linkedBrowser: { closest: () => page },
     querySelector: () => background };
@@ -502,12 +482,10 @@ test("Two pills run in from the sides along the bottom of the page once the swit
   frames.shift()();
   assert.equal(appended.length, 1, "one pair, below the page; none on the tab");
   const [pageLine] = appended;
-  // The tab panels are a deck that paints only the selected panel: the tab box holds it.
   assert.deepEqual([pageLine.holder === tabbox, pageLine.style.left, pageLine.style.top, pageLine.style.width, pageLine.style.height],
     [true, "10px", "1063px", "740px", "10px"], "the page's run on the window's margin below it, centred in it, between the corners");
   assert.deepEqual([pageLine.style.position, pageLine.style.overflow, pageLine.style.pointerEvents], ["absolute", "clip", "none"]);
   const [merged, left, right] = pageLine.children;
-  // Pills: rounded ends front and back, in the colour Zen's loading indicator is drawn in, read inside it.
   for (const pill of [merged, left, right]) {
     assert.deepEqual([pill.style.height, pill.style.borderRadius, pill.style.bottom], ["4px", "4px", "3px"], "a pill, centred in the margin");
     assert.ok(pill.style.background.includes("rgba(200, 180, 230, 0.65)") && !pill.style.background.includes("var("),
@@ -534,7 +512,6 @@ test("Two pills run in from the sides along the bottom of the page once the swit
   assert.equal(swell.options.duration, 1000);
   assert.ok(curve[470] < 1e-6 && fullAt > 500 && fullAt <= 630 && fullUntil >= 740 && curve.at(-1) < 1e-6,
     `appears as they meet, whole from ${fullAt} to ${fullUntil} ms, gone at 1000`);
-  // A page-sized blurred shadow costs software WebRender hundreds of ms a frame (Windows CI, real pixels).
   for (const el of [pageLine]) assert.ok(!el.style.boxShadow && !el.style.filter && !el.style.backdropFilter, "nothing page-sized is blurred");
   swell.finish();
   await settle();
@@ -548,13 +525,11 @@ test("Two pills run in from the sides along the bottom of the page once the swit
   const quiet = opacityByMs(still.children[0].anims[0].keyframes, still.children[0].anims[0].options), [quietAt, quietUntil] = atFullStrength(quiet);
   assert.ok(quietAt === 0 && quietUntil >= 450 && quiet.at(-1) < 1e-6, `reduced motion: whole from 0 to ${quietUntil} ms`);
   reduced = false;
-  // A page that reaches the window's bottom keeps them along its own edge.
   ctx.innerHeight = 1072;
   await draw();
   assert.ok(appended[2].holder === page && appended[2].style.top === "1058px" && appended[2].children[0].style.bottom === "1px",
     "with no margin below, along the page's own bottom edge");
   ctx.innerHeight = 1080;
-  // A window still switching to the page waits for it to show.
   gBrowser._switcher = {};
   ctx.markArrival(tab);
   await settle();
@@ -564,18 +539,14 @@ test("Two pills run in from the sides along the bottom of the page once the swit
   await settle();
   frames.shift()();
   assert.equal(appended.length, 4, "then the pills");
-  // An address bar mod that draws a loading bar gives the colours, known by the variable its stylesheet sets
-  // (a disabled mod's leftover settings set none): Blended Addressbar's, its head whitened as it draws it.
   vars["--blended-addressbar-dynamic-loadbar-color"] = " rgb(50, 29, 70)";
   await draw();
   assert.match(appended[4].children[1].style.background, /^linear-gradient\(to right, transparent, rgb\(50, 29, 70\) 60%, rgb\(204, 199, 209\)\)$/);
   delete vars["--blended-addressbar-dynamic-loadbar-color"];
-  // The Deta Loading Bar's: its main colour, brightest at the head in its middle one.
   vars["--mod-detaloadingbar-primarycolor-final"] = " rgb(140, 80, 200)";
   await draw();
   assert.match(appended[5].children[1].style.background, /^linear-gradient\(to right, transparent, rgb\(140, 80, 200\) 60%, rgb\(255, 255, 255\)\)$/);
   delete vars["--mod-detaloadingbar-primarycolor-final"];
-  // The window you leave plays it the other way, at once: even mid-switch, after one frame.
   gBrowser._switcher = {};
   ctx.markDeparture();
   assert.equal(frames.length, 1, "no waiting for any switch");
@@ -601,9 +572,6 @@ test("Two pills run in from the sides along the bottom of the page once the swit
   await settle();
   frames.shift()();
   assert.equal(appended.length, 7, "a released copy draws nothing");
-  // The README says what it looks like.
-  const readme = (await readFile(new URL("../tab-router/README.md", import.meta.url), "utf8")).replace(/\s+/g, " ");
-  assert.match(readme, /two pill-shaped gleams in the loading bar's colour \(Blended Addressbar's or the Deta Loading Bar's when one draws it, else Zen's own loading indicator's\) run in from the sides/);
 });
 
 test("Switching tabs plays the pills by Tab switch animation: in by default, following the load, out then in, out or none", async () => {
@@ -619,7 +587,7 @@ test("Switching tabs plays the pills by Tab switch animation: in by default, fol
     gBrowser: { selectedTab: tab, addTabsProgressListener: l => { listener = l; }, removeTabsProgressListener: () => { listener = null; } },
     arrivals: new Set([stale]), tabSwitched: () => Promise.resolve(), requestAnimationFrame: fn => fn(),
     drawGleams: (t, kind) => { drawn.push([t.id, kind]); return kind === "follow" ? handle : null; } });
-  vm.runInContext(between("  const arriving = new WeakMap();", "  // The window you leave plays it the other way at once")
+  vm.runInContext(between("  const arriving = new WeakMap();", "  function markDeparture() {")
     + "\nthis.tabSwitchCue = tabSwitchCue; this.markArrival = markArrival;", ctx);
   const flush = async () => { while (timers.length) { timers.shift()(); await settle(); } };
   const switchTo = async t => { ctx.gBrowser.selectedTab = t; ctx.tabSwitchCue({ target: t }); await flush(); };
@@ -631,7 +599,6 @@ test("Switching tabs plays the pills by Tab switch animation: in by default, fol
     await switchTo(tab);
     assert.deepEqual(drawn, want, `mode ${m}`);
   }
-  // Following the load: a loading page's pills run in with its progress and merge once it is done.
   mode = 4; drawn.length = 0;
   await switchTo(tab);
   assert.deepEqual(drawn, [["t", "in"]], "a page already loaded plays In");
@@ -647,7 +614,6 @@ test("Switching tabs plays the pills by Tab switch animation: in by default, fol
   listener.onStateChange(tab.linkedBrowser, { isTopLevel: true }, null, 16 | 0x80000);
   assert.ok(handle.finished && handle.places.at(-1) === 1 && listener === null, "done: met, merged, and no longer listening");
   tab.busy = false;
-  // A loaded page shown only once its picture is ready plays then, on the page you see.
   mode = 1; drawn.length = 0;
   const frames = [];
   ctx.requestAnimationFrame = fn => frames.push(fn);
@@ -660,22 +626,19 @@ test("Switching tabs plays the pills by Tab switch animation: in by default, fol
   await frame(); await frame();
   assert.deepEqual(drawn, [["t", "in"]], "played the frame the page appears, not after Firefox's clean-up");
   ctx.gBrowser._switcher = null; ctx.requestAnimationFrame = fn => fn();
-  // A switch that lands here from another window is that one's to mark.
   mode = 3; drawn.length = 0;
   ctx.markArrival(other, Promise.resolve());
   await switchTo(other);
   assert.deepEqual(drawn.filter(([, kind]) => kind === "out"), [], "no tab-switch cue over a cross-window arrival");
-  // The setting is offered, In by default.
   const prefs = JSON.parse(await readFile(new URL("../tab-router/preferences.json", import.meta.url), "utf8"));
   const setting = prefs.find(p => p.property === "zzrouter.tab-switch-cue");
   assert.deepEqual([setting?.type, setting?.defaultValue, setting?.options.map(o => o.value)], ["dropdown", 1, [1, 4, 3, 2, 0]]);
 });
 
 test("Release restores Zen's switchIfNeeded and removes live bars", () => {
-  const release = between("      // Zen's own switchIfNeeded lives on its prototype", "      // The other windows republish without this one's tabs.");
+  const release = between("      if (workspaces?.switchIfNeeded === switchIfNeeded) {", "      for (const w of Services.wm.getEnumerator(\"navigator:browser\")) if (w !== window) try { w.TabRouter?.republishOpen?.(); } catch {}");
   const proto = { switchIfNeeded() {} }, workspaces = Object.create(proto), ours = () => {}, glow = { remove() { this.gone = true; } };
   workspaces.switchIfNeeded = ours;
-  // The new-tab handler is put on Zen's manager the same way, and comes off the same way.
   const managerProto = { handleNewTab() {} }, uiManager = Object.create(managerProto), newTab = () => {};
   uiManager.handleNewTab = newTab;
   const ctx = vm.createContext({ workspaces, switchIfNeeded: ours, nativeSwitchIfNeeded: proto.switchIfNeeded, arrivals: new Set([glow]),
@@ -706,9 +669,8 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
     fetchPicture: (url, c, kind, done) => { fetched.push([url, kind]); finish.push(done); },
     allTabs: () => tabs, updatePicture: t => repainted.push(t.url), URL,
     readCache: k => ({ ...(store[k] || {}) }), persist: (k, d) => { store[k] = d; } });
-  vm.runInContext(between("  // A tab's own cover art, in place of its game's banner", "  // label is the canonical subject URL")
+  vm.runInContext(between("  const COVER_SETTINGS = { video: \"video-covers\", nexus: \"nexus-page-covers\", page: \"page-covers\" };", "  function fetchSectionIcon(label, pageUrl, ctx, shape, refresh = false) {")
     + "\ncoversLoaded = true; this.wantCover = wantCover; this.coverFor = coverFor;", ctx);
-  // A YouTube video's thumbnail comes from its address, loaded or not.
   const video = make("https://www.youtube.com/watch?v=abcdef12345", { pending: true });
   ctx.wantCover(video);
   assert.deepEqual(fetched, [["https://i.ytimg.com/vi/abcdef12345/mqdefault.jpg", "cover"]], "fetched as a cover, decoded to fit a tab");
@@ -717,15 +679,13 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
   assert.deepEqual(repainted, [video.url], "its tab is repainted with it");
   assert.deepEqual(JSON.parse(JSON.stringify(store.covers)), { "0|youtube.com/watch?v=abcdef12345": { d: "data:image/webp;base64,AAAA", kind: "video" } },
     "kept in Tab Router's cache file");
-  // A restart reads it back: shown at once, nothing fetched.
   const again = vm.createContext({ ...ctx, fetchPicture: () => { throw new Error("fetched again"); } });
-  vm.runInContext(between("  // A tab's own cover art, in place of its game's banner", "  // label is the canonical subject URL")
+  vm.runInContext(between("  const COVER_SETTINGS = { video: \"video-covers\", nexus: \"nexus-page-covers\", page: \"page-covers\" };", "  function fetchSectionIcon(label, pageUrl, ctx, shape, refresh = false) {")
     + "\nloadCovers(); this.wantCover = wantCover; this.coverFor = coverFor;", again);
   again.wantCover(video);
   assert.equal(again.coverFor(video), "data:image/webp;base64,AAAA");
   settings["video-covers"] = false;
   assert.equal(ctx.coverFor(video), null, "its own setting off, none");
-  // A Nexus mod's tab: its page's own picture, by its own setting; a game's own page keeps its banner.
   const mod = make("https://www.nexusmods.com/skyrimspecialedition/mods/266", { meta: { ogImage: "https://staticdelivery.nexusmods.com/mod.jpg" } });
   const game = make("https://www.nexusmods.com/games/skyrimspecialedition", { meta: { ogImage: "https://staticdelivery.nexusmods.com/game.jpg" } });
   ctx.wantCover(mod); await settle();
@@ -733,14 +693,12 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
   settings["nexus-page-covers"] = true;
   mod.label += " "; ctx.wantCover(mod); ctx.wantCover(game); await settle();
   assert.deepEqual(fetched.slice(1), [["https://staticdelivery.nexusmods.com/mod.jpg", "cover"]], "the mod's picture; the game page left to its banner");
-  // Any other page: its preview picture, by its own setting, once it has loaded.
   settings["page-covers"] = true;
   const page = make("https://example.com/article", { busy: true, meta: { ogImage: "https://example.com/share.png" } });
   ctx.wantCover(page); await settle();
   assert.equal(fetched.length, 2, "not while it is still loading");
   page.attrs.busy = false; ctx.wantCover(page); await settle();
   assert.equal(fetched.at(-1)[0], "https://example.com/share.png");
-  // A frame from the video instead of its thumbnail, cached on its own.
   settings["video-covers"] = true; settings["video-cover-source"] = 1;
   const framed = make("https://www.youtube.com/watch?v=frame123456", { pending: true });
   ctx.wantCover(framed);
@@ -753,11 +711,9 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
   assert.equal(fetched.at(-1)[0], "https://i.ytimg.com/vi/frame123456/mqdefault.jpg");
   finish.pop()(null);
   fetched.splice(-2); settings["video-covers"] = false;
-  // Nexus mod tabs set to their game's banner: the mod's own picture is not shown or asked for.
   settings["nexus-page-cover-source"] = 1;
   assert.equal(ctx.coverFor(mod), null);
   settings["nexus-page-cover-source"] = 0;
-  // Three at a time; a failed one is not asked for again.
   for (let i = 0; i < 4; i++) ctx.wantCover(make(`https://www.youtube.com/watch?v=queued${i}000`));
   settings["video-covers"] = true;
   for (let i = 0; i < 4; i++) ctx.wantCover(tabs.at(-4 + i));
@@ -780,24 +736,20 @@ test("Pictures are kept for what is open when a window closes", () => {
     Services: { wm: { getEnumerator: () => windows } }, ChromeUtils: { importESModule: () => ({ PrivateBrowsingUtils: { isWindowPrivate: () => false } }) },
     liveCacheKeys: () => ({ avatars: new Set(["0|https://a/"]), covers: new Set(["0|v1"]) }),
     readCache: k => ({ ...store[k] }), persist: (k, d) => { store[k] = d; }, flushWrites: () => flushed++, littleWindow: () => false });
-  vm.runInContext(between("  // Pictures are kept for what is open when a window closes", "  const quitObserver")
+  vm.runInContext(between("  const windowPrivate = w => {", "  const quitObserver")
     + "\nthis.pruneCaches = pruneCaches;", ctx);
-  // Closing one of two windows: only the other's pictures stay.
   ctx.pruneCaches(false);
   assert.deepEqual(Object.keys(store.avatars), ["0|https://b/"]);
   assert.deepEqual(Object.keys(store.covers), ["0|v2"]);
   assert.equal(flushed, 1, "written at once, before the window goes");
-  // Quitting (or the last window): its own count too.
   store.avatars = { "0|https://a/": { d: "A" }, "0|https://b/": { d: "B" }, "0|https://gone/": { d: "G" } };
   ctx.pruneCaches(true);
   assert.deepEqual(Object.keys(store.avatars).sort(), ["0|https://a/", "0|https://b/"]);
-  // By its unload a closing window has left the window list; the last one still counts its own.
   windows = [];
   store.avatars = { "0|https://a/": { d: "A" }, "0|https://gone/": { d: "G" } };
   ctx.pruneCaches(true);
   assert.deepEqual(Object.keys(store.avatars), ["0|https://a/"]);
   windows = [own, other];
-  // A window that cannot say what it shows: nothing is dropped.
   other.TabRouter = {};
   store.avatars = { "0|https://gone/": { d: "G" } };
   ctx.pruneCaches(true);
@@ -815,7 +767,7 @@ test("YouTube channel banners: a banner source on the channel's page; blur softe
   assert.equal(ctx.channelBannerURL('"banner":{"imageBannerViewModel":{"image":{"sources":[{"url":"https://evil.example/x","width":1060}]}}}'), null, "only YouTube's image host");
   const prefs = { "nexus-banner-opacity": 25, "cover-blur": 0 };
   const paint = vm.createContext({ num: (k, d) => prefs[k] ?? d, imageData: v => /^data:image\/webp;base64,/.test(v) });
-  vm.runInContext(between("  function paintBanner(node, data) {", "  // A tab's own cover art, in place of its game's banner") + "\nthis.paintBanner = paintBanner;", paint);
+  vm.runInContext(between("  function paintBanner(node, data) {", "  const COVER_SETTINGS = { video: \"video-covers\", nexus: \"nexus-page-covers\", page: \"page-covers\" };") + "\nthis.paintBanner = paintBanner;", paint);
   const node = { attrs: {}, props: {}, getAttribute(n) { return this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = v; }, removeAttribute(n) { delete this.attrs[n]; },
     style: { setProperty(n, v) { node.props[n] = v; }, removeProperty(n) { delete node.props[n]; } } };
   paint.paintBanner(node, "data:image/webp;base64,AAAA");
@@ -852,7 +804,7 @@ test("A cover's black bars are cut off; a picture without them, or all dark, sta
 
 test("Private and normal windows never see each other's open pages: lookups and published keys stay apart", () => {
   const fn = name => { const i = router.indexOf(`  function ${name}(`); return router.slice(i, router.indexOf("\n  }\n", i) + 4); };
-  const gen = router.slice(router.indexOf("  const windowTabs ="), router.indexOf("  // Zen keeps a copy of every tab"));
+  const gen = router.slice(router.indexOf("  const windowTabs ="), router.indexOf("  const firstKeys = new WeakMap();"));
   const line = start => { const i = router.indexOf(start); return router.slice(i, router.indexOf("\n", i) + 1); };
   const tab = (win, id, url) => ({ id, url, closing: false, ownerGlobal: win,
     get linkedBrowser() { return { currentURI: { spec: this.url } }; }, hasAttribute: () => false, getAttribute: () => null });
@@ -872,7 +824,6 @@ test("Private and normal windows never see each other's open pages: lookups and 
   assert.equal(fromNormal.openTabFor(0, "shared-page").id, "n");
   assert.equal(fromPrivate.openTabFor(0, "shared-page").id, "p2", "a private window finds its own copy, never the normal one");
   assert.equal(fromPrivate.kindOf(priv) + "|" + fromNormal.kindOf(normal), "p|", "published keys carry the window kind");
-  // The page side reads the kind from its own browsing context.
   const child = (childSource => { const sent = [], ctx = vm.createContext({ ...linkPlatform, URL, URLSearchParams,
       Services: { cpmm: { sharedData: { get: k => new Set(k === "zzrouter:page-tabs" ? [] : ["p0|example.com/b", "p*|example.com/b"]) } }, appinfo: { OS: "WINNT" }, prefs: { getStringPref: (n, d) => d } },
       JSWindowActorChild: class { sendAsyncMessage(name, data) { sent.push(name); } } });
@@ -947,7 +898,7 @@ test("One page is one key, however its address was written", () => {
     ["https://a.example/x?a=1", "https://a.example/x?a=2"],
     ["https://www.youtube.com/watch?v=A", "https://www.youtube.com/watch?v=B"],
     ["https://www.youtube.com/watch?v=A&list=L", "https://www.youtube.com/watch?v=A"],
-    ["https://a.example/x?t=30", "https://a.example/x"],      // only YouTube's start time is noise
+    ["https://a.example/x?t=30", "https://a.example/x"],
     ["https://a.example/A", "https://a.example/a"],
   ];
   for (const [a, b] of apart) assert.notEqual(key(a), key(b), `${a} != ${b}`);

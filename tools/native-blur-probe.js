@@ -1,5 +1,3 @@
-// Paste the complete IIFE into Zen's Browser Console. Starts automatically.
-// Windows desktop pixels only: no drawSnapshot/Marionette blur claims.
 (async () => {
   const w = Services.wm.getMostRecentWindow('navigator:browser');
   if (!w) throw Error('No browser window');
@@ -10,7 +8,6 @@
     browser: Services.appinfo.version, platform: Services.appinfo.OS, cases: [], errors: [],
     limitations: 'Generated fixture only. Desktop GDI crops test presented pixels, not animation FPS. Native acrylic must be enabled before browser startup; its renderer startup latch is not observable here. Compare native-only against installed output, including transparent pages. A computed filter alone is not visual proof.' };
   const P = Services.prefs, doc = w.document, root = doc.documentElement;
-  // Window timers are canceled on close, which would strand global test prefs.
   const clock = ChromeUtils.importESModule('resource://gre/modules/Timer.sys.mjs');
   const wait = ms => new Promise(resolve => clock.setTimeout(resolve, ms));
   const read = fn => { try { return fn(); } catch (e) { return { error: String(e) }; } };
@@ -48,7 +45,6 @@
   const onUnload = () => {
     abort('window closed');
     try { if(worker?.isRunning)worker.kill(); } catch {}
-    // Restore global prefs synchronously, even if this is the final window.
     for(const [key] of saved)try { restorePref(key); } catch(e) { report.errors.push('Unload: '+String(e)); }
   };
   const localFile = path => { const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(path); return file; };
@@ -59,8 +55,6 @@
   const api = { stop: async reason => { abort(reason || 'stopped by user'); await task; } };
   w.__zzNativeBlurProbe = api;
 
-  // A bounded, local Windows worker. It captures only requested fixture crops,
-  // refuses a different/occluded window, and never accesses browser/profile data.
   const capturePS = String.raw`param([Parameter(Mandatory=$true)][string]$Directory)
 $ErrorActionPreference = 'Stop'
 $stage = 'initialize'
@@ -89,7 +83,6 @@ $end = [DateTime]::UtcNow.AddSeconds(260)
 $nextId = 1
 $fixtureHandle = [IntPtr]::Zero
 while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'))) {
- # Publish each message once. Windows readers can hold a file against replacement.
  $requestPath = Join-Path $Directory ('request-{0:D2}.json' -f $nextId)
  $responsePath = Join-Path $Directory ('response-{0:D2}.json' -f $nextId)
  if (!(Test-Path $requestPath)) { Start-Sleep -Milliseconds 50; continue }
@@ -116,8 +109,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
   for ($frame=0; $frame -lt $frames; $frame++) {
   if (Test-Path (Join-Path $Directory 'stop')) { throw 'Capture stopped' }
   $stage = 'verify-window'
-  # Navigation can briefly replace a window title. Never capture through that
-  # gap: wait at most 2s, reverify every condition, and record omitted time.
   $identityWait = [Diagnostics.Stopwatch]::StartNew()
   $miss = $null
   do {
@@ -154,7 +145,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
    $cw=[int][Math]::Round($roi.width*$sx); $ch=[int][Math]::Round($roi.height*$sy)
    if ($cw -lt 8 -or $ch -lt 8 -or $cw -gt 1600 -or $ch -gt 1600) { throw 'Invalid crop size' }
    $stage = 'check-occlusion'
-   # Typed points keep coordinate arithmetic out of comma-array expressions.
    foreach ($point in @(
     [BlurWindow+Point]::new($x, $y)
     [BlurWindow+Point]::new(($x+$cw-1), $y)
@@ -219,8 +209,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
     await IOUtils.writeUTF8(PathUtils.join(directory,'capture.ps1'), capturePS);
     const marker = 'ZZBLUR-'+Date.now();
     originalTab = w.gBrowser.selectedTab;
-    // Fine stripes reveal blur; wide cyan/amber bands distinguish a freshly
-    // painted document from a stale backdrop even after strong blur/dimming.
     const fixtureCSS='@-moz-document url-prefix('+JSON.stringify('data:text/html,'+encodeURIComponent('<!doctype html><title>'+marker))+') {'+
       ['opaque','transparent'].map(page=>':root:has(body#zz-blur-fixture[data-page="'+page+'"]),body#zz-blur-fixture[data-page="'+page+'"]{background:'+(page==='opaque'?'white':'transparent')+'!important}').join('')+'}';
     const pageURL = (page,paint='stripes') => {
@@ -262,7 +250,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
     let id = 0;
     const panel = doc.getElementById('zen-toolbar-background'), toolbox=doc.getElementById('navigator-toolbox');
 
-    // Only generated documents can report these fields; never copy an arbitrary title.
     const backgrounds = browser => {
       if(!fixtureDocuments.has(browser.currentURI.spec))return null;
       try {
@@ -337,11 +324,9 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
       for (const variant of ['reference','installed','native-only','native-no-nudge']) {
         guard();
         status.textContent = `${++id}/32: ${right?'right':'left'}, ${page}, ${reduced?'reduced':'normal'}, ${variant} — Stop + copy`;
-        // Release the prior variant before changing the single strip-filter owner.
         unSheet(phaseSheet); phaseSheet=null;
         if (variant==='installed') restorePref('zzglass.sidebar.blur-transparent-pages');
         else setPref('zzglass.sidebar.blur-transparent-pages',false);
-        // Test-only priority must also beat Glassflow's [zzg-redraw] rule.
         const base=':root[zz-native-blur-test] #navigator-toolbox#navigator-toolbox #titlebar #zen-toolbar-background';
         if(variant==='reference') phaseSheet=sheet(base+'{backdrop-filter:none!important}');
         else if(variant==='native-no-nudge') phaseSheet=sheet(base+','+base.replace(' #titlebar','[zzg-redraw] #titlebar')+'{backdrop-filter:var(--zzg-acrylic-flat)!important}');
@@ -369,8 +354,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
       for(const key of showAttrs)attributes.push([toolbox,key,toolbox.getAttribute(key)]);
       const show = value => {for(const key of showAttrs)toolbox.removeAttribute(key);if(value)toolbox.setAttribute('zen-user-show','true');else toolbox.removeAttribute('zen-user-show');};
       const alternate = followUpOnly ? null : addFixture(w.gBrowser.addTab(pageURL('transparent'),{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true}));
-      // Subsequent cases use real opaque/transparent document backgrounds,
-      // rather than the browser backing used by the settled matrix.
       root.setAttribute('zz-blur-page','document');
       const sidebarCrops = () => {
         const p=panel.getBoundingClientRect(), b=w.gBrowser.selectedBrowser.getBoundingClientRect();
@@ -381,8 +364,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
         return [{name:'sidebar',x,y,width,height},{name:'control',x:controlX,y,width:128,height}];
       };
       setPref('ui.prefersReducedTransparency',0);
-      // The short follow-up verifies both actual canvas backgrounds while an
-      // already-open sidebar tracks a newly painted document on the saved side.
       if(followUpOnly) {
         setPref('zzglass.sidebar.blur-transparent-pages',false);
         for(const page of ['opaque','transparent']) {
@@ -416,8 +397,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
       }
       unSheet(phaseSheet);phaseSheet=null;
       w.gBrowser.selectedTab=fixture;show(false);setPref('ui.prefersReducedTransparency',0);
-      // Generated surfaces use the installed production selectors and recipe.
-      // They contain no profile text, images, history or URLs.
       const host=doc.createElementNS('http://www.w3.org/1999/xhtml','div');
       host.id='zz-render-fixtures';root.appendChild(host);temporary.push(host);
       const overlay=doc.createElementNS(host.namespaceURI,'div');
@@ -441,8 +420,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
       }
       unSheet(phaseSheet);phaseSheet=null;
       overlay.remove();
-      // Native XUL popup with generated labels; allow only popups owned by the
-      // verified fixture browser. The foreground/occlusion checks still run.
       const popup=doc.createXULElement('menupopup');popup.id='zz-render-menu';
       for(const [label,disabled] of [['Reload fixture',false],['Close fixture',false],['Disabled fixture',true]]) {
         const item=doc.createXULElement('menuitem');item.setAttribute('label',label);if(disabled)item.setAttribute('disabled','true');popup.appendChild(item);
@@ -465,8 +442,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
         guard();setPref('ui.prefersReducedTransparency',mode==='reduced-transparency'?1:0);
         setPref('browser.display.document_color_use',mode==='contrast'?2:0);setPref('ui.useAccessibilityTheme',mode==='contrast'?1:0);
         place(swatch,100);swatch.style.setProperty('background','Canvas');swatch.style.setProperty('color','CanvasText');swatch.style.setProperty('padding','16px');swatch.style.setProperty('box-sizing','border-box');swatch.style.setProperty('font','20px system-ui');
-        // A fixed installed theme can ignore ui.systemUsesDarkTheme. Narrow
-        // only the generated surfaces; do not claim to switch the user's theme.
         for(const node of [popup,swatch])node.style.setProperty('color-scheme','only '+fixtureScheme,'important');
         await wait(250);
         const b=w.gBrowser.selectedBrowser.getBoundingClientRect();
@@ -476,7 +451,6 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
         const content=popup.shadowRoot?.querySelector('[part~="content"]');
         if(!content)throw Error('Native menu painted content unavailable');
         for(const selected of [false,true]) {
-          // Native selection styling only; not a physical keyboard-input test.
           if(selected)popup.children[1].setAttribute('_moz-menuactive','true');
           const motion=await settleMenu();
           const r=popup.getBoundingClientRect(), cs=w.getComputedStyle(content), outer=w.getComputedStyle(popup), text=w.getComputedStyle(swatch);
@@ -497,12 +471,9 @@ while ([DateTime]::UtcNow -lt $end -and !(Test-Path (Join-Path $Directory 'stop'
   };
   const finish = async () => {
     clock.clearTimeout(deadline);
-    // Stop screen IO before restoring any user content. The worker also has
-    // its own deadline and checks a stop file every request.
     if(directory)await IOUtils.writeUTF8(PathUtils.join(directory,'stop'),'stop').catch(()=>{});
     if(worker?.isRunning) {
       try { worker.kill(); } catch(e) {
-        // A natural exit can race its main-thread ProcessComplete notification.
         for(let n=0;n<40 && worker.isRunning;n++)await wait(50);
         if(worker.isRunning)throw e;
       }

@@ -1,16 +1,12 @@
-// Executed in disposable Zen chrome by zen-morph-smoke.py.
 return (async()=>{
  window.nativeChecks=[];window.nativeWait=ms=>new Promise(r=>setTimeout(r,ms));
  window.nativeCheck=(name,ok)=>{if(!ok)throw new Error(name);nativeChecks.push(name);};
  window.nativeRecord=s=>__zziconMorphInstance.records.get(document.querySelector(s));
  const wait=nativeWait,check=nativeCheck,rec=nativeRecord;
- // The first match can be hidden: Zen hides the tab strip's original new-tab button and gives each space its own.
  const visibleRec=s=>[...__zziconMorphInstance.records.values()].find(r=>r.host.matches(s)&&r.host.checkVisibility());
  const frame=r=>+getComputedStyle(r.paint).getPropertyValue('--zzicon-frame');
  const event=(r,type)=>r.host.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'mouse'}));
  check('native renderer attached',__zziconMorphInstance.records.size>20);
- // Zen's Library replaces this widget in this profile. Exercise the native
- // Downloads markup (an indicator image, not .toolbarbutton-icon) as a fixture.
  const downloadFixture=document.createXULElement('toolbarbutton');downloadFixture.id='downloads-button';
  const anchor=document.createXULElement('box');anchor.id='downloads-indicator-anchor';
  const downloadImage=document.createXULElement('image');downloadImage.id='downloads-indicator-icon';anchor.append(downloadImage);downloadFixture.append(anchor);
@@ -36,15 +32,11 @@ return (async()=>{
  check('menu on starts windup',!!menuItem.animation);
  Services.prefs.setBoolPref('zzicon.menu.animate',false);await wait(150);
  check('menu off cancels motion and removes native paint',!menuItem.animation&&menuRecords().length===0&&!menuItem.paint.hasAttribute('zzicon-motion'));
- // Added commands must obey the same opt-out before creating icon slots.
  const dynamic=document.createXULElement('menuitem');dynamic.setAttribute('data-zz-action','glassflow--mods-report-copy');dynamic.setAttribute('label','Menu opt-out check');document.getElementById('tabContextMenu').append(dynamic);await wait(120);
  check('new context commands respect menu off',!dynamic.hasAttribute('zzicon-motion-host')&&!dynamic.classList.contains('menuitem-iconic')&&!dynamic.querySelector('[zzicon-motion]'));dynamic.remove();PanelUI.hide();await wait(1000);
  Services.prefs.setBoolPref('zen.view.sidebar-expanded',true);document.documentElement.setAttribute('zen-sidebar-expanded','true');document.documentElement.setAttribute('zen-compact-mode','false');
  window.nativeTab=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});gBrowser.selectedTab=nativeTab;
  await wait(500);
- // Zen 1.24.1 changed the native close slot from <image> to <box> and
- // draws its own bars with two pseudos. The replacement must still paint
- // the button's content box; the 1.24 image markup follows the same path.
  const tabClose=nativeTab.querySelector('.tab-close-button'),closeRecord=__zziconMorphInstance.records.get(tabClose);
  check('tab close uses the original content-box painter',closeRecord?.paint===tabClose&&closeRecord.mode==='image'&&getComputedStyle(tabClose).backgroundOrigin==='content-box');
  check('tab close has no native bars over the custom glyph',['::before','::after'].every(p=>['none','normal'].includes(getComputedStyle(tabClose,p).content)));
@@ -58,8 +50,6 @@ return (async()=>{
  event(menu,'pointerout');await wait(50);const reversing=frame(menu);event(menu,'pointerover');const resumed=frame(menu);await wait(250);
  check('hover reversal starts from current frame',reversing>0&&reversing<31&&Math.abs(resumed-reversing)<=1);
  event(menu,'pointerout');await wait(250);check('pointer exit settles at rest',frame(menu)===0&&!menu.animation);
- // Refresh/decode can attach while the pointer or keyboard focus is already
- // present. Reattachment must not wait for a second entry event.
  for(const pseudo of [':hover',':focus-visible']){
   InspectorUtils.addPseudoClassLock(menu.host,pseudo);__zziconMorphInstance.refresh();await wait(300);
   const attached=rec('#PanelUI-menu-button');

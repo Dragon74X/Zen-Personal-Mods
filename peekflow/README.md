@@ -23,4 +23,5 @@ Positions Zen's tab hover preview around the tab and shows the last view of unlo
 ## Requirements
 
 - Sine user-script loading.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Groupflow's hold-to-switch wheel for switching by last view.

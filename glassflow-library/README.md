@@ -5,6 +5,7 @@ Sine mod for Zen's Library (Zen 1.24b and later). It prepares the Library after 
 ## Requirements
 
 - Zen Browser with Sine.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Works on its own; rim, sheen and the downloads box use Glassflow's colours and glass when Glassflow is installed.
 
 ## Settings pages

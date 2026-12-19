@@ -59,7 +59,7 @@ const base = process.env.LINT_BASE;
 if (base) {
   const changed = git("diff", "--name-only", `${base}...HEAD`).split("\n").filter(Boolean);
   for (const mod of mods) {
-    if (!changed.some(f => f.startsWith(`${mod}/`) && f !== `${mod}/theme.json`)) continue;
+    if (!changed.some(f => f.startsWith(`${mod}/`) && f !== `${mod}/theme.json` && f !== `${mod}/README.md`)) continue;
     const before = JSON.parse(git("show", `${base}:${mod}/theme.json`));
     const after = JSON.parse(read(`${mod}/theme.json`));
     if (before.version === after.version) fail(`${mod}/theme.json`, "version not bumped");

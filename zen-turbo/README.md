@@ -32,3 +32,4 @@ Preference packs, link and startup connection warmup, and workspace-switch anima
 ## Requirements
 
 - Sine user-script loading.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.

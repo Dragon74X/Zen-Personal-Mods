@@ -5,6 +5,7 @@ Glass theming for the Zen Browser chrome, installed through Sine. One shared col
 ## Requirements
 
 - Zen Browser with Sine.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Scripts: `glassflow.uc.js` (preference variables at startup) and `glassflow-edges.uc.js` (rim pointer direction).
 
 ## Settings pages

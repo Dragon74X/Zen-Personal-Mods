@@ -30,3 +30,8 @@ Asks what to do when a download's file name already exists in the downloads fold
 - `download-prompt.uc.js` holds the logic.
 - `userChrome.css` styles the dialog.
 - `sine-update-guard.sys.mjs` is loaded first by Sine.
+
+## Requirements
+
+- Zen Browser with Sine.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.

@@ -56,4 +56,5 @@ Troubleshooting
 ## Requirements
 
 - Zen Browser (uses Zen workspace, essential, glance and split view attributes).
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Groupflow is optional.

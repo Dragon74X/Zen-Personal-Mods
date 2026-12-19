@@ -37,6 +37,7 @@ Hiding the title row, progress bar and playback buttons together hides the playe
 ## Requirements
 
 - Sine user-script loading.
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Glassflow for colour and glass behind the player.
 
 ## License

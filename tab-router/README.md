@@ -64,4 +64,5 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 ## Requirements
 
 - Zen Browser (workspaces, Space Routing, tab groups).
+- `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Groupflow for pictures, banners, covers and folder pages.

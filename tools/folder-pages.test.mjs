@@ -20,7 +20,7 @@ function folderPages(tabs, groups, TabRouter = null, removeTab = () => {}, brows
   const frames = [], events = [];
   let progress = null;
   const ctx = vm.createContext({ URL, URLSearchParams, console, PREFIX: "zzgroup.", bool: (_k, d) => d,
-    readGroupData: () => null, writeGroupData() {}, isCopy: () => false,
+    readGroupData: () => null, writeGroupData() {}, isCopy: () => false, storedTabs: () => tabs,
     SessionStore: { getCustomTabValue: () => "", setCustomTabValue() {}, deleteCustomTabValue() {},
       getTabState: t => t.state ?? "{}", setTabState: (t, state) => { t.state = state; } },
     ChromeUtils: { importESModule: () => ({ E10SUtils: { serializePrincipal: () => "principal" } }) },

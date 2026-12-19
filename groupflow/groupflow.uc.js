@@ -345,6 +345,7 @@
                   "SSTabRestored", "ZenTabIconChanged"];
 
   const isCopy = el => !!el?.closest?.("zen-library, [zen-library-copy]");
+  const storedTabs = () => window.gZenWorkspaces?.allStoredTabs ?? gBrowser.tabs;
   const plainShape = g => g?.tagName === "tab-group" && !g.isZenFolder && !g.hasAttribute("split-view-group");
   const plainGroup = g => plainShape(g) && !isCopy(g);
   const plainGroups = () => [...document.querySelectorAll("tab-group")].filter(plainGroup);
@@ -932,7 +933,7 @@
       }
       let pageTabsChanged = signature !== lastSignature;
       lastSignature = signature;
-      for (const tab of gBrowser.tabs) {
+      for (const tab of storedTabs()) {
         const owner = tab.getAttribute("zzgf-page-of");
         const group = owner && tab.group?.id === owner ? tab.group : null;
         const isPage = !!group && !!pageOf(group);
@@ -1210,7 +1211,7 @@
     const rows = new Map();
     function idleTabs(now, after, keep) {
       const idle = new Set(), folders = new Map();
-      for (const tab of gBrowser.tabs) {
+      for (const tab of storedTabs()) {
         const group = tab.group;
         if (!group || group.isZenFolder || group.tagName !== "tab-group" || isCopy(tab) || group.hasAttribute("split-view-group") ||
             tab.closing || tab.hidden || tab.selected || tab.multiselected || tab.hasAttribute("zen-empty-tab") ||
@@ -1255,7 +1256,7 @@
       const idle = on && idleTabs(Date.now(), parseDuration(str("idle-after", "1d")), Math.max(0, limit));
       let layoutChanged = false;
       const counts = new Map();
-      for (const tab of gBrowser.tabs) {
+      for (const tab of storedTabs()) {
         const isIdle = on && idle.has(tab);
         const hide = isIdle && !tab.group.hasAttribute("zzgf-show-idle");
         if (tab.hasAttribute("zzgf-idle") !== isIdle) tab.toggleAttribute("zzgf-idle", isIdle);
@@ -1450,7 +1451,7 @@
       const keep = value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab);
       if (tab.hasAttribute("zzgf-unseen") !== keep) { tab.toggleAttribute("zzgf-unseen", keep); dotsSoon(); }
     };
-    for (const tab of gBrowser.tabs) if (value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab)) tab.setAttribute("zzgf-unseen", "");
+    for (const tab of storedTabs()) if (value(tab, UNSEEN_VALUE) === "1" && !tab.selected && markable(tab)) tab.setAttribute("zzgf-unseen", "");
     dotsSoon();
     const DOT_EVENTS = ["TabClose", "TabMove", "TabGrouped", "TabUngrouped", "ZzgfUnseenChanged"];
 

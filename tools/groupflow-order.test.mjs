@@ -51,7 +51,7 @@ function setup({ order = 1 } = {}) {
     MutationObserver: class { constructor(fn) { observer = fn; } observe() {} disconnect() {} },
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, URL, Date,
     PREFIX: "zzgroup.", bool: (k, d) => prefs.get("zzgroup." + k) ?? d, num: (k, d) => prefs.get("zzgroup." + k) ?? d,
-    isCopy: () => false, plainGroups: () => [group], fitSoon() {}, console, customElements: { get: () => library },
+    isCopy: () => false, storedTabs: () => gBrowser.tabs, plainGroups: () => [group], fitSoon() {}, console, customElements: { get: () => library },
   });
   vm.runInContext(body + "\nthis.startTabOrder = startTabOrder;", ctx);
   const run = () => { while (timers.length) timers.shift()(); };

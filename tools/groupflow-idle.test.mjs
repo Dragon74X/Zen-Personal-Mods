@@ -43,7 +43,7 @@ function env({ after = "1d", keep, now = 1e12 } = {}) {
       tabContainer: { addEventListener: (t, f) => listeners.set("tc:" + t, f), removeEventListener() {}, _invalidateCachedVisibleTabs() {} },
       _findTabToBlurTo: (t, ex) => tabs.find(x => x !== t && !ex.includes(x)), discardBrowser: t => t.attrs.set("pending", ""), visibleTabs: tabs },
     MutationObserver: class { observe() {} disconnect() {} }, queueMicrotask: fn => micro.push(fn), setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {},
-    Date: { now: () => now }, isCopy: () => false,
+    Date: { now: () => now }, isCopy: () => false, storedTabs: () => tabs,
   };
   return { ctx, tabs, tab, group, box, listeners, values, setLimit(value) { keep = value; }, flush() { while (micro.length) micro.shift()(); } };
 }
@@ -150,4 +150,11 @@ test("Unlimited removes existing idle rows and suspends manual idling until a fi
     }
   }
   idle.cleanup();
+});
+
+test("Folder bookkeeping reads every space's tabs when Zen lists them, and the current space otherwise", async () => {
+  const { storedTabs } = await load("groupflow", "storedTabs", { window: { gZenWorkspaces: { allStoredTabs: ["a", "b"] } }, gBrowser: { tabs: ["a"] } });
+  assert.deepEqual(storedTabs(), ["a", "b"]);
+  const fallback = await load("groupflow", "storedTabs", { window: {}, gBrowser: { tabs: ["a"] } });
+  assert.deepEqual(fallback.storedTabs(), ["a"]);
 });

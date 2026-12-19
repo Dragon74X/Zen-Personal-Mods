@@ -14,8 +14,8 @@ Unloads tabs that have sat untouched for a set time. Tabs stay in the sidebar an
 
 Timing
 - Turn on automatic unloading
-- Unload after (seconds), default 1800
-- Check every (seconds), default 60
+- Unload after, default 1800 seconds (30 minutes). Accepts 30m, 2h, 1d or plain seconds.
+- Check every, default 60 seconds. Accepts 1m, 90s or plain seconds.
 - Unload at most this many at once (No limit, 1, 3, 5, 10), default 5
 - Always keep this many tabs loaded (No floor, 3, 5, 10, 20 tabs), default no floor
 

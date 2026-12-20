@@ -73,7 +73,7 @@ test("Clicks holding a Zen link action's modifiers (Glance, split view, Little Z
   assert.ok(click("https://example.com/b", { ctrlKey: true }).prevented, "a partial match is not Zen's");
 });
 
-function opener({ open = new Map(), enabled = false, plan = null, native = null } = {}) {
+function opener({ open = new Map(), enabled = false, plan = null, native = null, prefs = {} } = {}) {
   const src = router.slice(router.indexOf("  let copyNext = false"), router.indexOf("  const CLICK_MARK = Symbol.for(\"zzrouter.contentAreaClick\");"))
     + router.slice(router.indexOf("  function copyWhile(fn) {"), router.indexOf("  const passedTabs = new WeakSet();"))
     + router.slice(router.indexOf("  function allowCopy("), router.indexOf("  function takeCopy("));
@@ -84,7 +84,7 @@ function opener({ open = new Map(), enabled = false, plan = null, native = null 
       scriptSecurityManager: { getSystemPrincipal: () => "system" } },
     window: { openLinkIn: native ? (...a) => native(log, ctx, ...a) : (...a) => log.native.push(a), gZenWorkspaces: { activeWorkspace: "ws1" } },
     gBrowser: { getTabForBrowser: () => null, addTab: () => null, selectedTab: { id: "current" } }, retired: false, note: () => {},
-    bool: (k, d) => k === "enabled" ? enabled : k === "follow-containers" ? true : d, switchOn: () => true, privateWindow: false,
+    bool: (k, d) => k in prefs ? prefs[k] : k === "enabled" ? enabled : k === "follow-containers" ? true : d, switchOn: () => prefs["switch-to-open"] !== false, privateWindow: false,
     pageKey: u => { try { return new URL(u).host + new URL(u).pathname; } catch { return null; } },
     contextOf: () => 0, copyAllowed: () => copies, COPY_MS: 10000, openTabFor: (c, key) => open.get(key) || null,
     openTargetFor: (c, key) => open.has(key) ? { tab: open.get(key) } : null,
@@ -913,4 +913,28 @@ test("A tab still loading its first page counts as open for a second tab opened 
   ctx.firstKeys.set(loading, "a.example/x");
   assert.equal(ctx.keyOf(loading), "a.example/x");
   assert.equal(ctx.keyOf({ url: "https://b.example/", hasAttribute: () => false }), "https://b.example/");
+});
+
+test("A bookmark or history click switches to the open page only when asked, from Places items only", () => {
+  const b = { id: "b" };
+  const item = { _placesNode: {}, closest: () => null };
+  const plain = { closest: () => null };
+  const run = (prefs, target, where = "current", params = {}) => {
+    const o = opener({ open: new Map([["example.com/b", b]]), prefs });
+    o.ctx.window.event = { type: "command", target };
+    o.ctx.openLinkIn("https://example.com/b", where, params);
+    return o.log;
+  };
+  let log = run({}, item);
+  assert.deepEqual([log.switched, log.native.length], [[], 1], "off by default: the bookmark loads in the tab you are in");
+  log = run({ "switch-from-places": true }, item);
+  assert.deepEqual([log.switched, log.native.length], [["b"], 0], "on: the open tab is selected and nothing loads");
+  log = run({ "switch-from-places": true }, plain);
+  assert.deepEqual([log.switched, log.native.length], [[], 1], "an address-bar pick or any non-Places click is left alone");
+  log = run({ "switch-from-places": true }, { closest: sel => (/placespopup/.test(sel) ? {} : null) });
+  assert.deepEqual(log.switched, ["b"], "a menu item inside a Places popup counts");
+  log = run({ "switch-from-places": true, "switch-to-open": false }, item);
+  assert.equal(log.native.length, 1, "needs Switch to a page that is already open");
+  log = run({ "switch-from-places": true }, item, "current", { private: true });
+  assert.equal(log.native.length, 1, "private loads are left alone");
 });

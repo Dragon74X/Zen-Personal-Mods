@@ -2486,6 +2486,12 @@
     return goTo(target, key);
   }
   let copyNext = false, pageLinkOpening = false, linkClicking = false;
+  const placesSwitchOn = () => switchOn() && bool("switch-from-places", false);
+  const fromPlaces = () => {
+    const e = window.event, t = e?.target;
+    if (!t?.closest || !/^(?:click|command|keypress|keydown|mouseup)$/.test(e.type)) return false;
+    return !!(t._placesNode || t.closest("[placespopup], #PlacesToolbarItems, #bookmarks-menu-button, #history-menu"));
+  };
   const clickedOpen = () => {
     const e = window.event;
     return !!e && (/^(?:click|auxclick|mouseup)$/.test(e.type) ? e.button === 1 || e.ctrlKey || e.metaKey : e.type === "command" && (e.ctrlKey || e.metaKey));
@@ -2547,6 +2553,21 @@
   const wrapOpener = name => function (url, where, params = {}) {
     let plan = null, passing = false, openInto = null;
     try {
+      if (where === "current" && !replayingOpen && !params?.private && placesSwitchOn() && fromPlaces()) {
+        const opener = gBrowser.selectedTab, href = typeof url === "string" ? url : url?.spec;
+        const ctx = Number.isInteger(params?.userContextId) && params.userContextId >= 0 ? params.userContextId : opener ? contextOf(opener) : 0;
+        const selected = typeof href === "string" ? selectOpenPage(href, ctx, opener) : false;
+        if (selected?.then) {
+          const onMiss = () => {
+            if (window.closed) return;
+            replayingOpen = true;
+            try { window[name].call(this, url, where, params); } finally { replayingOpen = false; }
+          };
+          selected.then(ok => { if (!ok) onMiss(); }, onMiss);
+          return null;
+        }
+        if (selected) return null;
+      }
       if ((where === "tab" || where === "tabshifted") && !params?.private) {
         const opener = params?.openerBrowser ? gBrowser.getTabForBrowser(params.openerBrowser) : null;
         if (opener?.hasAttribute("zzgf-page-tab")) openInto = opener.group;

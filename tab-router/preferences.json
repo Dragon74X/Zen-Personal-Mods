@@ -20,6 +20,13 @@
   },
   {
     "type": "checkbox",
+    "property": "zzrouter.switch-from-places",
+    "label": "Also switch from bookmarks and history *Clicking a bookmark or a history entry in a menu or toolbar goes to the tab that already has that page open instead of loading it into the tab you are in. Needs Switch to a page that is already open. Off by default. If the tab you are in already shows the page, it loads as usual.*",
+    "defaultValue": false,
+    "conditions": [{"if": {"property": "zzrouter.switch-to-open", "value": true}}]
+  },
+  {
+    "type": "checkbox",
     "property": "zzrouter.newtab-urlbar",
     "label": "A new tab opens Zen's address bar *Zen 1.25b opens a new-tab extension's page instead of its address bar for every new tab (Ctrl+T, a middle-click on the sidebar), so you cannot choose what to open. This keeps the address bar, as Zen did before and does again after 1.25b. Off: the extension's page opens.*",
     "defaultValue": true

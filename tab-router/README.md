@@ -18,6 +18,7 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 ## Switching to open pages
 
 - A link click or new tab whose page is already open in another tab (any space or window) switches to that tab.
+- Optional, off by default: a plain click on a bookmark or history entry in a menu or toolbar goes to the tab that already shows the page instead of loading it into the current tab (Also switch from bookmarks and history). A page already shown in the current tab loads as usual.
 - Commands that ask for a new tab (Open Link in New Tab, Alt+Enter and similar) open a copy. Alt-click and Duplicate Tab also open a copy.
 - URL comparison ignores anchors, tracking parameters, `www.` and a trailing slash.
 - Private and regular windows do not reuse each other's pages.
@@ -41,7 +42,7 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 
 ## Settings
 
-- General: Turn on routing, Switch to a page that is already open, A new tab opens Zen's address bar, Tab switch animation
+- General: Turn on routing, Switch to a page that is already open, Also switch from bookmarks and history, A new tab opens Zen's address bar, Tab switch animation
 - Naming: Subgroup separator, Nesting limit, Rules, Sort everything automatically, Use subdomains as subgroups, How many subdomain levels, Use URL path as subgroups, Site list mode, Site list for paths and picture exclusions, Extra path words to ignore, Domain, subdomain and path name aliases, Create groups that do not exist yet, Subgroup by creator
 - Pictures: Pictures on tabs and subgroups, Look up names and pictures in private windows, Nexus game icon, Nexus game banners, YouTube channel banners, Video thumbnails on tabs, Video picture, Nexus page covers on tabs, Nexus mod tab picture, Cover art on other tabs, Cover art opacity (%), Cover art blur (px)
 - Sorting: Order groups and subgroups, Loose tabs above subgroups, Follow Zen routes and containers

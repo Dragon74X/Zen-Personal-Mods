@@ -101,7 +101,8 @@ export class ZzPeekPageChild extends JSWindowActorChild {
         if (!rects.length || !this.onTop(doc, el, rects[0], W, H)) continue;
         const info = Cc["@mozilla.org/referrer-info;1"].createInstance(Ci.nsIReferrerInfo);
         info.initWithElement(el);
-        links.push({ href, rects, blank: (el.getAttribute("target") || baseTarget).toLowerCase() === "_blank",
+        links.push({ href, rects, tabControl: !!el.closest?.('[role="tab"], [role="tablist"], [data-toggle="tab"], [data-bs-toggle="tab"]'),
+          blank: (el.getAttribute("target") || baseTarget).toLowerCase() === "_blank",
           policy: info.referrerPolicy, noreferrer: !info.sendReferrer || el.relList.contains("noreferrer"),
           cursor: win.getComputedStyle(el).cursor });
         continue;

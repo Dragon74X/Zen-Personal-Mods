@@ -366,13 +366,13 @@ test("Typed keys reach the focused field as text, Backspace deletes, other keys 
 });
 
 test("A saved folder preview opens a child in its group and keeps the home tab unloaded", async () => {
-  const start = source.indexOf("  async function follow(");
+  const start = source.indexOf("  function sameSection(");
   const code = source.slice(start, source.indexOf("  const MODIFIERS = event => (event.ctrlKey ? 2 : 0) | (event.metaKey ? 8 : 0);", start));
   const group = {}, tab = { group, isConnected: true, userContextId: 3, hasAttribute: k => k === "zzgf-page-tab",
     linkedBrowser: { currentURI: { scheme: "https", spec: "https://example.org/" } } };
   const added = [], gBrowser = { tabs: [tab], addTab(href, options) { added.push({ href, options }); return {}; } };
   let loads = 0;
-  const ctx = vm.createContext({ preview: { tab }, gBrowser, privateWindow: false, load: () => loads++,
+  const ctx = vm.createContext({ URL, URLSearchParams, preview: { tab }, gBrowser, privateWindow: false, load: () => loads++,
     Services: { io: { newURI: spec => ({ scheme: "https", spec }) }, scriptSecurityManager: { createContentPrincipal: () => ({}) } },
     window: { Groupflow: { pageKey: url => url }, TabRouter: { selectOpenPage: async () => false } } });
   const follow = vm.runInContext(code + "\nfollow", ctx);
@@ -386,6 +386,17 @@ test("A saved folder preview opens a child in its group and keeps the home tab u
   tab.hasAttribute = () => false;
   await follow(link, false);
   assert.equal(loads, 1);
+  tab.hasAttribute = k => k === "zzgf-page-tab";
+  let switches = 0;
+  ctx.Services.prefs = { getBoolPref: () => true };
+  ctx.window.TabRouter.selectOpenPage = () => { switches++; return false; };
+  await follow({ ...link, href: "https://example.org/?tab=images" }, false);
+  await follow({ ...link, tabControl: true }, false);
+  assert.equal(switches, 0);
+  assert.equal(loads, 3);
+  assert.equal(added.length, 1);
+  await follow({ ...link, href: "https://example.org/?tab=images" }, true);
+  assert.equal(added.length, 2);
 });
 
 test("Same-page anchors, links acting as buttons and downloads are controls, not links to follow", () => {

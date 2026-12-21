@@ -376,7 +376,7 @@ with tempfile.TemporaryDirectory(prefix='zen-morph-') as d:
  if args.record_hover:prefs['layout.css.devPixelsPerPx']=str(args.record_dpr)
  (profile/'user.js').write_text('\n'.join(f'user_pref({json.dumps(k)},{json.dumps(v)});' for k,v in prefs.items()))
  def start():
-  log=(OUT/'browser.log').open('a');proc=subprocess.Popen([str(args.zen.resolve()),*([] if args.record_hover else ['--headless']),'--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log)
+  log=(OUT/'browser.log').open('a');proc=subprocess.Popen([str(args.zen.resolve()),*([] if args.record_hover else ['--headless']),'--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
   for _ in range(100):
    try:
     with socket.create_connection(('127.0.0.1',port),timeout=.2):break

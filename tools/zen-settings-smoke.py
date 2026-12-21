@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import importlib.util
 import json
@@ -376,7 +377,7 @@ def main():
         reports=[]
         for launch in range(2):
             with (profile/f'browser-{launch}.log').open('w') as log:
-                process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',directory,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log)
+                process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',directory,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
                 try:
                     for _ in range(100):
                         try:

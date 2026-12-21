@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import json, runpy, socket, subprocess, tempfile, time
 from pathlib import Path
@@ -61,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='mediaflow-controls-') as d:
     prefs={'marionette.port':port,'browser.shell.checkDefaultBrowser':False,'browser.aboutwelcome.enabled':False,'zen.welcome-screen.seen':True,'zen.welcome-screen.enabled':False,'sine.auto-updates':False,'media.autoplay.default':0,'media.autoplay.blocking_policy':0}
     (p/'user.js').write_text('\n'.join(f'user_pref({json.dumps(k)},{json.dumps(v)});' for k,v in prefs.items()))
     with (OUT/'browser.log').open('w') as log:
-        process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log)
+        process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
         try:
             for _ in range(100):
                 try:

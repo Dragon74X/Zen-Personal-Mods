@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import json
 import re
@@ -586,6 +587,7 @@ def check_collapsed_loaded(m):
         collapsedNativeAccessibility:true,collapsedMixedLoaded:true,expandedRestoresRows:true,
         collapsedSplitLayout:true,collapsedHiddenGuard:true};
       const failures=[];
+      const restored=new WeakSet();
       const discard=async tabs=>{
         await Promise.all(tabs.map(t=>gBrowser.prepareDiscardBrowser(t)));
         for(const t of tabs)if(!gBrowser.discardBrowser(t,true))throw new Error('Fixture discard rejected: '+t.id);
@@ -596,7 +598,10 @@ def check_collapsed_loaded(m):
         for(const [,tabs] of cases){gBrowser.selectedTab=tabs[0];await pause(20);}
         gBrowser.selectedTab=outside;
         for(const unloaded of [false,true]) {
-          if(unloaded)await discard(cases.flatMap(([,tabs])=>tabs.slice(0,2)));
+          if(unloaded) {
+            await discard(cases.flatMap(([,tabs])=>tabs.slice(0,2)));
+            for(const [,tabs] of cases)tabs[0].addEventListener('SSTabRestored',e=>restored.add(e.target),{once:true});
+          }
           for(const compactMode of [false,true])for(const expandedMode of [true,false])for(const enabled of [true,false]) {
             Services.prefs.setBoolPref('zen.view.sidebar-expanded',expandedMode);
             gZenCompactModeManager.preference=compactMode;
@@ -617,7 +622,9 @@ def check_collapsed_loaded(m):
               if(unloaded) {
                 checks.collapsedPendingHidden &&= hidden(tabs[1]) && !tabs[1].visible &&
                   !gBrowser.tabContainer.ariaFocusableItems.includes(tabs[1]);
-                checks.collapsedLastUsedUnloaded &&= tabs[0].hasAttribute('pending') && !tabs[0].linkedPanel;
+                const pending=tabs[0].hasAttribute('pending') && !restored.has(tabs[0]);
+                checks.collapsedLastUsedUnloaded &&= pending;
+                if(!pending)failures.push({key,compactMode,expandedMode,enabled,restored:restored.has(tabs[0])});
               }
               if(!shown)failures.push({key,unloaded,compactMode,expandedMode,enabled,
                 heights:heights[i],rows:tabs.map(t=>[t.hasAttribute('pending'),t.getBoundingClientRect().height,t.visible,
@@ -1173,9 +1180,11 @@ def check(m, root, atg, port, first):
 
 def check_subject_pictures(m, root, first):
     source = (root / "tab-router/tab-router.uc.js").read_text()
-    source = source.replace("  // ---- declared defaults", """
+    anchor = "  function start() {"
+    assert source.count(anchor) == 1
+    source = source.replace(anchor, """
       window.subjectFixture={route,placeInPath,skip,updatePicture,captureNexus,creatorMap,iconMap,stampIcons,saveNexus,fetchAnon,saveIcons,saveCreators,refreshPictures,toIcon};
-      // ---- declared defaults""")
+    """ + anchor)
     m.script(source + "\nreturn true;")
     contract = {}
     if first:
@@ -1504,7 +1513,7 @@ def main():
         for launch in range(3):
             with (profile / "browser.log").open("w") as log:
                 process = subprocess.Popen([str(args.zen.resolve()), "--headless", "--no-remote", "--profile", directory,
-                                            "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log)
+                                            "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
                 try:
                     for _ in range(100):
                         try:

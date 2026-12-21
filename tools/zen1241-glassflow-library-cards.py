@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import importlib.util
 import json
@@ -143,7 +144,7 @@ def run(args):
         with (out / 'browser.log').open('w') as log:
             process = subprocess.Popen([str(args.zen.resolve()), *(['--headless'] if args.headless else []),
                                         '--no-remote', '--profile', directory, '--marionette',
-                                        '--remote-allow-system-access', 'about:blank'], stdout=log, stderr=log)
+                                        '--remote-allow-system-access', 'about:blank'], stdout=log, stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
             m = None
             try:
                 for _ in range(150):

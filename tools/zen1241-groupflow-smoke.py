@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import json
 from pathlib import Path
@@ -316,7 +317,7 @@ def main():
         for launch in range(3):
             with (profile / "browser.log").open("w") as log:
                 process = subprocess.Popen([str(args.zen.resolve()), "--headless", "--no-remote", "--profile", directory,
-                                            "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log)
+                                            "--marionette", "--remote-allow-system-access"], stdout=log, stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
                 try:
                     for _ in range(100):
                         try:

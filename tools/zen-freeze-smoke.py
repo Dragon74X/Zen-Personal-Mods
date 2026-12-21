@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='zen-freeze-check-') as temporary:
     with (out / 'browser.log').open('w') as log:
         process = subprocess.Popen([str(args.zen.resolve()), '--headless', '--no-remote',
                                     '--profile', str(profile), '--marionette',
-                                    '--remote-allow-system-access', 'about:blank'], stdout=log, stderr=log)
+                                    '--remote-allow-system-access', 'about:blank'], stdout=log, stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
         try:
             for _ in range(100):
                 try:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -162,7 +163,7 @@ def main():
         (profile/'sine-mods').mkdir();(profile/'sine-mods/zz-zen-turbo').symlink_to(root/'zen-turbo',target_is_directory=True)
         with (profile/'browser.log').open('w') as log:
             process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',directory,
-              '--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log)
+              '--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
             try:
                 for n in range(100):
                     try: m=Marionette(port);break

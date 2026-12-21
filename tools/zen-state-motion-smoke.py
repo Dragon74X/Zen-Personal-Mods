@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse, json, runpy, socket, subprocess, tempfile, time, hashlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
     prefs={'marionette.port':port,'browser.shell.checkDefaultBrowser':False,'browser.aboutwelcome.enabled':False,'zen.welcome-screen.seen':True,'zen.welcome-screen.enabled':False,'sine.auto-update':False,'ui.prefersReducedMotion':0,'zzrouter.enabled':False}
     (profile/'user.js').write_text('\n'.join(f'user_pref({json.dumps(k)},{json.dumps(v)});' for k,v in prefs.items()))
     with (OUT/'browser.log').open('w') as log:
-        process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log)
+        process=subprocess.Popen([str(args.zen.resolve()),'--headless','--no-remote','--profile',d,'--marionette','--remote-allow-system-access','about:blank'],stdout=log,stderr=log, env={**os.environ, "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1"})
         try:
             for _ in range(100):
                 try:

@@ -238,6 +238,13 @@ def check(m, url):
           gBrowser.removeTab(child,{animate:false});return true;""")
         wait_for(lambda: m.script("return gBrowser.selectedTab===sourceTab && sourceTab.linkedBrowser.currentURI.spec===fixture+'/source'"), "return to folder home")
 
+    m.script("window.beforeSections=new Set(gBrowser.tabs);return true")
+    click("#files")
+    wait_for(lambda: m.script("""return gBrowser.selectedTab===sourceTab &&
+      sourceTab.linkedBrowser.currentURI.spec===fixture+'/source?tab=files' && !sourceTab.hasAttribute("busy")"""), "inline files")
+    assert m.script("""return Groupflow.folderPage(homeGroup)===fixture+'/source' &&
+      gBrowser.tabs.length===beforeSections.size && gBrowser.tabs.every(t=>beforeSections.has(t))""")
+    reset()
     child_click("#new", "/fresh")
     child_click("#tracked", "/tracked")
     m.script("gZenWorkspaces.switchTabIfNeeded=async()=>{};return true")
@@ -270,7 +277,7 @@ def check(m, url):
       return out;
     })();""")
     assert all(result.values()), result
-    return ["query order", "same breath", "distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
+    return ["inline files", "query order", "same breath", "distinct application hash routes", "sidebar tab click", "middle-click fallback", "preview document policy", "preview link policy", "preview named frame", "preview base target", "trusted duplicate", "refused same-tab switch", "refused new-tab switch", "first request retained", "named frame", "stale folder page", "folder child", "folder tracking link", "folder switch fallback", "folder home recovery"] + private_folder_checks(m)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -281,7 +288,7 @@ def main():
         pages = folder / "pages"
         pages.mkdir()
         for page in ("dest", "fresh", "source", "app", "tracked"):
-            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a> <a id="route" target="_self" href="/app#/settings">Settings</a><a target="_self" id="tracked" href="/tracked" ping="/stats">Tracked</a><iframe name="inner"></iframe>')
+            (pages / page).write_text('<!doctype html><title>Routing test</title><base target="_blank"><a target="_self" id="same" href="/dest">Same</a> <a id="blank" target="_blank" href="/dest">Blank</a> <a id="frame" target="inner" href="/dest">Frame</a> <a id="new" target="_self" href="/fresh">New</a> <a href="/quiet" referrerpolicy="no-referrer">Quiet</a> <a href="/base">Base</a> <a id="route" target="_self" href="/app#/settings">Settings</a><a target="_self" id="tracked" href="/tracked" ping="/stats">Tracked</a><a target="_self" id="files" href="?tab=files">Files</a><iframe name="inner"></iframe>')
         class Pages(SimpleHTTPRequestHandler):
             def end_headers(self):
                 self.send_header("Referrer-Policy", "origin")

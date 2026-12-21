@@ -24,6 +24,8 @@ jobs:
             sha256: "0807cb6f59860b8f827d49848b406e5b874116fa95985848bef8a4e8ad948732"
           - zen: "1.26b"
             sha256: "e56c9805ceacc0758cc9640b12ec93f8adfc75db82c7c8f918af773677418846"
+          - zen: "1.27.1b"
+            sha256: "fd6c2a5143868c7600bd6903f1d08c79932c03cb0fad624472586c1d7f0db37e"
     runs-on: windows-latest
     timeout-minutes: 10
     env:

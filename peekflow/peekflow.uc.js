@@ -132,7 +132,7 @@
 
   const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView", VIEW_EXTS = [".webp", ".jpg"];
   const SAVED_EXTS = [...VIEW_EXTS, ".json"];
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.3", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.4", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -159,7 +159,7 @@
       if (typeof link?.href !== "string" || link.href.length > 2048 || !/^https?:\/\//i.test(link.href) || !Array.isArray(link.rects)) continue;
       const rects = link.rects.slice(0, 6).filter(r => Array.isArray(r) && r.length === 4 &&
         r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3]);
-      if (rects.length) out.push({ href: link.href, rects, blank: link.blank === true, noreferrer: link.noreferrer === true,
+      if (rects.length) out.push({ href: link.href, rects, ...(link.tabControl === true && { tabControl: true }), blank: link.blank === true, noreferrer: link.noreferrer === true,
         ...(Number.isInteger(link.policy) && link.policy >= 0 && link.policy <= 8 && { policy: link.policy }),
         cursor: goodCursor(link.cursor) });
     }
@@ -742,13 +742,33 @@
   const referrerFor = (page, policy) => {
     try { return new (Components.Constructor("@mozilla.org/referrer-info;1", "nsIReferrerInfo", "init"))(policy ?? Ci.nsIReferrerInfo.EMPTY, true, page); } catch { return null; }
   };
+  function sameSection(source, href, control) {
+    try {
+      const a = new URL(source), b = new URL(href);
+      if (a.origin !== b.origin || !/^https?:$/.test(a.protocol)) return false;
+      const route = u => /^#!?\//.test(u.hash) ? u.hash : "";
+      if (route(a) !== route(b)) return false;
+      const path = u => u.pathname.replace(/\/+$/, "");
+      const base = p => p.replace(/^(.*\/\d+)\/(?:overview|description|files|images|videos|posts|comments|discussion|bugs|logs|stats|changelog|versions|reviews|details|articles|docs)$/i, "$1");
+      if (control) return true;
+      if (base(path(a)) !== base(path(b))) return false;
+      const params = u => {
+        const q = new URLSearchParams(u.search);
+        for (const k of [...q.keys()]) if (/^(?:tab|subtab|section|panel|view|activeTab|utm_[a-z]+|fbclid|gclid|msclkid)$/i.test(k)) q.delete(k);
+        q.sort();
+        return q.toString();
+      };
+      return params(a) === params(b);
+    } catch { return false; }
+  }
   async function follow(link, newTab) {
     const source = preview, tab = source.tab;
     let uri;
     try { uri = Services.io.newURI(link.href); } catch { load(); return; }
     if (uri.scheme !== "https" && uri.scheme !== "http") { load(); return; }
     const userContextId = tab.userContextId || 0;
-    try {
+    const section = !newTab && !link.blank && sameSection(tab.linkedBrowser?.currentURI?.spec, link.href, link.tabControl);
+    if (!section) try {
       const router = window.TabRouter;
       const selected = await (router?.selectOpenPage ?? router?.switchIfOpen)?.(link.href, userContextId, tab);
       if (selected) { if (preview === source) endPreview(); return; }
@@ -764,7 +784,7 @@
     } catch { load(); return; }
     const quiet = link.noreferrer || (link.policy == null && preview.view?.policy === "no-referrer");
     const referrerInfo = page && !quiet ? referrerFor(page, link.policy) : null;
-    const folderLink = tab.hasAttribute("zzgf-page-tab") && window.Groupflow?.pageKey &&
+    const folderLink = !section && tab.hasAttribute("zzgf-page-tab") && window.Groupflow?.pageKey &&
       window.Groupflow.pageKey(page?.spec) !== window.Groupflow.pageKey(link.href);
     if (newTab || link.blank || folderLink) {
       const background = newTab ? Services.prefs.getBoolPref("browser.tabs.loadInBackground", true)

@@ -85,6 +85,26 @@ function zenTakesClick(event) {
   });
 }
 
+function sameSection(source, href, control) {
+  try {
+    const a = new URL(source), b = new URL(href);
+    if (a.origin !== b.origin || !/^https?:$/.test(a.protocol)) return false;
+    const route = u => /^#!?\//.test(u.hash) ? u.hash : "";
+    if (route(a) !== route(b)) return false;
+    const path = u => u.pathname.replace(/\/+$/, "");
+    const base = p => p.replace(/^(.*\/\d+)\/(?:overview|description|files|images|videos|posts|comments|discussion|bugs|logs|stats|changelog|versions|reviews|details|articles|docs)$/i, "$1");
+    if (control) return true;
+    if (base(path(a)) !== base(path(b))) return false;
+    const params = u => {
+      const q = new URLSearchParams(u.search);
+      for (const k of [...q.keys()]) if (/^(?:tab|subtab|section|panel|view|activeTab|utm_[a-z]+|fbclid|gclid|msclkid)$/i.test(k)) q.delete(k);
+      q.sort();
+      return q.toString();
+    };
+    return params(a) === params(b);
+  } catch { return false; }
+}
+
 export class ZzRouterLinksChild extends JSWindowActorChild {
   receiveMessage(message) {
     if (message.name !== "ZzRouter:Meta") return null;
@@ -109,6 +129,7 @@ export class ZzRouterLinksChild extends JSWindowActorChild {
     const newTab = event.ctrlKey || event.metaKey || target === "_blank";
     let open = null, pageTabs = null;
     try { open = Services.cpmm.sharedData.get(OPEN_PAGES); pageTabs = Services.cpmm.sharedData.get(PAGE_TABS); } catch {}
+    if (!newTab && sameSection(this.document.documentURI, href, link.closest?.('[role="tab"], [role="tablist"], [data-toggle="tab"], [data-bs-toggle="tab"]'))) return;
     let name;
     if (open?.has?.(`${ctx}|${key}`) || open?.has?.(`${any}|${key}`)) name = "ZzRouter:SwitchTo";
     else if (!newTab && pageTabs?.has?.(this.browsingContext.browserId)) name = "ZzRouter:OpenFromPage";

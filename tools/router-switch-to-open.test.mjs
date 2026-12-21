@@ -938,3 +938,26 @@ test("A bookmark or history click switches to the open page only when asked, fro
   log = run({ "switch-from-places": true }, item, "current", { private: true });
   assert.equal(log.native.length, 1, "private loads are left alone");
 });
+
+test("Inline sections", async () => {
+  const peek = await readFile(new URL("../peekflow/peekflow.uc.js", import.meta.url), "utf8");
+  const body = src => src.slice(src.indexOf("function sameSection(")).split("\n").map(s => s.trim()).join("\n").split("\n}\n")[0];
+  assert.equal(body(childSource), body(peek));
+  const base = "https://www.nexusmods.com/game/mods/42";
+  const { click, actor, sent } = child(["0|nexusmods.com/game/mods/42?tab=files"], [7]);
+  actor.document.documentURI = base + "?tab=description";
+  for (const tab of ["files", "images", "videos", "posts", "bugs", "logs", "stats", "articles", "docs", "other"])
+    assert.equal(click(base + "?tab=" + tab).prevented, false);
+  assert.equal(click(base).prevented, false);
+  assert.equal(click(base + "/files").prevented, false);
+  assert.equal(click(base + "?tab=files", { link: { target: "_blank" } }).prevented, true);
+  assert.equal(sent.pop()[0], "ZzRouter:SwitchTo");
+  for (const href of [base + "?tab=files&file_id=7", base + "?tab=images#/gallery", base + "1?tab=images", base + "/files/1", base.replace("game", "other")])
+    assert.equal(click(href).prevented, true, href);
+  actor.document.documentURI = "https://site.test/item?id=2&section=a";
+  assert.equal(click("https://site.test/item?panel=b&id=2").prevented, false);
+  assert.equal(click("https://site.test/item?section=b&id=3").prevented, true);
+  const link = { closest: () => ({}) };
+  assert.equal(click("https://site.test/detail/history", { link }).prevented, false);
+  assert.equal(click("https://other.test/detail/history", { link }).prevented, true);
+});

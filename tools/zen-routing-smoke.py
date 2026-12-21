@@ -1180,9 +1180,11 @@ def check(m, root, atg, port, first):
 
 def check_subject_pictures(m, root, first):
     source = (root / "tab-router/tab-router.uc.js").read_text()
-    source = source.replace("  // ---- declared defaults", """
+    anchor = "  function start() {"
+    assert source.count(anchor) == 1
+    source = source.replace(anchor, """
       window.subjectFixture={route,placeInPath,skip,updatePicture,captureNexus,creatorMap,iconMap,stampIcons,saveNexus,fetchAnon,saveIcons,saveCreators,refreshPictures,toIcon};
-      // ---- declared defaults""")
+    """ + anchor)
     m.script(source + "\nreturn true;")
     contract = {}
     if first:

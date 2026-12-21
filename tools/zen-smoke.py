@@ -476,8 +476,8 @@ def check(m, root, arc, transparent):
             assert box["filter"] == "none" and box["fill"].startswith("rgb("), box
     result["downloadBoxChecks"] = ["on", "master-off", "downloads-off", "restored"]
     result["boostsChecks"] = check_boosts(m)
-    engine = (root / "iconflow/iconflow-parts.uc.js").read_text().split("  // ---- in the browser")[0]
-    engine = engine.replace('if (typeof Services === "undefined")', 'if (true)') + "\n})();"
+    engine = (root / "iconflow/iconflow-parts.uc.js").read_text()
+    engine = engine.replace('if (typeof Services === "undefined")', 'if (true)')
     icon = m.script(engine + """
       const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs><linearGradient id="paint"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs><path fill="url(#paint)" d="M2 2H14V14H2Z"/></svg>';
       const doc=new DOMParser().parseFromString(IconParts.strip(svg,'reload',3),'image/svg+xml');

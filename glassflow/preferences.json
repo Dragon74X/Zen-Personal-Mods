@@ -7,6 +7,12 @@
     "id": "zzglass.ui.section.glassflow"
   },
   {
+    "type": "checkbox",
+    "property": "zzglass.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
     "type": "dropdown",
     "property": "zzglass.ui.page",
     "label": "Show settings for *Pick one part at a time, or Everything. Settings keep their values while hidden.*",
@@ -159,7 +165,7 @@
     "label": "Glass intensity (multiplier) *0 removes sheen, rims and glow; 1 keeps their base strengths; 2 doubles them. Each state still controls which effects appear. Enter a number without a unit.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "colour"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "colour"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -168,7 +174,7 @@
     "label": "Sheen strength (multiplier) *The white highlight band only: 0 hides it, 1 keeps its base strength, 2 doubles it. Rims are unchanged. Enter a number without a unit.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "colour"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "colour"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -355,7 +361,7 @@
     "label": "End tint *Absolute strength at the far end. Only used by the weaker-tint and second-colour modes.*",
     "defaultValue": "17%",
     "placeholder": "17%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.selected.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.selected.end-mode", "value": 1}}, {"if": {"property": "zzglass.selected.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "selected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.selected.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.selected.end-mode", "value": 1}}, {"if": {"property": "zzglass.selected.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "selected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -364,7 +370,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 100% for the full gradient length. Smaller distances finish the fade sooner.*",
     "defaultValue": "100%",
     "placeholder": "100%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.selected.enabled", "value": true}}, {"not": {"property": "zzglass.selected.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "selected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.selected.enabled", "value": true}}, {"not": {"property": "zzglass.selected.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "selected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -582,7 +588,7 @@
     "label": "End tint *Absolute strength at the far end. Only used by the weaker-tint and second-colour modes.*",
     "defaultValue": "4%",
     "placeholder": "4%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.unselected.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.unselected.end-mode", "value": 1}}, {"if": {"property": "zzglass.unselected.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "unselected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.unselected.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.unselected.end-mode", "value": 1}}, {"if": {"property": "zzglass.unselected.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "unselected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -591,7 +597,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 100% for the full gradient length. Smaller distances finish the fade sooner.*",
     "defaultValue": "100%",
     "placeholder": "100%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.unselected.enabled", "value": true}}, {"not": {"property": "zzglass.unselected.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "unselected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.unselected.enabled", "value": true}}, {"not": {"property": "zzglass.unselected.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "unselected"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -809,7 +815,7 @@
     "label": "End tint *Absolute strength at the far end. Only used by the weaker-tint and second-colour modes.*",
     "defaultValue": "9%",
     "placeholder": "9%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.hover.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.hover.end-mode", "value": 1}}, {"if": {"property": "zzglass.hover.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "hover"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.hover.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.hover.end-mode", "value": 1}}, {"if": {"property": "zzglass.hover.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "hover"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -818,7 +824,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 100% for the full gradient length. Smaller distances finish the fade sooner.*",
     "defaultValue": "100%",
     "placeholder": "100%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.hover.enabled", "value": true}}, {"not": {"property": "zzglass.hover.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "hover"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.hover.enabled", "value": true}}, {"not": {"property": "zzglass.hover.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "hover"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1124,7 +1130,7 @@
     "label": "End tint *Absolute strength at the far end. Only used by the weaker-tint and second-colour modes.*",
     "defaultValue": "2%",
     "placeholder": "2%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.pending.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.pending.end-mode", "value": 1}}, {"if": {"property": "zzglass.pending.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "pending"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.pending.enabled", "value": true}}, {"conditions": [{"if": {"property": "zzglass.pending.end-mode", "value": 1}}, {"if": {"property": "zzglass.pending.end-mode", "value": 2}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "pending"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1133,7 +1139,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 100% for the full gradient length. Smaller distances finish the fade sooner.*",
     "defaultValue": "100%",
     "placeholder": "100%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.pending.enabled", "value": true}}, {"not": {"property": "zzglass.pending.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "pending"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.pending.enabled", "value": true}}, {"not": {"property": "zzglass.pending.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzglass.ui.tab-state", "value": "pending"}}, {"if": {"property": "zzglass.ui.tab-state", "value": "all"}}, {"if": {"property": "zzglass.ui.tab-state", "value": ""}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1492,31 +1498,7 @@
         "value": 4
       }
     ],
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "tabs"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -1525,31 +1507,7 @@
     "property": "zzglass.edges.depth",
     "label": "Edge depth *Multiplier, for example 0.5, 1 or 2. Zero flattens the relief.*",
     "defaultValue": "1",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "tabs"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "tabs"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1727,7 +1685,7 @@
     "label": "Border colour *Any CSS colour, for the thin line.*",
     "defaultValue": "rgb(255 255 255 / 15%)",
     "placeholder": "rgb(255 255 255 / 15%)",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.panel-border", "value": 1}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.panel-border", "value": 1}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "border": "value"
   },
@@ -1737,7 +1695,7 @@
     "label": "Border width (px) *For the thin line.*",
     "defaultValue": "1px",
     "placeholder": "1px",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.panel-border", "value": 1}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.panel-border", "value": 1}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1810,7 +1768,7 @@
     "label": "Panel end tint *Strength of the colour at the far end, for the weaker-tint and second-colour ends.*",
     "defaultValue": "8%",
     "placeholder": "8%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1819,7 +1777,7 @@
     "label": "Panel gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 100% for the full gradient length. Smaller distances finish the fade sooner.*",
     "defaultValue": "100%",
     "placeholder": "100%",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2022,7 +1980,7 @@
     "label": "Brightness (multiplier) *0 is black; 1 keeps the original brightness; 2 doubles it. The custom default is 0.25; Zen uses 0.5. Enter a number without a unit.*",
     "defaultValue": "0.25",
     "placeholder": "0.25",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2031,7 +1989,7 @@
     "label": "Saturation (multiplier) *0 removes colour; 1 keeps the original saturation; 2 doubles it. Zen uses 1.1. Enter a number without a unit.*",
     "defaultValue": "1.1",
     "placeholder": "1.1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2040,7 +1998,7 @@
     "label": "Contrast (multiplier) *0 flattens the colours to grey; 1 keeps the original contrast; 2 doubles it. Enter a number without a unit.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.blur", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2077,7 +2035,7 @@
     "label": "Extra blur for see-through pages (compatibility) *Leave off when Zen's native blur already softens page content beneath the compact sidebar. Enable only if a transparent page still shows through sharp; this adds a filter to the page under the panel. Enable native Zen acrylic and restart Zen before testing. Existing saved choices are preserved.*",
     "defaultValue": false,
     "operator": "AND",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}]
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}]
   },
   {
     "type": "separator",
@@ -2135,7 +2093,7 @@
     "label": "Page saturation while blurred (multiplier) *0 removes colour; 1 keeps the original saturation; 2 doubles it. Enter a number without a unit.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.page-follow", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.page-follow", "value": true}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2144,7 +2102,7 @@
     "label": "Blur fade duration (ms) *Enter a duration such as 160ms. Smaller values finish the page blur transition sooner; 0ms changes it immediately.*",
     "defaultValue": "160ms",
     "placeholder": "160ms",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.page-follow", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "glass"}}, {"if": {"property": "zzglass.ui.page", "value": "sidebar"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.sidebar.enabled", "value": true}}, {"if": {"property": "zzglass.sidebar.page-follow", "value": true}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2466,7 +2424,7 @@
     "label": "Height on hover (× diameter) *Enter a multiplier, such as 1.3. With a 13px Diameter, 1.3 gives a 16.9px hover height. Matching Resting height removes height changes on hover.*",
     "defaultValue": "1.3",
     "placeholder": "1.3",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.oval-hover", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.oval-hover", "value": true}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2475,7 +2433,7 @@
     "label": "Resting width (× diameter) *Enter a multiplier, such as 1.4. With a 13px Diameter, 1 gives 13px width and 1.4 gives 18.2px. Height is controlled separately.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2484,7 +2442,7 @@
     "label": "Resting height (× diameter) *Enter a multiplier, such as 1.15. With a 13px Diameter, 1.15 gives 14.95px height. Equal width and height give a circle; unequal values give a capsule.*",
     "defaultValue": "1.15",
     "placeholder": "1.15",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2493,7 +2451,7 @@
     "label": "Width on hover (× diameter) *Enter a multiplier, such as 1.3. With a 13px Diameter, 1.3 gives 16.9px hover width. Matching Resting width removes width changes on hover; nearby buttons stay in place.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2510,7 +2468,7 @@
     "label": "Glyph size (× button width) *Enter a multiplier without a unit, such as 0.62. A 13px-wide button gives an 8.06px glyph at 0.62. Resting width also changes this size.*",
     "defaultValue": "0.62",
     "placeholder": "0.62",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.glyph-on-hover", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.glyph-on-hover", "value": true}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2622,7 +2580,7 @@
     "label": "Hover intensity (multiplier) *1 keeps the resting saturation and brightness; 2 doubles saturation and adds 9% brightness in Deepen my colour mode. Enter a number without a unit.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.hover-effect", "value": 1}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "buttons"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.buttons.enabled", "value": true}}, {"if": {"property": "zzglass.buttons.hover-effect", "value": 1}}], "operator": "AND"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2744,7 +2702,7 @@
     "label": "Custom superellipse value *Used by every Custom superellipse option. 1 is a plain round corner, 2 is a squircle, higher goes squarer (Zen uses 2.3 on Windows), and negative values scoop the corner inward. `infinity` is a hard square.*",
     "defaultValue": "2.3",
     "placeholder": "2.3",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.corner.mode", "value": 3}}, {"if": {"property": "zzglass.corner.tabs", "value": 3}}, {"if": {"property": "zzglass.corner.essentials", "value": 3}}, {"if": {"property": "zzglass.corner.buttons", "value": 3}}, {"if": {"property": "zzglass.corner.sidebar", "value": 3}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.corner.mode", "value": 3}}, {"if": {"property": "zzglass.corner.tabs", "value": 3}}, {"if": {"property": "zzglass.corner.essentials", "value": 3}}, {"if": {"property": "zzglass.corner.buttons", "value": 3}}, {"if": {"property": "zzglass.corner.sidebar", "value": 3}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2763,7 +2721,7 @@
         "value": 1
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2787,7 +2745,7 @@
         "value": 2
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2797,7 +2755,7 @@
     "label": "Custom radius multiplier *Only used when Radius compensation is set to Custom. 1 leaves radii alone; Zen compensates its own surfaces by roughly 2.1.*",
     "defaultValue": "1.5",
     "placeholder": "1.5",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.corner.radius-mode", "value": 2}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.corner.radius-mode", "value": 2}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2828,7 +2786,7 @@
         "value": 4
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2860,7 +2818,7 @@
         "value": 4
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2892,7 +2850,7 @@
         "value": 4
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2924,7 +2882,7 @@
         "value": 4
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -3079,7 +3037,7 @@
     "label": "Letter spacing *Extra space between characters. The British Dyslexia Association recommends slightly increased tracking; 0.05em is a gentle lift, 0.12em is pronounced. Use 'normal' for none.*",
     "defaultValue": "normal",
     "placeholder": "normal",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -3088,7 +3046,7 @@
     "label": "Word spacing *Extra space between words. Roughly 0.16em is the usual accessibility suggestion. Use 'normal' for none.*",
     "defaultValue": "normal",
     "placeholder": "normal",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -3097,7 +3055,7 @@
     "label": "Line height *Mostly affects menus and multi-line labels rather than tab titles. 1.5 is the common accessibility recommendation. Use 'normal' for none.*",
     "defaultValue": "normal",
     "placeholder": "normal",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzglass.font.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -3347,31 +3305,7 @@
         "value": 3
       }
     ],
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "type"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzglass.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "type"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -3453,14 +3387,15 @@
     "size": "17px",
     "margin": "22px 0 10px 0",
     "id": "zzglass.ui.section.troubleshooting",
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "trouble"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}]
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "trouble"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
     "property": "zzglass.debug.outline",
     "label": "Outline what Glassflow touches *Magenta on tabs, cyan on window buttons. For the sidebar: orange is the whole sidebar, gold is the compact background, pink is the titlebar. Whichever outlines actually appear are the elements that exist in your layout, so pick that one as the Sidebar target.*",
     "defaultValue": false,
-    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "trouble"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzglass.ui.page", "value": "trouble"}}, {"if": {"property": "zzglass.ui.page", "value": "all"}}, {"if": {"property": "zzglass.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzglass.ui.advanced", "value": true}}],
     "operator": "AND"
   }
 ]

@@ -2,6 +2,8 @@
 
 Glass theming for the Zen Browser chrome, installed through Sine. One shared colour and glass pipeline drives tabs, the tab strip, the sidebar, overlays, window buttons, corner shape and fonts.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Requirements
 
 - Zen Browser with Sine.

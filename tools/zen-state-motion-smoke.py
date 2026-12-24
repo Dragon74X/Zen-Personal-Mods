@@ -164,7 +164,7 @@ with tempfile.TemporaryDirectory(prefix='zen-state-motion-') as d:
               const restored=Groupflow.convert(folder);await motionPause(150);
               checks.toGroup=!!restored&&!restored.isZenFolder&&restored.tabs.includes(tab)&&!tab.pinned&&gBrowser.selectedTab===selected;
               checks.convertKeepsColour=JSON.parse(SessionStore.getCustomWindowValue(window,'tabGroupColors'))[restored.id]?.favicon==='rgb(255 0 0)';
-              const library=customElements.get('zen-library');library.toggle('spaces');await motionPause(800);
+              const library=customElements.get('zen-library')??ChromeUtils.importESModule('moz-src:///zen/library/ZenLibrary.mjs',{global:'current'}).ZenLibrary;library.toggle('spaces');await motionPause(800);
               const copy=document.querySelector(`zen-library tab-group[id="${restored.id}-copy"]`);
               checks.libraryCopy=!!copy;
               if(copy){

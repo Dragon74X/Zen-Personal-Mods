@@ -20,6 +20,7 @@ export class ZzMediaflowParent extends JSWindowActorParent {
     switch (msg.name) {
       case "ZenPiP:MirrorStarted": {
         console.log("[Mediaflow/parent] MirrorStarted from tab", this.browsingContext.id, msg.data.width, "x", msg.data.height);
+        this._captionable = msg.data.captions !== false;
         if (controller) {
           controller.registerSource(this.browsingContext.id, {
             owner: this,
@@ -121,7 +122,7 @@ export class ZzMediaflowParent extends JSWindowActorParent {
       ? captionMode
       : "off";
     this._captionsActive = Boolean(captionsActive) &&
-      this._captionMode !== "off";
+      this._captionMode !== "off" && this._captionable !== false;
     try {
       this.sendAsyncMessage("ZenPiP:SetProcessingState", {
         active: Boolean(active),

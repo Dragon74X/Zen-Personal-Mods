@@ -738,7 +738,7 @@
         for (const [child, parent] of Object.entries(parents || {})) if (retained.has(child)) retained.add(parent);
       } while (size !== retained.size);
       for (const [key, data] of [["tabGroupParents", parents], ["tabGroupIcons", icons],
-        ["tabGroupColors", colors], ["groupflowGroups", details]]) {
+        ["tabGroupColors", colors], ["groupflowGroups", details], [PAGE_KEY, savedPages]]) {
         if (!data) continue;
         let changed = false;
         for (const id of Object.keys(data)) if (!retained.has(id)) { delete data[id]; colorCache.delete(id); changed = true; }
@@ -858,7 +858,7 @@
   }
 
   const PAGE_KEY = "groupflowPages", PAGE_OF = "zzgfPageOf";
-  let pageHeaderClick = null;
+  let pageHeaderClick = null, savedPages = null;
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   function pageKey(url) {
@@ -877,7 +877,7 @@
   }
   function startFolderPages() {
     const enabled = () => bool("folder-pages", true);
-    const saved = readGroupData(PAGE_KEY);
+    const saved = savedPages = readGroupData(PAGE_KEY);
     const pages = saved || Object.create(null);
     const groupSelector = "tab-group:not([split-view-group]), zen-folder";
     const live = g => g?.isConnected && !isCopy(g) && g.matches?.(groupSelector);
@@ -1402,6 +1402,7 @@
     let retired = false;
     const timers = new Set();
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (!retired) fn(); }, ms); timers.add(t); return t; };
+    const cancel = t => { clearTimeout(t); timers.delete(t); };
     const value = (tab, key) => { try { return SessionStore.getCustomTabValue(tab, key) || ""; } catch { return ""; } };
     const setValue = (tab, key, on) => {
       try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch {}
@@ -1579,7 +1580,7 @@
       pressed = null;
       if (mode === 2 && !picked && !wheelBusy()) return;
       if (fresh(unit) && !picked) return;
-      clearTimeout(useTimer);
+      cancel(useTimer);
       useTimer = later(function moveIfSettled() {
         if (wheelBusy()) { useTimer = later(moveIfSettled, 300); return; }
         if (tab.selected && unit.isConnected) toTop(unit);
@@ -1603,7 +1604,7 @@
     const retitled = event => {
       if (order() !== 4 && order() !== 5) return;
       if (!event.detail?.changed?.some(c => c === "label" || c === "image")) return;
-      clearTimeout(titleTimer);
+      cancel(titleTimer);
       titleTimer = later(() => settleSoon(folderOf(event.target)), 800);
     };
 
@@ -1643,11 +1644,8 @@
     };
     const blurred = () => { keyHeld = false; wheelCarry = 0; };
 
-    const prefs = { observe: (_s, _t, data) => {
-      if (data === PREFIX + "folder-order") settleAll();
-      if (data === PREFIX + "unseen-dot" && !bool("unseen-dot", true)) {  }
-    } };
-    for (const k of ["folder-order", "unseen-dot"]) Services.prefs.addObserver(PREFIX + k, prefs);
+    const prefs = { observe: settleAll };
+    Services.prefs.addObserver(PREFIX + "folder-order", prefs);
     window.addEventListener("TabOpen", opened, true);
     window.addEventListener("TabOpen", opening, true);
     window.addEventListener("SSTabRestoring", restoring, true);
@@ -1666,7 +1664,7 @@
       retired = true;
       for (const t of timers) clearTimeout(t); timers.clear();
       changes.disconnect();
-      for (const k of ["folder-order", "unseen-dot"]) { try { Services.prefs.removeObserver(PREFIX + k, prefs); } catch {} }
+      try { Services.prefs.removeObserver(PREFIX + "folder-order", prefs); } catch {}
       window.removeEventListener("TabOpen", opened, true);
       window.removeEventListener("TabOpen", opening, true);
       window.removeEventListener("SSTabRestoring", restoring, true);

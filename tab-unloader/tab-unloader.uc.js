@@ -164,7 +164,7 @@
     if (cfg.pip && tab.hasAttribute("pictureinpicture")) return "picture-in-picture";
     if (cfg.essentials && tab.getAttribute("zen-essential") === "true") return "essential";
     if (cfg.pinned && tab.pinned) return "pinned";
-    if (cfg.glance && tab.hasAttribute("zen-glance-tab")) return "glance";
+    if (cfg.glance && (tab.hasAttribute("zen-glance-tab") || tab.hasAttribute("glance-id"))) return "glance";
     if (cfg.split && (tab.hasAttribute("split-view") ||
         tab.group?.hasAttribute("split-view-group"))) return "split view";
     if (urlExcluded(tab)) return "url excluded";

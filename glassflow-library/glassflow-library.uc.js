@@ -106,7 +106,7 @@
     replace();
   }).catch(() => {});
   function replace() {
-    const lib = libraryNode();
+    const lib = Library() && libraryNode();
     if (lib) lib.openProgress = lib.openProgress;
   }
 
@@ -368,11 +368,11 @@
     warmDue = false;
     window.removeEventListener("TabAttrModified", warmReady, true);
     const how = pref("zzlib.warm", 2);
-    if (window[INSTANCE_KEY] !== instance || !how || !pref("zen.library.enabled", true) || libraryNode()) return;
+    if (window[INSTANCE_KEY] !== instance || !how || !pref("zen.library.enabled", true)) return;
     const load = url => ChromeUtils.importESModule(url, { global: "current" });
     try {
       if (how == 2) {
-        (Library() ?? load("moz-src:///zen/library/ZenLibrary.mjs").ZenLibrary).getInstance();
+        load("moz-src:///zen/library/ZenLibrary.mjs");
         return;
       }
       for (const name of SECTIONS) {

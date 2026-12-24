@@ -123,6 +123,21 @@
     });
   }
 
+  async function keepOnFailure(Downloads, path) {
+    const list = await Downloads.getList(Downloads.ALL);
+    let armed = false;
+    const view = {
+      onDownloadAdded(download) {
+        if (!armed || download.target.path !== path) return;
+        list.removeView(view);
+        const saver = download.saver, remove = saver.removeData;
+        saver.removeData = function (finalTarget) { return remove.call(this, finalTarget && download.succeeded); };
+      },
+    };
+    await list.addView(view);
+    armed = true;
+  }
+
   async function preflight(dialog, launcher, context, name, ext, forcePrompt) {
     if (forcePrompt || !name || !launcher) return false;
     let toFolder = false;
@@ -147,6 +162,7 @@
     note(`${target.leafName} is taken -> ${NAMES[m]}`);
     if (m === KEEP) return false;
 
+    if (m === REPLACE) await keepOnFailure(Downloads, target.path);
     launcher.saveDestinationAvailable(m === REPLACE ? target : null);
     return true;
   }

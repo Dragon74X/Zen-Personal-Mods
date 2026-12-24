@@ -18,7 +18,7 @@ Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows 
 - Header label weight, size, colour, italic, underline, uppercase and alignment.
 - At startup, top-level groups open and nested groups fold; nested group hierarchy is saved in `groupflowGroups`.
 - Collapsed folders keep the selected, loaded and last-used tabs visible, up to a limit.
-- Idle footer for older unloaded tabs, with tab menu entries Send to idle tabs, Keep visible, Move to new subfolder and Move to folder, and a folder menu entry New subfolder.
+- Idle footer for older unloaded tabs, with a tab menu tick Keep visible, a Move to folder or idle submenu (Send to idle tabs, Move to new subfolder, Move to folder), and folder menu entries Folder page, New subfolder and a Look submenu.
 - Optional keyboard shortcut that sends the current tab to idle tabs (empty by default).
 - Folder ordering, link tabs under their source tab, folder pages, unseen-tab dot, tab count on hover.
 - Scrolling: pointer-based sidebar scrolling, scrolling inside folders, wheel tab switching with a modifier key, edge fade.

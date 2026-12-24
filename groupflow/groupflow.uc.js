@@ -351,6 +351,17 @@
   const plainGroups = () => [...document.querySelectorAll("tab-group")].filter(plainGroup);
   const workspaceOf = g => g.closest("zen-workspace")?.id || g.getAttribute("zen-workspace-id");
 
+  function placeItem(menu, node, order) {
+    node.setAttribute("data-zz-order", order);
+    menu.insertBefore(node, [...menu.children].find(n => n !== node && Number(n.getAttribute("data-zz-order")) > order) || null);
+    return node;
+  }
+  function separateItems(menu) {
+    const seen = new Set();
+    for (const node of menu.children) if (node.localName === "menuseparator" && node.hasAttribute("data-zz-order")) {
+      const order = node.getAttribute("data-zz-order"); node.hidden = seen.has(order); seen.add(order);
+    }
+  }
   function groupMenu(popup) {
     const panel = popup.matches?.(".tab-group-editor-panel");
     if (!panel && popup.id !== "zenFolderActions") return null;
@@ -362,6 +373,21 @@
     item.setAttribute("label", label); item.setAttribute("class", "subviewbutton"); item.setAttribute("data-zz-action", "groupflow--" + id);
     item.addEventListener("command", command);
     return parent.appendChild(item);
+  }
+  function folderLook(parent) {
+    let menu = [...parent.children].find(n => n.getAttribute("data-zz-action") === "groupflow--folder-look");
+    if (!menu) {
+      menu = document.createXULElement("menu");
+      menu.setAttribute("label", "Look"); menu.setAttribute("data-zz-action", "groupflow--folder-look");
+      menu.appendChild(document.createXULElement("menupopup"));
+      placeItem(parent, menu, 210);
+    }
+    return menu.firstElementChild;
+  }
+  function pruneFolderLook(parent) {
+    for (const menu of [...parent.children]) {
+      if (menu.getAttribute("data-zz-action") === "groupflow--folder-look" && !menu.firstElementChild.children.length) menu.remove();
+    }
   }
 
   function readGroupData(key) {
@@ -649,15 +675,19 @@
       ];
       for (const [id, label, eligible, action] of actions) {
         if (!live(group) || !eligible()) continue;
-        actionItems.add(menuItem(parent, panel, id, label, () => {
+        const own = !panel && id === "new-subfolder";
+        const item = menuItem(panel || own ? parent : folderLook(parent), panel, id, label, () => {
           if (live(group) && eligible()) Promise.resolve(action()).catch(error => console.error("[Groupflow] Action failed:", error));
-        }));
+        });
+        if (own) placeItem(parent, item, 205);
+        actionItems.add(item);
       }
     }
     function actionsMenu(event) {
       const menu = groupMenu(event.target);
       if (!menu) return;
       for (const item of actionItems) item.remove(); actionItems.clear();
+      if (menu.parent && !menu.panel) pruneFolderLook(menu.parent);
       if (menu.parent && live(menu.group)) addActions(menu.parent, menu.group, menu.panel);
     }
     let libraryMenu = null;
@@ -1043,13 +1073,26 @@
       const { group, parent, panel } = target;
       if (!enabled() || !live(group) || !parent) return;
       const selected = gBrowser.selectedTab, url = urlOf(selected);
-      const actions = [
-        ["use-page", "Use selected tab as folder page", selected?.group === group && !!pageKey(url), () => setPage(group, url)],
-        ["clear-page", "Clear folder page", !!pageOf(group), () => setPage(group, "")],
-      ];
-      for (const [id, label, eligible, action] of actions) {
-        if (eligible) items.add(menuItem(parent, panel, id, label, () => { if (!retired && live(group)) action(); }));
+      const usable = selected?.group === group && !!pageKey(url), set = !!pageOf(group);
+      const add = (id, label, eligible, action) => {
+        if (!eligible) return null;
+        const item = menuItem(parent, panel, id, label, () => { if (!retired && live(group)) action(); });
+        items.add(item);
+        return item;
+      };
+      if (panel) {
+        add("use-page", "Use selected tab as folder page", usable, () => setPage(group, url));
+        add("clear-page", "Clear folder page", set, () => setPage(group, ""));
+        return;
       }
+      const toggle = add(set ? "clear-page" : "use-page", set ? "Folder page set" : "Use selected tab as folder page", set || usable, () => setPage(group, set ? "" : url));
+      if (toggle) {
+        placeItem(parent, toggle, 145);
+        toggle.setAttribute("type", "checkbox");
+        toggle.setAttribute("checked", String(set));
+      }
+      const replace = add("use-page", "Use selected tab as folder page", set && usable && pageOf(group) !== url, () => setPage(group, url));
+      if (replace) placeItem(parent, replace, 146);
     }
     const removing = new WeakSet();
     const groupRemoving = event => removing.add(event.target);
@@ -1368,30 +1411,35 @@
       const popup = event.target;
       if (popup.id !== "tabContextMenu") return;
       for (const el of menuItems) el.remove(); menuItems.clear();
+      separateItems(popup);
       const context = window.TabContextMenu?.contextTab;
       if (!context?.isConnected || isCopy(context)) return;
       const tabs = (context.multiselected ? gBrowser.selectedTabs : [context]).filter(t => t.isConnected && !t.closing && !t.hasAttribute("zen-empty-tab"));
-      const add = el => { popup.appendChild(el); menuItems.add(el); return el; };
+      const add = (el, order) => { placeItem(popup, el, order); menuItems.add(el); return el; };
       const item = (id, label, command, attrs = {}, parent = null) => {
         const el = document.createXULElement("menuitem");
         el.setAttribute("label", label); el.setAttribute("data-zz-action", "groupflow--" + id);
         for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
         el.addEventListener("command", () => { if (!retired) command(); });
-        return parent ? parent.appendChild(el) : add(el);
+        return parent ? parent.appendChild(el) : el;
       };
       const split = t => !!t.splitview || !!t.group?.hasAttribute("split-view-group");
       const inFolders = tabsOf(tabs).filter(t => !t.hasAttribute("zzgf-page-tab"));
       const movable = tabs.filter(t => !t.pinned && !t.hasAttribute("zen-essential") && !t.hasAttribute("zzgf-page-tab") && !split(t));
       if (!(enabled() && inFolders.length) && !movable.length) return;
-      add(document.createXULElement("menuseparator"));
       const many = tabs.length > 1 ? ` (${tabs.length})` : "";
       if (enabled() && inFolders.length) {
-        item("send-to-idle", "Send to idle tabs" + many, () => api.sendToIdle(inFolders));
         const kept = inFolders.every(t => flag(t, KEEP_VALUE));
-        item("keep-visible", "Keep visible (never idle)", () => api.keepVisible(inFolders, !kept), { type: "checkbox", checked: String(kept) });
+        const some = !kept && inFolders.some(t => flag(t, KEEP_VALUE));
+        add(document.createXULElement("menuseparator"), 100);
+        add(item("keep-visible", "Keep visible (never idle)" + (some ? " (some tabs)" : ""), () => api.keepVisible(inFolders, !kept), { type: "checkbox", checked: String(kept) }), 130);
       }
+      const move = document.createXULElement("menu"), moves = document.createXULElement("menupopup");
+      move.setAttribute("label", "Move to folder or idle" + many); move.setAttribute("data-zz-action", "groupflow--move");
+      move.appendChild(moves);
+      if (enabled() && inFolders.length) item("send-to-idle", "Send to idle tabs" + many, () => api.sendToIdle(inFolders), {}, moves);
       if (movable.length) {
-        item("new-subfolder", "Move to new subfolder" + many, () => newSubfolder(movable, context.group));
+        item("new-subfolder", "Move to new subfolder" + many, () => newSubfolder(movable, context.group), {}, moves);
         const menu = document.createXULElement("menu"), list = document.createXULElement("menupopup");
         menu.setAttribute("label", "Move to folder" + many); menu.setAttribute("data-zz-action", "groupflow--move-to-folder");
         menu.appendChild(list);
@@ -1400,8 +1448,11 @@
           item("move-to-" + (g.id || "folder"), "\u2003".repeat(depth) + (g.label || "Unnamed folder"), () => moveToFolder(movable, g),
             movable.every(t => t.group === g) ? { disabled: "true" } : {}, list);
         }
-        if (list.childElementCount) add(menu);
+        if (list.childElementCount) moves.appendChild(menu);
       }
+      add(document.createXULElement("menuseparator"), 200);
+      add(move, 210);
+      separateItems(popup);
     }
     window.addEventListener("popupshowing", tabMenu);
     return { api, cleanup() {
@@ -2165,11 +2216,12 @@
     if (!menu) return;
     for (const item of scrollItems) item.remove(); scrollItems.clear();
     const { group, parent, panel } = menu;
+    if (parent && !panel) pruneFolderLook(parent);
     if (!group?.isConnected || isCopy(group) || !parent) return;
     const box = group.querySelector(":scope > .tab-group-container");
     for (const dir of ["up", "down"]) {
       if (!canScroll(box, dir)) continue;
-      const item = menuItem(parent, panel, "scroll-folder-" + dir, "Scroll folder " + dir, () => { if (item.zzgfEligible()) pageFolder(box, dir); });
+      const item = menuItem(panel ? parent : folderLook(parent), panel, "scroll-folder-" + dir, "Scroll folder " + dir, () => { if (item.zzgfEligible()) pageFolder(box, dir); });
       item.zzgfEligible = () => group.isConnected && group.contains(box) && canScroll(box, dir);
       scrollItems.add(item);
     }

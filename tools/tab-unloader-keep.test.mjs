@@ -43,3 +43,20 @@ test("Unload timings accept 30m, 2h, 1d and plain seconds, and fall back to the 
   stored.set("zzunload.x", 45);
   assert.equal(span("x", 99), 45);
 });
+
+test("Never unload this site adds and removes only its own entry in the typed list", () => {
+  const body = source.slice(source.indexOf("  let siteItem"), source.indexOf("  function keepMenu"));
+  let value = "mail.google.com";
+  const tab = { closing: false, linkedBrowser: { currentURI: { scheme: "https", hostPort: "x.com", spec: "https://x.com/a" } } };
+  const ctx = vm.createContext({ P: "zzunload.", note: () => {}, str: () => value, menuTabs: () => [tab],
+    Services: { prefs: { setStringPref: (_, v) => { value = v; } } } });
+  vm.runInContext(body + "\nthis.toggleSite = toggleSite; this.siteState = siteState;", ctx);
+  ctx.toggleSite();
+  assert.equal(value, "mail.google.com, //x.com/");
+  assert.ok(ctx.siteState([tab]).on);
+  assert.ok(!"https://box.com/a".includes("//x.com/"), "the entry does not catch hosts that merely end the same");
+  ctx.toggleSite();
+  assert.equal(value, "mail.google.com");
+  value = "x.com";
+  assert.ok(ctx.siteState([tab]).typed, "a fragment typed in settings is reported, not removed");
+});

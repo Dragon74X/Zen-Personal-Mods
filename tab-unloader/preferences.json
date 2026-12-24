@@ -195,6 +195,34 @@
   },
   {
     "type": "separator",
+    "label": "Keyboard shortcuts",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
+    "id": "zzunload.ui.section.shortcuts"
+  },
+  {
+    "type": "string",
+    "property": "zzunload.key.unload-now",
+    "label": "Unload all eligible tabs now *Write keys joined with +, for example Alt+Shift+U. Empty means no shortcut. A letter needs Ctrl, Alt or Meta.*",
+    "defaultValue": "",
+    "placeholder": "Alt+Shift+U"
+  },
+  {
+    "type": "string",
+    "property": "zzunload.key.unload-folder",
+    "label": "Unload eligible tabs in the current folder *Write keys joined with +, for example Alt+Shift+F. Empty means no shortcut. A letter needs Ctrl, Alt or Meta.*",
+    "defaultValue": "",
+    "placeholder": "Alt+Shift+F"
+  },
+  {
+    "type": "string",
+    "property": "zzunload.key.keep-loaded",
+    "label": "Keep the current tab loaded (on or off) *Write keys joined with +, for example Alt+Shift+K. Empty means no shortcut. A letter needs Ctrl, Alt or Meta.*",
+    "defaultValue": "",
+    "placeholder": "Alt+Shift+K"
+  },
+  {
+    "type": "separator",
     "label": "Other mods",
     "size": "17px",
     "margin": "22px 0 10px 0",

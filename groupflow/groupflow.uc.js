@@ -1339,6 +1339,30 @@
       idle: tab => tab.hasAttribute("zzgf-idle"),
     };
     if (window.Groupflow) Object.assign(window.Groupflow, { sendToIdle: api.sendToIdle, keepVisible: api.keepVisible, newSubfolder, moveToFolder });
+    const MODIFIERS = { ctrl: "control", control: "control", alt: "alt", shift: "shift", meta: "meta", cmd: "meta", accel: "accel" };
+    function binding(text) {
+      const parts = text.split("+").map(s => s.trim()).filter(Boolean);
+      const key = parts.pop() ?? "", held = parts.map(p => MODIFIERS[p.toLowerCase()]);
+      const fkey = /^f([1-9]|1\d|2[0-4])$/i.test(key);
+      if (held.includes(undefined) || !(fkey || key.length === 1) || (!fkey && !held.some(m => m !== "shift"))) return null;
+      return { modifiers: held.join(","), ...(fkey ? { keycode: "VK_" + key.toUpperCase() } : { key: key.toUpperCase() }) };
+    }
+    let keyset = null;
+    function bindKeys() {
+      keyset?.remove(); keyset = null;
+      const bound = binding(str("key.send-to-idle", ""));
+      if (!bound) return;
+      keyset = document.createXULElement("keyset");
+      const key = document.createXULElement("key");
+      key.id = "zzgf-key-send-to-idle";
+      for (const [name, value] of Object.entries(bound)) key.setAttribute(name, value);
+      key.addEventListener("command", () => { if (!retired) api.sendToIdle([gBrowser.selectedTab]); });
+      keyset.append(key);
+      document.documentElement.append(keyset);
+    }
+    const keyPref = { observe: bindKeys };
+    Services.prefs.addObserver(PREFIX + "key.send-to-idle", keyPref);
+    bindKeys();
     const menuItems = new Set();
     function tabMenu(event) {
       const popup = event.target;
@@ -1383,6 +1407,8 @@
     return { api, cleanup() {
       retired = true;
       window.removeEventListener("popupshowing", tabMenu);
+      keyset?.remove(); keyset = null;
+      try { Services.prefs.removeObserver(PREFIX + "key.send-to-idle", keyPref); } catch {}
       for (const el of menuItems) el.remove(); menuItems.clear();
       clearInterval(tick);
       for (const type of events) window.removeEventListener(type, soon, true);

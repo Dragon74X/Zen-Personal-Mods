@@ -523,6 +523,45 @@
     "operator": "AND"
   },
   {
+    "type": "string",
+    "property": "zzgroup.key.send-to-idle",
+    "label": "Shortcut: send the current tab to idle tabs *Write keys joined with +, for example Alt+Shift+I. Empty means no shortcut. A letter needs Ctrl, Alt or Meta.*",
+    "defaultValue": "",
+    "placeholder": "Alt+Shift+I",
+    "conditions": [
+      {
+        "conditions": [
+          {
+            "if": {
+              "property": "zzgroup.ui.page",
+              "value": "states"
+            }
+          },
+          {
+            "if": {
+              "property": "zzgroup.ui.page",
+              "value": "all"
+            }
+          },
+          {
+            "if": {
+              "property": "zzgroup.ui.page",
+              "value": ""
+            }
+          }
+        ],
+        "operator": "OR"
+      },
+      {
+        "if": {
+          "property": "zzgroup.idle-tabs",
+          "value": true
+        }
+      }
+    ],
+    "operator": "AND"
+  },
+  {
     "type": "checkbox",
     "property": "zzgroup.idle-tabs",
     "label": "Idle tabs *Collect older unloaded tabs under a footer in each folder. Click it to show or hide them. Keep visible exempts a tab and Send to idle tabs adds it immediately.*",

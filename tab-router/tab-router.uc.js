@@ -52,6 +52,8 @@
     "follow-containers", "skip-grouped", "refile-mismatched", "skip-essentials", "skip-pinned",
     "sort-on-startup", "order-delay-ms", "startup-delay-ms", "debug"].map(k => P + k));
   const prefObserver = { observe(_s, _t, data) {
+    if (data === P + "key.keep-here") { bindKeys(); return; }
+    if (data === P + "undo-toast") return;
     if (writing) return;
     updateOpenMenu();
     if (PLACEMENT_PREFS.has(data)) return;
@@ -2013,6 +2015,45 @@
     return null;
   }
 
+  const TOAST = "zzrouter-toast";
+  function toast(text, undo = null) {
+    const manager = window.gZenUIManager;
+    if (!manager?.showToast) return;
+    const button = undo && { id: "zzrouter-undo", command: () => { manager.hideToast(TOAST); undo(); } };
+    manager.showToast(TOAST, { timeout: undo ? 6000 : 2000, button });
+    const box = [...(document.getElementById("zen-toast-container")?.children || [])].find(n => n._messageId === TOAST);
+    const label = box?.querySelector("label");
+    if (!label) return;
+    label.removeAttribute("data-l10n-id");
+    label.textContent = text;
+    box.querySelector("toolbarbutton")?.setAttribute("label", "Undo");
+  }
+
+  let filedMoves = [], filedTimer = null;
+  function offerUndo(tab, before) {
+    if (!bool("undo-toast", true) || tab.closing || !tab.isConnected || tab.group === before.group) return;
+    filedMoves.push({ tab, ...before });
+    clearTimeout(filedTimer);
+    filedTimer = setTimeout(() => {
+      const moves = filedMoves.filter(m => m.tab.isConnected && !m.tab.closing);
+      filedMoves = [];
+      if (retired || !moves.length) return;
+      const where = moves.length === 1 ? folderPath(moves[0].tab.group).join(SEP()) : "";
+      toast(where ? `Filed in ${where}` : `Filed ${moves.length} tabs`, () => undoFiling(moves));
+    }, 250);
+  }
+  function undoFiling(moves) {
+    for (const { tab, group, index, workspace } of [...moves].reverse()) {
+      if (retired || !tab.isConnected || tab.closing) continue;
+      try {
+        window.SessionStore.setCustomTabValue(tab, LOCK, "true");
+        if (group?.isConnected) group.addTabs([tab]);
+        else if (ungroupFully(tab)) gBrowser.moveTabTo(tab, { tabIndex: Math.min(index, gBrowser.tabs.length - 1) });
+        if (workspace && wsOf(tab) !== workspace) window.gZenWorkspaces.moveTabToWorkspace(tab, workspace);
+      } catch (e) { note(`undo failed on ${tab.label}: ${e}`); }
+    }
+  }
+
   const routing = new WeakSet();
   const reroute = new WeakMap();
   async function route(tab, why) {
@@ -2034,7 +2075,9 @@
     const host = hostOf(tab);
     routing.add(tab);
     try {
+      const before = { group: tab.group ?? null, index: tab._tPos, workspace: wsOf(tab) };
       if (await placeInPath(tab, parts)) {
+        offerUndo(tab, before);
         note(`${why}: ${host} -> ${parts.map(partLabel).join(SEP())}`);
         scheduleOrder();
       }
@@ -2048,7 +2091,7 @@
     }
   }
 
-  const LINKS_VERSION = "1.46.8", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.47.0", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   const pageKeys = new Map();
@@ -3043,6 +3086,61 @@
     const others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && !windowPrivate(w) && !littleWindow(w));
     try { pruneCaches(!others); } catch (e) { console.error("[TabRouter] Pruning pictures failed:", e); }
   }
+  function folderPath(group) {
+    const labels = [];
+    for (let g = group; g; g = g.parentElement?.closest("tab-group, zen-folder")) labels.unshift((g.label || "").trim());
+    return labels;
+  }
+  const ruleHost = tab => hostOf(tab)?.replace(/^www\./, "") || null;
+  const ownRule = (entry, host, want) => {
+    const at = entry.indexOf(">");
+    return at >= 0 && entry.slice(0, at).trim().toLowerCase() === host &&
+      entry.slice(at + 1).trim().toLowerCase() === want.toLowerCase();
+  };
+  function siteRule(tab) {
+    const host = ruleHost(tab), path = folderPath(tab.group);
+    if (!host || !path.length || path.some(p => !p || /[;\n]/.test(p) || p.includes(SEP()))) return null;
+    const want = path.join(SEP()), first = rules().find(r => r.domains.some(d => host === d || host.endsWith("." + d)));
+    const on = first?.group.toLowerCase() === want.toLowerCase();
+    return { host, want, on, shared: on && !(first.domains.length === 1 && first.domains[0] === host) };
+  }
+  function toggleSiteRule(tab) {
+    const rule = siteRule(tab);
+    if (!rule || rule.shared) return;
+    const parts = rulesText().split(/([;\n])/), kept = [];
+    for (let i = 0; i < parts.length; i += 2) if (!ownRule(parts[i], rule.host, rule.want)) kept.push(parts[i].trim());
+    const rest = kept.filter(Boolean).join("\n");
+    Services.prefs.setStringPref(P + "rules", rule.on ? rest : `${rule.host} > ${rule.want}` + (rest ? "\n" + rest : ""));
+    toast(rule.on ? `No longer always filing ${rule.host} in ${rule.want}` : `Always filing ${rule.host} in ${rule.want}`);
+  }
+  function toggleLock(tab) {
+    if (!liveScope(tab)) return;
+    const locked = window.SessionStore.getCustomTabValue(tab, LOCK) !== "true";
+    setPlacementLock(tab, locked);
+    toast(locked ? "Keep here: on" : "Keep here: off");
+  }
+  const MODIFIERS = { ctrl: "control", control: "control", alt: "alt", shift: "shift", meta: "meta", cmd: "meta", accel: "accel" };
+  function binding(text) {
+    const parts = text.split("+").map(s => s.trim()).filter(Boolean);
+    const key = parts.pop() ?? "", held = parts.map(p => MODIFIERS[p.toLowerCase()]);
+    const fkey = /^f([1-9]|1\d|2[0-4])$/i.test(key);
+    if (held.includes(undefined) || !(fkey || key.length === 1) || (!fkey && !held.some(m => m !== "shift"))) return null;
+    return { modifiers: held.join(","), ...(fkey ? { keycode: "VK_" + key.toUpperCase() } : { key: key.toUpperCase() }) };
+  }
+  let keyset = null;
+  function bindKeys() {
+    keyset?.remove(); keyset = null;
+    const bound = binding(str("key.keep-here", ""));
+    if (!bound) return;
+    keyset = document.createXULElement("keyset");
+    const key = document.createXULElement("key");
+    key.id = "zzrouter-key-keep-here";
+    for (const [name, value] of Object.entries(bound)) key.setAttribute(name, value);
+    key.addEventListener("command", () => { if (!retired) toggleLock(gBrowser.selectedTab); });
+    keyset.append(key);
+    document.documentElement.append(keyset);
+  }
+
   const menuNodes = new Set();
   function updateOpenMenu() {
     for (const node of menuNodes) {
@@ -3087,6 +3185,14 @@
     const ownLock = () => group ? scope.hasAttribute("data-zzrouter-locked") : window.SessionStore.getCustomTabValue(scope, LOCK) === "true";
     const locked = ownLock();
     item(locked ? "resume-routing" : "keep-here", locked ? "Resume routing" : "Keep here", () => eligible() && ownLock() === locked, () => setPlacementLock(scope, !locked));
+    const rule = !group && siteRule(scope);
+    if (rule) {
+      const node = item("always-here", `Always file ${rule.host} in this folder` + (rule.shared ? " (set in rules)" : bool("enabled", false) ? "" : " (routing is off)"),
+        () => eligible() && !!siteRule(scope), () => toggleSiteRule(scope));
+      node?.setAttribute("type", "checkbox");
+      node?.setAttribute("checked", String(rule.on));
+      if (rule.shared) node?.setAttribute("disabled", "true");
+    }
     const subject = refreshSubject(scope);
     if (subject) item("refresh-automatic-picture", "Refresh automatic picture", () => {
       const next = refreshSubject(scope); return next?.key === subject.key && next.ctx === subject.ctx;
@@ -3124,6 +3230,7 @@
     Services.obs.addObserver(prefObserver, "zzrouter-cache-changed");
     window.addEventListener("GroupflowReady", pictureReady);
     window.addEventListener("popupshowing", routingMenu);
+    bindKeys();
     window.addEventListener("DOMContentLoaded", watchRuleSettings, true);
     for (const browser of gBrowser.browsers) { try { watchRuleSettings({target: browser.contentDocument}); } catch {} }
     window.gURLBar?.controller.addListener(searchPictures);
@@ -3381,6 +3488,8 @@
       cancelLookups();
       window.removeEventListener("GroupflowReady", pictureReady);
       window.removeEventListener("popupshowing", routingMenu);
+      keyset?.remove(); keyset = null;
+      clearTimeout(filedTimer); filedMoves = [];
       window.removeEventListener("DOMContentLoaded", watchRuleSettings, true);
       for (const doc of settingsDocs) { doc.removeEventListener("change", validateRuleEdit, true); doc.removeEventListener("input", validateRuleEdit, true); }
       settingsDocs.clear();

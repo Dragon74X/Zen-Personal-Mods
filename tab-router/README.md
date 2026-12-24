@@ -15,6 +15,10 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 - Follow Zen routes and containers resolves the workspace from Zen Space Routing rules and the container from the workspace or the destination group.
 - Groups and subgroups can be sorted alphabetically, by creation date or left manual. Loose tabs can sit above subgroups.
 
+- After automatic filing, Zen's small message offers Undo. Undo puts the tab back and turns on Keep here for it (Offer Undo after filing a tab, default on).
+- Tab context menu, for a tab in a folder: Always file this site in this folder adds or removes a rule.
+- Keep here can be given a keyboard shortcut (empty by default).
+
 ## Switching to open pages
 
 - A link click or new tab whose page is already open in another tab (any space or window) switches to that tab.

@@ -465,6 +465,35 @@
     "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
   },
   {
+    "type": "checkbox",
+    "property": "zzrouter.undo-toast",
+    "label": "Offer Undo after filing a tab *Shows Zen's small message with an Undo button. Undo puts the tab back and turns on Keep here for it.*",
+    "defaultValue": true,
+    "conditions": [
+      {
+        "if": {
+          "property": "zzrouter.enabled",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
+    "type": "string",
+    "property": "zzrouter.key.keep-here",
+    "label": "Shortcut for Keep here (on or off) *Write keys joined with +, for example Alt+Shift+H. Empty means no shortcut. A letter needs Ctrl, Alt or Meta.*",
+    "defaultValue": "",
+    "placeholder": "Alt+Shift+H",
+    "conditions": [
+      {
+        "if": {
+          "property": "zzrouter.enabled",
+          "value": true
+        }
+      }
+    ]
+  },
+  {
     "type": "separator",
     "label": "Leave alone",
     "size": "17px",

@@ -54,8 +54,8 @@ Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows 
 
 ## Menus
 
-- Tools menu: a Routing rules submenu with Generate from open tabs, Validate and Edit.
-- Tab and folder menus: a Keep here tick, and a Sorting info submenu with Why here?, Preview sorting and Refresh automatic picture. The tab group editor lists the same commands without the submenu.
+- Tools menu: a Routing rules submenu with Generate from open tabs, Validate and Edit (clicking the row itself opens Edit).
+- Tab and folder menus: a Keep here tick, and a Sorting info submenu (clicking the row itself runs Why here?) with Why here?, Preview sorting and Refresh automatic picture. The tab group editor lists the same commands without the submenu.
 
 ## Console helpers
 

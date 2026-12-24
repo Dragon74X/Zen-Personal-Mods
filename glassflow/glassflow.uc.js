@@ -357,6 +357,7 @@
     return fetch(`chrome://sine/content/${mod}/preferences.json`).then(res => res.json());
   }
   let appearanceNames = null, appearanceLoad = null;
+  const appearanceDefaults = new Map();
   function appearancePrefs() {
     return appearanceLoad ??= (async () => {
       const names = new Set();
@@ -366,8 +367,10 @@
         for (const row of rows) {
           const name = row.property;
           if (!/^zz(?:glass|group|icon)\./.test(name || "") ||
-              /\.ui\.|\.other\.|icon-rules|collapse-keep-last-used|neutralize-others/.test(name)) continue;
-          if (["checkbox", "dropdown", "string", "text"].includes(row.type)) names.add(name);
+              /\.ui\.|\.key\.|\.other\.|icon-rules|collapse-keep-last-used|neutralize-others/.test(name)) continue;
+          if (!["checkbox", "dropdown", "string", "text"].includes(row.type)) continue;
+          names.add(name);
+          appearanceDefaults.set(name, row.defaultValue);
         }
       }
       return appearanceNames = names;
@@ -385,9 +388,9 @@
     }
     return { version: 1, values };
   }
-  function savedAppearance(names = appearanceNames) {
+  function savedAppearance(names = appearanceNames, text = Services.prefs.getStringPref(APPEARANCE, "null")) {
     try {
-      const saved = JSON.parse(Services.prefs.getStringPref(APPEARANCE, "null"));
+      const saved = JSON.parse(text);
       if (saved?.version !== 1 || !saved.values || Array.isArray(saved.values)) return null;
       const S = Services.prefs;
       for (const [name, entry] of Object.entries(saved.values)) {
@@ -400,8 +403,40 @@
       return saved;
     } catch { return null; }
   }
+  const BEFORE = APPEARANCE + ".before";
+  async function keepBefore() {
+    Services.prefs.setStringPref(BEFORE, JSON.stringify(await appearanceSnapshot()));
+  }
+  async function pasteAppearance(text) {
+    const names = appearanceNames ?? await appearancePrefs();
+    let pasted = null;
+    try {
+      const data = JSON.parse(text);
+      if (data?.values) data.values = Object.fromEntries(Object.entries(data.values).filter(([name]) => names.has(name)));
+      pasted = savedAppearance(names, JSON.stringify(data));
+    } catch {}
+    if (!pasted || !Object.keys(pasted.values).length || window[INSTANCE_KEY] !== instance) return false;
+    await keepBefore();
+    return applyAppearance(pasted);
+  }
+  async function resetAppearance() {
+    const names = appearanceNames ?? await appearancePrefs(), S = Services.prefs;
+    await keepBefore();
+    if (window[INSTANCE_KEY] !== instance) return false;
+    for (const name of names) {
+      const value = appearanceDefaults.get(name);
+      if (typeof value === "boolean") S.setBoolPref(name, value);
+      else if (typeof value === "number") S.setIntPref(name, value);
+      else if (typeof value === "string") S.setStringPref(name, value);
+      else S.clearUserPref(name);
+    }
+    return true;
+  }
   async function restoreAppearance() {
-    const saved = savedAppearance(appearanceNames ?? await appearancePrefs()), S = Services.prefs;
+    return applyAppearance(savedAppearance(appearanceNames ?? await appearancePrefs()));
+  }
+  function applyAppearance(saved) {
+    const S = Services.prefs;
     if (!saved || window[INSTANCE_KEY] !== instance) return false;
     for (const [name, entry] of Object.entries(saved.values)) {
       if (!entry.had) S.clearUserPref(name);
@@ -423,6 +458,14 @@
       }],
       ["appearance-restore", "Restore appearance", restoreAppearance],
       ["appearance-copy", "Copy appearance", appearanceSnapshot],
+      ["appearance-paste", "Paste appearance", async () => {
+        if (!await pasteAppearance(await navigator.clipboard.readText()))
+          Services.prompt.alert(window, "Paste appearance", "The clipboard does not hold a copied appearance. Nothing was changed.");
+      }],
+      ["appearance-reset", "Reset Glassflow, Groupflow and Iconflow to defaults…", async () => {
+        if (Services.prompt.confirm(window, "Reset to defaults", "Set the look and behaviour settings of Glassflow, Groupflow and Iconflow back to their defaults? Icon rules and shortcuts stay. Tools > Undo last paste or reset brings your settings back.")) await resetAppearance();
+      }],
+      ["appearance-undo", "Undo last paste or reset", () => applyAppearance(savedAppearance(appearanceNames, Services.prefs.getStringPref(BEFORE, "null")))],
       ["mods-report-copy", "Copy Zen Mods Report", async () => {
         const { collectReport } = ChromeUtils.importESModule("chrome://sine/content/zz-glassflow/zen-mods-report.sys.mjs");
         return collectReport(window);
@@ -430,6 +473,7 @@
     ];
     for (const [id, label, action] of actions) {
       if (label === "Restore appearance" && !savedAppearance()) continue;
+      if (id === "appearance-undo" && !Services.prefs.getStringPref(BEFORE, "")) continue;
       const item = document.createXULElement("menuitem"); item.setAttribute("label", label); item.setAttribute("data-zz-action", "glassflow--" + id);
       item.addEventListener("command", async () => {
         try {

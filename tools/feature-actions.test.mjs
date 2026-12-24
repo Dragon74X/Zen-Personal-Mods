@@ -130,3 +130,16 @@ test('Appearance snapshot restore validates whole snapshot and clears absent use
   writes.length=0;store.set('saved',JSON.stringify({version:1,values:{'zzglass.sidebar.enabled':{type:128,had:true,value:true},'zzrouter.rules':{type:32,had:true,value:'secret'}}}));
   assert.equal(env.savedAppearance(),null);await env.restoreAppearance();assert.equal(writes.length,0);
 });
+
+test('Paste appearance drops unknown names, keeps a way back, and Reset writes declared defaults',async()=>{
+  const s=await source('glassflow'), store=new Map(), writes=[];
+  const P={PREF_BOOL:128,PREF_INT:64,PREF_STRING:32,getStringPref:(k,d)=>store.get(k)??d,getPrefType:()=>128,prefHasUserValue:()=>true,getBoolPref:()=>false,
+    setBoolPref:(k,v)=>writes.push([k,v]),setIntPref:(k,v)=>writes.push([k,v]),setStringPref:(k,v)=>{store.set(k,v);},clearUserPref:k=>writes.push([k,'clear'])};
+  const instance={},window={owner:instance};const env=vm.createContext({window,instance,INSTANCE_KEY:'owner',Services:{prefs:P},APPEARANCE:'saved'});
+  vm.runInContext(block(s,'  let appearanceNames', '  const toolItems')+'\nappearanceNames=new Set(["zzglass.sidebar.enabled"]);appearanceDefaults.set("zzglass.sidebar.enabled",false);appearanceLoad=Promise.resolve(appearanceNames);',env);
+  assert.equal(await env.pasteAppearance('not json'),false);assert.equal(writes.length,0);
+  const text=JSON.stringify({version:1,values:{'zzglass.sidebar.enabled':{type:128,had:true,value:true},'zzrouter.rules':{type:32,had:true,value:'x'}}});
+  assert.equal(await env.pasteAppearance(text),true);assert.deepEqual(writes,[['zzglass.sidebar.enabled',true]]);
+  assert.ok(store.has('saved.before'));
+  writes.length=0;await env.resetAppearance();assert.deepEqual(writes,[['zzglass.sidebar.enabled',false]]);
+});

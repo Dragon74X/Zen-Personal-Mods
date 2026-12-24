@@ -986,32 +986,28 @@
   #titlebar { outline: 2px dashed deeppink !important; outline-offset: -6px !important; }
 }
 
-@media (-moz-pref("zzglass.startup.no-transitions")) {
-  :root:not([sessionrestored]) .titlebar-button,
-  :root:not([sessionrestored]) .titlebar-button::after,
-  :root:not([sessionrestored]) .titlebar-buttonbox,
-  :root:not([sessionrestored]) .tabbrowser-tab .tab-background,
-  :root:not([sessionrestored]) .tabbrowser-tab .tab-stack .tab-background,
-  :root:not([sessionrestored]) .tab-group-label-container,
-  :root:not([sessionrestored]) #zen-toolbar-background,
-  :root:not([sessionrestored]) #navigator-toolbox {
-    transition: none !important;
-    animation: none !important;
-  }
+:root:not([sessionrestored]) .titlebar-button,
+:root:not([sessionrestored]) .titlebar-button::after,
+:root:not([sessionrestored]) .titlebar-buttonbox,
+:root:not([sessionrestored]) .tabbrowser-tab .tab-background,
+:root:not([sessionrestored]) .tabbrowser-tab .tab-stack .tab-background,
+:root:not([sessionrestored]) .tab-group-label-container,
+:root:not([sessionrestored]) #zen-toolbar-background,
+:root:not([sessionrestored]) #navigator-toolbox {
+  transition: none !important;
+  animation: none !important;
 }
 
-@media (-moz-pref("zzglass.glass.no-focus-flicker")) {
-  .tabbrowser-tab .tab-background:-moz-window-inactive,
-  .titlebar-button:-moz-window-inactive,
-  #navigator-toolbox:-moz-window-inactive,
-  #zen-toolbar-background:-moz-window-inactive,
-  #titlebar:-moz-window-inactive {
-    transition: none !important;
-  }
-  .tabbrowser-tab .tab-background,
-  .titlebar-button {
-    will-change: auto !important;
-  }
+.tabbrowser-tab .tab-background:-moz-window-inactive,
+.titlebar-button:-moz-window-inactive,
+#navigator-toolbox:-moz-window-inactive,
+#zen-toolbar-background:-moz-window-inactive,
+#titlebar:-moz-window-inactive {
+  transition: none !important;
+}
+.tabbrowser-tab .tab-background,
+.titlebar-button {
+  will-change: auto !important;
 }
 
 :root { --zzg-font: var(--zzglass-font-custom, system-ui); }

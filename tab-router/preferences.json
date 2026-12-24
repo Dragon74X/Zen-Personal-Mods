@@ -7,10 +7,50 @@
     "id": "zzrouter.ui.section.tab-router"
   },
   {
+    "type": "separator",
+    "label": "Routing",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
+    "id": "zzrouter.ui.section.routing",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
+  },
+  {
     "type": "checkbox",
     "property": "zzrouter.enabled",
     "label": "Turn on routing *Applies the saved rules and automatic unmatched sorting. Defaults already include GitHub/GitLab → Dev and YouTube → Watch; enabling routing can move tabs immediately. Pictures can remain enabled independently.*",
     "defaultValue": false
+  },
+  {
+    "type": "string",
+    "property": "zzrouter.rules",
+    "label": "Rules *One per line, or separated by semicolons. Left of the > is a comma separated list of domains, right of it is the group name. Subdomains match automatically, so github.com also catches gist.github.com. First match wins, so put narrower rules first. You do not have to write these by hand: open the Browser Console and run TabRouter.suggestRules() to generate a block from the tabs you already have open, or TabRouter.suggestRules({subdomains:true}) to get a nested Parent / Child rule per subdomain. It copies to your clipboard and moves nothing.*",
+    "defaultValue": "github.com, gitlab.com > Dev ; youtube.com > Watch",
+    "placeholder": "github.com, gitlab.com > Dev ; youtube.com > Watch",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
+  },
+  {
+    "type": "checkbox",
+    "property": "zzrouter.auto-unmatched",
+    "label": "Sort everything automatically *Derives the group name from the site itself, so a page from somewhere you have never been still gets filed without any rule existing for it. Rules still win where they match, so use them to override the automatic name. This is the switch that makes the mod work with no setup.*",
+    "defaultValue": true,
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
+  },
+  {
+    "type": "checkbox",
+    "property": "zzrouter.create-groups",
+    "label": "Create groups that do not exist yet *Off means tabs are only moved into groups you already made by hand, and rules naming a missing group do nothing.*",
+    "defaultValue": true,
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
+  },
+  {
+    "type": "separator",
+    "label": "Switching tabs",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
+    "id": "zzrouter.ui.section.switching",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
@@ -24,12 +64,6 @@
     "label": "Also switch from bookmarks and history *Clicking a bookmark or a history entry in a menu or toolbar goes to the tab that already has that page open instead of loading it into the tab you are in. Needs Switch to a page that is already open. Off by default. If the tab you are in already shows the page, it loads as usual.*",
     "defaultValue": false,
     "conditions": [{"if": {"property": "zzrouter.switch-to-open", "value": true}}]
-  },
-  {
-    "type": "checkbox",
-    "property": "zzrouter.newtab-urlbar",
-    "label": "A new tab opens Zen's address bar *Zen 1.25b opens a new-tab extension's page instead of its address bar for every new tab (Ctrl+T, a middle-click on the sidebar), so you cannot choose what to open. This keeps the address bar, as Zen did before and does again after 1.25b. Off: the extension's page opens.*",
-    "defaultValue": true
   },
   {
     "type": "dropdown",
@@ -60,6 +94,15 @@
       }
     ],
     "placeholder": false
+  },
+  {
+    "type": "separator",
+    "label": "Subgroups",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
+    "id": "zzrouter.ui.section.subgroups",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "string",
@@ -95,21 +138,6 @@
     ],
     "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
     "placeholder": false
-  },
-  {
-    "type": "string",
-    "property": "zzrouter.rules",
-    "label": "Rules *One per line, or separated by semicolons. Left of the > is a comma separated list of domains, right of it is the group name. Subdomains match automatically, so github.com also catches gist.github.com. First match wins, so put narrower rules first. You do not have to write these by hand: open the Browser Console and run TabRouter.suggestRules() to generate a block from the tabs you already have open, or TabRouter.suggestRules({subdomains:true}) to get a nested Parent / Child rule per subdomain. It copies to your clipboard and moves nothing.*",
-    "defaultValue": "github.com, gitlab.com > Dev ; youtube.com > Watch",
-    "placeholder": "github.com, gitlab.com > Dev ; youtube.com > Watch",
-    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
-  },
-  {
-    "type": "checkbox",
-    "property": "zzrouter.auto-unmatched",
-    "label": "Sort everything automatically *Derives the group name from the site itself, so a page from somewhere you have never been still gets filed without any rule existing for it. Rules still win where they match, so use them to override the automatic name. This is the switch that makes the mod work with no setup.*",
-    "defaultValue": true,
-    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
   },
   {
     "type": "checkbox",
@@ -201,11 +229,38 @@
     "operator": "AND"
   },
   {
+    "type": "string",
+    "property": "zzrouter.auto-path-ignore",
+    "label": "Extra path words to ignore *Comma separated, ADDED to a built-in list of generic route words (search, watch, videos, results, games, category and similar). Numeric segments and file names are always dropped.*",
+    "defaultValue": "",
+    "placeholder": "mods,collections",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
+  },
+  {
+    "type": "string",
+    "property": "zzrouter.auto-path-aliases",
+    "label": "Domain, subdomain and path name aliases *key = Pretty Name, one per line or comma separated. Applies to generated domain/subdomain names, path segments and verified subjects; explicit aliases win over learned names. TabRouter.learned() lists learned names; TabRouter.forget('slug') or TabRouter.forget() removes them.*",
+    "defaultValue": "baldursgate3 = Baldur's Gate 3",
+    "placeholder": "baldursgate3 = Baldur's Gate 3",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
+  },
+  {
     "type": "checkbox",
     "property": "zzrouter.media-subgroups",
     "label": "Subgroup by creator *YouTube channels, plus creators on any site: profile addresses (/@name, /channel/, /user/, /u/, /profile/, /model/ and similar, or the root of sites like Twitch, X, Instagram, Patreon, GitHub, OnlyFans, Fansly), and the author a page names in its own structured data, author link or oEmbed. Read from the page you are viewing, so signed-in and age-checked pages work. YouTube resolves the verified channel through anonymous, container-partitioned oEmbed requests. Private windows start no requests and persist no new metadata. Channel identity stays separate from folder names. Pictures work independently of creator grouping. Cached metadata is bounded to 300 records; failed requests retry on activity after 10 minutes.*",
     "defaultValue": false,
     "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
+  },
+  {
+    "type": "separator",
+    "label": "Pictures",
+    "size": "17px",
+    "margin": "22px 0 10px 0",
+    "id": "zzrouter.ui.section.pictures",
+    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
@@ -392,31 +447,6 @@
     "placeholder": "0",
     "conditions": [{"if": {"property": "zzrouter.section-icons", "value": true}}],
     "operator": "AND"
-  },
-  {
-    "type": "string",
-    "property": "zzrouter.auto-path-ignore",
-    "label": "Extra path words to ignore *Comma separated, ADDED to a built-in list of generic route words (search, watch, videos, results, games, category and similar). Numeric segments and file names are always dropped.*",
-    "defaultValue": "",
-    "placeholder": "mods,collections",
-    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
-    "operator": "AND"
-  },
-  {
-    "type": "string",
-    "property": "zzrouter.auto-path-aliases",
-    "label": "Domain, subdomain and path name aliases *key = Pretty Name, one per line or comma separated. Applies to generated domain/subdomain names, path segments and verified subjects; explicit aliases win over learned names. TabRouter.learned() lists learned names; TabRouter.forget('slug') or TabRouter.forget() removes them.*",
-    "defaultValue": "baldursgate3 = Baldur's Gate 3",
-    "placeholder": "baldursgate3 = Baldur's Gate 3",
-    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}],
-    "operator": "AND"
-  },
-  {
-    "type": "checkbox",
-    "property": "zzrouter.create-groups",
-    "label": "Create groups that do not exist yet *Off means tabs are only moved into groups you already made by hand, and rules naming a missing group do nothing.*",
-    "defaultValue": true,
-    "conditions": [{"if": {"property": "zzrouter.enabled", "value": true}}]
   },
   {
     "type": "separator",

@@ -416,7 +416,7 @@ def check(m, root, arc, transparent):
                   "zzturbo.startup-warmup": False,
                   "zen.view.compact.hide-tabbar": True, "zen.theme.acrylic-sidebar": True,
                   "arc.force-blur-rendering": False})
-    for pack in ["network", "predictor", "media", "gfx"]:
+    for pack in ["network", "predictor", "media"]:
         prefs["zzturbo.pack-" + pack] = False
     m.script("for (const [k,v] of Object.entries(" + json.dumps(prefs) + ")) {"
              "Services.prefs[typeof v==='boolean'?'setBoolPref':typeof v==='number'?'setIntPref':'setStringPref'](k,v); } return true;")
@@ -1232,7 +1232,7 @@ def check_probe_loader(m, root):
         assert clipboard()['probe']=='console-origin-v1'
         result['consoleOrigin']={'nativeScriptErrorSource':True,'clipboard':True,
           'cleaned':m.script('return !window.__zzConsoleOriginProbe;')}
-        m.script('''for(const k of ['network','predictor','media','gfx'])Services.prefs.setBoolPref('zzturbo.pack-'+k,false);
+        m.script('''for(const k of ['network','predictor','media'])Services.prefs.setBoolPref('zzturbo.pack-'+k,false);
           Services.prefs.setBoolPref('zzturbo.startup-warmup',false);
           Services.prefs.setStringPref('zzturbo.saved-prefs',JSON.stringify({'browser.sessionstore.interval':{had:false,applied:30000}}));
           Services.prefs.setIntPref('browser.sessionstore.interval',30000);return true;''')

@@ -12,7 +12,7 @@
   const watching = observer => { undo.push(() => observer.disconnect()); return observer; };
 
   const LOG_PREFIX = "[Mediaflow]";
-  const ACTOR_VERSION = "2.8.20";
+  const ACTOR_VERSION = "2.9.0";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -735,6 +735,45 @@
     if (window.gZenWorkspaces?.switchTabIfNeeded) window.gZenWorkspaces.switchTabIfNeeded(tab);
     else gBrowser.selectedTab = tab;
   });
+
+  const VOLUME_PREF = "zzmedia.volume.scroll", TOAST = "zzmedia-volume";
+  function showVolume(percent) {
+    const manager = window.gZenUIManager;
+    if (!manager?.showToast) return;
+    manager.showToast(TOAST, { timeout: 1200 });
+    const box = [...(document.getElementById("zen-toast-container")?.children || [])].find(n => n._messageId === TOAST);
+    const label = box?.querySelector("label");
+    if (!label) return;
+    label.removeAttribute("data-l10n-id");
+    label.textContent = `Volume ${percent}%`;
+  }
+  async function changeVolume(top, delta) {
+    const frames = top ? [top] : [];
+    while (frames.length) {
+      const bc = frames.shift();
+      const percent = await safe(() => bc.currentWindowGlobal?.getActor("ZzMediaflow").sendQuery("ZenPiP:Volume", { delta }))?.catch(() => null);
+      if (typeof percent === "number") { showVolume(percent); return percent; }
+      safe(() => frames.push(...bc.children));
+    }
+    return null;
+  }
+  let wheelTravel = 0;
+  function volumeWheel(event, top) {
+    if (!top || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || !event.deltaY) return;
+    if (!(safe(() => Services.prefs.getBoolPref(VOLUME_PREF, true)) ?? true)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    wheelTravel += event.deltaMode === 0 ? event.deltaY : event.deltaY * 16;
+    if (Math.abs(wheelTravel) < 48) return;
+    const delta = wheelTravel > 0 ? -0.05 : 0.05;
+    wheelTravel = 0;
+    changeVolume(top, delta);
+  }
+  on(pipContainer, "wheel", event => volumeWheel(event, sourceBC?.top), { passive: false });
+  on(musicPlayerUI, "wheel", event => {
+    if (pipContainer.contains(event.target)) return;
+    volumeWheel(event, safe(() => window.gZenMediaController?.frontCard?.browser.browsingContext));
+  }, { passive: false });
 
   const CONTROLS_PREF = "zzmedia.preview.controls", STEP_PREF = "zzmedia.preview.seek-step";
   const controls = document.createElement("div");

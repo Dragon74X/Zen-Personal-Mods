@@ -862,6 +862,9 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       else this._scanForPlayingVideo();
       return;
     }
+    if (msg.name === "ZenPiP:Volume") {
+      return this._volumeBy(msg.data?.delta);
+    }
     if (msg.name === "ZenPiP:Control") {
       this._control(msg.data?.action, msg.data?.value);
       return;
@@ -873,6 +876,16 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         msg.data?.captionsActive,
       );
     }
+  }
+
+  _volumeBy(delta) {
+    const media = this._video
+      ? [this._video]
+      : [...(this.contentWindow?.document?.querySelectorAll("video, audio") || [])].filter(m => !m.paused && !m.muted);
+    if (!media.length || !Number.isFinite(delta)) return null;
+    const next = Math.round(Math.max(0.05, Math.min(1, media[0].volume + delta)) * 100) / 100;
+    for (const element of media) element.volume = next;
+    return Math.round(next * 100);
   }
 
   _control(action, value) {

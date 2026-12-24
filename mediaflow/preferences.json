@@ -120,6 +120,12 @@
   },
   {
     "type": "checkbox",
+    "property": "zzmedia.volume.scroll",
+    "label": "Scroll to change volume *Turn the mouse wheel over the video preview or the music bar. 5% a notch, never below 5%. Use the mute button for silence.*",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
     "property": "zzmedia.preview.controls",
     "label": "Controls on the preview *Like Firefox's Picture-in-Picture window, shown while pointing at the preview: play and pause, skip back and forward, a timeline to drag, mute, open it in Picture-in-Picture, and hide the preview. Pausing from here keeps the preview up.*",
     "defaultValue": true

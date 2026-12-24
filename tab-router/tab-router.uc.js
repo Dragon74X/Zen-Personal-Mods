@@ -2725,15 +2725,6 @@
     if (tab) { markArrival(tab, switching); from.TabRouter?.markDeparture?.(); }
     return switching;
   }
-  const uiManager = window.gZenUIManager, nativeHandleNewTab = uiManager?.handleNewTab;
-  function handleNewTab(...args) {
-    let page = null;
-    try { if (bool("newtab-urlbar", true)) page = window.AboutNewTab; } catch {}
-    if (page?.newTabURLOverridden !== true || page._newTabURLOverridden !== true) return nativeHandleNewTab.apply(this, args);
-    page._newTabURLOverridden = false;
-    try { return nativeHandleNewTab.apply(this, args); }
-    finally { page._newTabURLOverridden = true; }
-  }
   function copyWhile(fn) {
     copyNext = true;
     try { return fn(); } finally { copyNext = false; }
@@ -3259,8 +3250,6 @@
     patchClicks();
     patchSwitchToTab();
     if (typeof nativeSwitchIfNeeded === "function") workspaces.switchIfNeeded = switchIfNeeded;
-    if (typeof nativeHandleNewTab === "function" && Services.vc.compare(Services.appinfo.platformVersion, "162.0a1") < 0)
-      uiManager.handleNewTab = handleNewTab;
     const openEvents = ["TabOpen", "TabClose", "TabSelect", "GroupflowPageTabs"];
     for (const ev of openEvents) window.addEventListener(ev, publishSoon, true);
     publishSoon();
@@ -3529,10 +3518,6 @@
       if (workspaces?.switchIfNeeded === switchIfNeeded) {
         delete workspaces.switchIfNeeded;
         if (workspaces.switchIfNeeded !== nativeSwitchIfNeeded) workspaces.switchIfNeeded = nativeSwitchIfNeeded;
-      }
-      if (uiManager?.handleNewTab === handleNewTab) {
-        delete uiManager.handleNewTab;
-        if (uiManager.handleNewTab !== nativeHandleNewTab) uiManager.handleNewTab = nativeHandleNewTab;
       }
       for (const line of arrivals) line.remove();
       arrivals.clear();

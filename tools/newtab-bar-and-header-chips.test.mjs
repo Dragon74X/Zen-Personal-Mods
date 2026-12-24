@@ -8,49 +8,6 @@ const groupflow = await readFile(new URL("../groupflow/groupflow.uc.js", import.
 const groupCss = await readFile(new URL("../groupflow/userChrome.css", import.meta.url), "utf8");
 const slice = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 
-function newTabEnv({ overridden = true, on = true, field = true } = {}) {
-  const calls = [];
-  const page = { get newTabURLOverridden() { return field ? this._newTabURLOverridden : overridden; } };
-  if (field) page._newTabURLOverridden = overridden;
-  const native = function (...args) {
-    calls.push({ args, sawOverride: page.newTabURLOverridden, self: this });
-    if (args[0] === "throw") throw new Error("boom");
-    return !page.newTabURLOverridden;
-  };
-  const manager = { handleNewTab: native };
-  const ctx = vm.createContext({ window: { gZenUIManager: manager, AboutNewTab: page }, bool: (name, fallback) => (name === "newtab-urlbar" ? on : fallback) });
-  vm.runInContext(slice(router, "  const uiManager = window.gZenUIManager", "  function copyWhile(fn) {") + "\nthis.handleNewTab = handleNewTab;", ctx);
-  return { calls, page, manager, run: (...args) => ctx.handleNewTab.apply(manager, args) };
-}
-
-test("A new tab opens Zen's address bar although an extension replaced the new-tab page, and the page stays replaced", () => {
-  const e = newTabEnv();
-  assert.equal(e.run(false, false, "tab"), true, "Zen opens its bar (a middle-click on the sidebar, Ctrl+T)");
-  assert.equal(e.calls[0].sawOverride, false, "Zen is asked with the replacement out of sight");
-  assert.deepEqual(JSON.parse(JSON.stringify(e.calls[0].args)), [false, false, "tab"], "the same question");
-  assert.equal(e.calls[0].self, e.manager);
-  assert.equal(e.page.newTabURLOverridden, true, "and it is back in place afterwards");
-  assert.throws(() => e.run("throw"), /boom/);
-  assert.equal(e.page.newTabURLOverridden, true, "also when Zen throws");
-});
-
-test("Nothing is touched with the setting off, with no replacement, or where Firefox keeps the fact elsewhere", () => {
-  const off = newTabEnv({ on: false });
-  assert.equal(off.run(false, false, "tab"), false, "Zen 1.25b's own answer: the extension's page");
-  assert.equal(off.calls[0].sawOverride, true);
-  const plain = newTabEnv({ overridden: false });
-  assert.equal(plain.run(false, false, "tab"), true);
-  assert.equal(plain.page._newTabURLOverridden, false);
-  const moved = newTabEnv({ field: false });
-  assert.equal(moved.run(false, false, "tab"), false, "no field to set aside: Zen is asked as it is");
-  assert.equal("_newTabURLOverridden" in moved.page, false, "and none is invented");
-});
-
-test("Tab Router puts its new-tab handler on Zen's manager and takes it off again", () => {
-  assert.match(router, /if \(typeof nativeHandleNewTab === "function" && Services\.vc\.compare\(Services\.appinfo\.platformVersion, "162\.0a1"\) < 0\)\s*uiManager\.handleNewTab = handleNewTab;/);
-  assert.match(router, /if \(uiManager\?\.handleNewTab === handleNewTab\) \{\s*delete uiManager\.handleNewTab;/);
-});
-
 function headerEnv(rows, { glow = true, collapsed = false } = {}) {
   const el = () => {
     const kids = [], style = new Map();

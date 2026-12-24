@@ -28,10 +28,6 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 - Private and regular windows do not reuse each other's pages.
 - Tab switch animation plays pill-shaped gleams along the bottom of the page: In, In following the load, Out then in, Out, or None.
 
-## New tab
-
-- A new tab opens Zen's address bar instead of a new-tab extension's page.
-
 ## Pictures
 
 - Pictures on tabs and subgroups: YouTube channel avatars, Nexus Mods game thumbnails, and creator pictures read from page metadata and oEmbed. Requires Groupflow.
@@ -46,7 +42,7 @@ Files tabs into nested tab groups by domain and URL path, switches to already op
 
 ## Settings
 
-- General: Turn on routing, Switch to a page that is already open, Also switch from bookmarks and history, A new tab opens Zen's address bar, Tab switch animation
+- General: Turn on routing, Switch to a page that is already open, Also switch from bookmarks and history, Tab switch animation
 - Naming: Subgroup separator, Nesting limit, Rules, Sort everything automatically, Use subdomains as subgroups, How many subdomain levels, Use URL path as subgroups, Site list mode, Site list for paths and picture exclusions, Extra path words to ignore, Domain, subdomain and path name aliases, Create groups that do not exist yet, Subgroup by creator
 - Pictures: Pictures on tabs and subgroups, Look up names and pictures in private windows, Nexus game icon, Nexus game banners, YouTube channel banners, Video thumbnails on tabs, Video picture, Nexus page covers on tabs, Nexus mod tab picture, Cover art on other tabs, Cover art opacity (%), Cover art blur (px)
 - Sorting: Order groups and subgroups, Loose tabs above subgroups, Follow Zen routes and containers

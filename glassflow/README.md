@@ -17,7 +17,6 @@ The "Show settings for" dropdown selects one page: Colour and glass, Tabs, Sideb
 - Fallback colour: Workspace colour, Custom colour, Neutral grey.
 - Custom colour (`#7c8cf8`), Darkness (`25%`), Second gradient colour (`#1b1b2b`).
 - Glass intensity, Sheen strength, Sheen direction.
-- Stop flicker on window focus, Snap into place at startup (both on).
 
 ## Tabs
 - Four states: Selected, Unselected, Hovered, Unloaded. Each has Style toggle, Tint strength, Background opacity, Gradient direction, Gradient end, End tint, Gradient spread, Glass sheen, Glass rim, Outer glow.

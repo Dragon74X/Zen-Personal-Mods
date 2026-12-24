@@ -43,7 +43,7 @@ test("stored settings keep their keys, types, defaults and options", async () =>
   const rows = (await Promise.all(mods.map(async mod => (await read(mod)).filter(p => p.property && !/\.ui\./.test(p.property))
     .map(p => [mod, p.property, p.type, p.value ?? null, p.defaultValue ?? null, p.options?.map(o => o.value) ?? null]))))
     .flat().sort((a, b) => a[1].localeCompare(b[1], "en"));
-  assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"), "4a729c089d016cec240a3d1d8117dbde1840fd75c164773a7162dbed1803debf");
+  assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"), "4d89ff9242b4500cf1b66216d4c9aab3bfb36eeb6dd85c5282dfeed5e60ada54");
 });
 
 test('opacity presentation preserves fraction, percentage and numeric-percent contracts', async () => {

@@ -52,12 +52,6 @@
     "defaultValue": true
   },
   {
-    "type": "checkbox",
-    "property": "zzturbo.pack-gfx",
-    "label": "Request GPU rendering paths *Sets gfx.webrender.all when present (takes effect after a restart; accelerated canvas is already Firefox's default). Effect depends on Firefox and the graphics driver. Disabled by default.*",
-    "defaultValue": false
-  },
-  {
     "type": "separator",
     "label": "Connection warmup *Favorites (Essentials/pinned tabs) use native Firefox tab hover warmup. No duplicate bookmark or tab requests are added.*",
     "size": "17px",

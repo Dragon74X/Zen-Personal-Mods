@@ -80,7 +80,7 @@ def benchmark(m, root, origin):
 
     def configure(enabled):
         m.script('for(const k of Object.keys(benchmarkPacks))Services.prefs.setBoolPref("zzturbo.pack-"+k,'+
-                 ('true' if enabled else 'false')+' && k!=="gfx");return new Promise(r=>setTimeout(()=>r(true),150));')
+                 ('true' if enabled else 'false')+');return new Promise(r=>setTimeout(()=>r(true),150));')
         return m.script('''return Object.fromEntries(Object.values(benchmarkPacks).flat().map(([k])=>[k,
           Services.prefs.getPrefType(k)===128?Services.prefs.getBoolPref(k):Services.prefs.getPrefType(k)===64?Services.prefs.getIntPref(k):null]));''')
 

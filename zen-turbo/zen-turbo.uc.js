@@ -58,13 +58,7 @@
     media: [
       ["media.memory_cache_max_size", 65536],
     ],
-    gfx: [
-      ["gfx.webrender.all", true],
-
-    ],
   };
-
-  const PACK_DEFAULTS = { gfx: false };
 
   const SAVED = P + "saved-prefs";
 
@@ -166,7 +160,7 @@
     const saved = readSaved();
     let changed = reclaimOrphans(saved);
     for (const packName of Object.keys(PACKS)) {
-      const wanted = bool("pack-" + packName, PACK_DEFAULTS[packName] ?? true) && (packName !== "predictor" || num("hover-scope", 0) === 2);
+      const wanted = bool("pack-" + packName, true) && (packName !== "predictor" || num("hover-scope", 0) === 2);
       const updated = !release && wanted
         ? applyPack(packName, saved) : revertPack(packName, saved);
       changed ||= updated;
@@ -231,7 +225,7 @@
     const url = event?.detail?.url || "";
     clearTimeout(hoverTimer); hoverTimer = null; hoverURL = url;
     const scope = num("hover-scope", 0);
-    if (!url || retired || scope === 2 || !bool("pack-predictor", PACK_DEFAULTS.predictor ?? true)) return;
+    if (!url || retired || scope === 2 || !bool("pack-predictor", true)) return;
     hoverTimer = setTimeout(() => {
       hoverTimer = null;
       if (retired || hoverURL !== url) return;
@@ -442,7 +436,7 @@
         const saved = readSaved();
         return {
           packs: Object.fromEntries(Object.keys(PACKS).map(
-            k => [k, bool("pack-" + k, PACK_DEFAULTS[k] ?? true)])),
+            k => [k, bool("pack-" + k, true)])),
           managedPrefs: Object.keys(saved),
           unknownPrefs: [...unknown],
           hoverWarmup: "native tab hover (including Favorites/Essentials)",

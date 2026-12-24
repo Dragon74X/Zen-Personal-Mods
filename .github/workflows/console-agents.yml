@@ -1,0 +1,57 @@
+name: Console agents
+# Syncs agents/ to the Claude Console organization. Signs in with GitHub's OIDC
+# token through Workload Identity Federation: no API key exists anywhere.
+# The three IDs are repository secrets only so they stay masked in this public
+# repository's logs; they are identifiers, not credentials.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agents/**'
+      - 'tools/console-apply.py'
+      - '.github/workflows/console-agents.yml'
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency: console-agents
+jobs:
+  apply:
+    # The federation rule matches pushes to main only.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
+    steps:
+      - uses: actions/checkout@v4
+      - name: Federation settings are present
+        run: |
+          missing=
+          [ -n "$ANTHROPIC_FEDERATION_RULE_ID" ] || missing="$missing ANTHROPIC_FEDERATION_RULE_ID"
+          [ -n "$ANTHROPIC_ORGANIZATION_ID" ] || missing="$missing ANTHROPIC_ORGANIZATION_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          # Unset optional values must not reach the SDK as empty strings.
+          [ -n "$ANTHROPIC_SERVICE_ACCOUNT_ID" ] || echo "ANTHROPIC_SERVICE_ACCOUNT_ID" >> /tmp/unset
+          [ -n "$ANTHROPIC_WORKSPACE_ID" ] || echo "ANTHROPIC_WORKSPACE_ID" >> /tmp/unset
+          touch /tmp/unset
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet anthropic pyyaml
+      - name: Fetch GitHub OIDC token
+        run: |
+          curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+            | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+      - name: Apply
+        run: |
+          while read -r name; do unset "$name"; done < /tmp/unset
+          python tools/console-apply.py

@@ -2,6 +2,8 @@
 
 Live video preview and options for Zen's music bar.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Features
 
 - Shows a live preview above the music bar while a video plays in another tab, with optional captions.

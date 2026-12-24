@@ -2,6 +2,8 @@
 
 Styling, folding, ordering and scrolling for tab groups, folders and subfolders in Zen Browser.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Requirements
 
 - Zen Browser with Sine.

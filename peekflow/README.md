@@ -2,6 +2,8 @@
 
 Positions Zen's tab hover preview around the tab and shows the last view of unloaded tabs.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Features
 
 - Turns on the tab hover preview and places it beside, above, below or diagonally from the tab.

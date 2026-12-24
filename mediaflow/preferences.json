@@ -7,6 +7,12 @@
     "id": "zzmedia.ui.section.mediaflow"
   },
   {
+    "type": "checkbox",
+    "property": "zzmedia.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
     "type": "separator",
     "label": "Video preview",
     "size": "17px",
@@ -205,7 +211,9 @@
         "value": "0.5"
       }
     ],
-    "placeholder": false
+    "placeholder": false,
+    "conditions": [{"if": {"property": "zzmedia.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",

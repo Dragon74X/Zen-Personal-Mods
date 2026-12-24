@@ -2,6 +2,8 @@
 
 Unloads tabs that have sat untouched for a set time. Tabs stay in the sidebar and reload when selected; nothing is closed.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Behavior
 
 - Off by default. When enabled, a sweep runs at the configured interval and unloads tabs idle longer than the threshold, oldest first.

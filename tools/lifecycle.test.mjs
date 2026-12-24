@@ -40,7 +40,7 @@ function browser() {
 }
 async function downloadEnv() {
   const windows = [], proto = { promptForSaveToFileAsync() {} };
-  const Services = { prefs: { getPrefType: () => 0, getBoolPref: (_k, d) => d },
+  const Services = { obs: { addObserver() {}, removeObserver() {} }, prefs: { getPrefType: () => 0, getBoolPref: (_k, d) => d },
     wm: { getEnumerator: () => {
       const it = windows[Symbol.iterator](); let next = it.next();
       return { hasMoreElements: () => !next.done, getNext: () => { const w = next.value; next = it.next(); return w; } };

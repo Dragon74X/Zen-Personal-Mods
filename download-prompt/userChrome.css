@@ -28,7 +28,7 @@
 
   box-sizing: border-box;
   min-width: 320px;
-  max-width: min(460px, 72vw);
+  max-width: min(500px, 72vw);
   padding: 18px 20px 14px;
   border-radius: var(--zzglass-sidebar-blur-radius-corner, var(--zzg-round, 12px));
   border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.12));
@@ -67,6 +67,51 @@
   font-size: 0.85em;
   opacity: 0.65;
   overflow-wrap: anywhere;
+}
+
+#zzdl-ask .zzdl-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#zzdl-ask .zzdl-card {
+  padding: 9px 11px;
+  border-radius: calc(var(--zzg-round, 10px) * 0.7);
+  border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.12));
+  --zzg-edge-owner: plain;
+  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-left, 100%), transparent);
+  overflow-wrap: anywhere;
+}
+
+#zzdl-ask .zzdl-new {
+  background-color: color-mix(in srgb, var(--zzdl-acc) 14%, transparent);
+}
+
+#zzdl-ask .zzdl-heading {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+
+#zzdl-ask .zzdl-size {
+  margin-top: 4px;
+  font-size: 1.35em;
+  font-weight: 600;
+}
+
+#zzdl-ask .zzdl-fact {
+  margin-top: 2px;
+  font-size: 0.82em;
+  opacity: 0.65;
+}
+
+#zzdl-ask .zzdl-verdict {
+  margin-top: 10px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--zzdl-acc) 45%, light-dark(black, white));
 }
 
 #zzdl-ask .zzdl-buttons {

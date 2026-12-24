@@ -452,13 +452,13 @@
     appearancePrefs();
     for (const node of toolItems) node.remove(); toolItems.clear();
     const actions = [
-      ["appearance-save", "Save appearance", async () => {
+      ["appearance-save", "Save", async () => {
         const saved = await appearanceSnapshot();
         if (window[INSTANCE_KEY] === instance) Services.prefs.setStringPref(APPEARANCE, JSON.stringify(saved));
       }],
-      ["appearance-restore", "Restore appearance", restoreAppearance],
-      ["appearance-copy", "Copy appearance", appearanceSnapshot],
-      ["appearance-paste", "Paste appearance", async () => {
+      ["appearance-restore", "Restore saved", restoreAppearance],
+      ["appearance-copy", "Copy", appearanceSnapshot],
+      ["appearance-paste", "Paste", async () => {
         if (!await pasteAppearance(await navigator.clipboard.readText()))
           Services.prompt.alert(window, "Paste appearance", "The clipboard does not hold a copied appearance. Nothing was changed.");
       }],
@@ -471,8 +471,11 @@
         return collectReport(window);
       }],
     ];
+    const menu = document.createXULElement("menu"), list = document.createXULElement("menupopup");
+    menu.setAttribute("label", "Appearance"); menu.setAttribute("data-zz-action", "glassflow--appearance");
+    menu.appendChild(list); event.target.appendChild(menu); toolItems.add(menu);
     for (const [id, label, action] of actions) {
-      if (label === "Restore appearance" && !savedAppearance()) continue;
+      if (id === "appearance-restore" && !savedAppearance()) continue;
       if (id === "appearance-undo" && !Services.prefs.getStringPref(BEFORE, "")) continue;
       const item = document.createXULElement("menuitem"); item.setAttribute("label", label); item.setAttribute("data-zz-action", "glassflow--" + id);
       item.addEventListener("command", async () => {
@@ -480,10 +483,10 @@
           if (window[INSTANCE_KEY] !== instance) return;
           const value = await action();
           if (window[INSTANCE_KEY] !== instance) return;
-          if (label.startsWith("Copy ")) Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(JSON.stringify(value));
+          if (id === "appearance-copy" || id === "mods-report-copy") Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(JSON.stringify(value));
         } catch (error) { console.error("[Glassflow] Tools action failed", error); }
       });
-      event.target.appendChild(item); toolItems.add(item);
+      (id.startsWith("appearance-") ? list : event.target).appendChild(item); toolItems.add(item);
     }
   }
 
@@ -752,6 +755,8 @@
     const stopAlignment = iconAlignment();
     window.addEventListener("popupshowing", toolsMenu);
     syncInstantUI();
+    try { syncSubmenuDelay(); } catch (e) { console.error("[Glassflow] submenu delay failed:", e); }
+    Services.prefs.addObserver(PREFIX + "menus.", delayObserver);
     Services.prefs.addObserver(PREFIX, prefVarObserver);
     try { Services.ww.registerNotification(zenWindowWatcher); for (const win of openZenWindows()) dressZenWindow(win); } catch {}
     try { syncOtherMods(); } catch (e) { console.error("[Glassflow] other mods failed:", e); }
@@ -776,6 +781,7 @@
       for (const item of toolItems) item.remove(); toolItems.clear();
       window.removeEventListener("unload", cleanup);
       try { Services.prefs.removeObserver(PREFIX, prefVarObserver); } catch {}
+      try { Services.prefs.removeObserver(PREFIX + "menus.", delayObserver); } catch {}
       try { Services.ww.unregisterNotification(zenWindowWatcher); } catch {}
       for (const branch of OTHER_WATCH) try { Services.prefs.removeObserver(branch, otherModsObserver); } catch {}
       restoreInstantUI();
@@ -790,6 +796,7 @@
         cleanup();
         if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-glassflow") === "release") {
           try { syncOtherMods(true); } catch {}
+          try { syncSubmenuDelay(true); } catch {}
           const style = document.documentElement.style;
           for (const name of [...style].filter(n => n.startsWith("--zzglass-"))) style.removeProperty(name);
         }
@@ -866,6 +873,24 @@
   }
   const OTHER_WATCH = [PREFIX + "other.", ...new Set(Object.values(OTHER_MODS).flat().map(([, , when]) => when))];
   const otherModsObserver = { observe: () => syncOtherMods() };
+
+  const DELAY = "ui.submenuDelay", DELAY_SAVED = "zzglass-saved.submenu-delay";
+  function syncSubmenuDelay(release = false) {
+    const S = Services.prefs;
+    let was = null;
+    try { was = JSON.parse(S.getStringPref(DELAY_SAVED, "null")); } catch {}
+    const want = release ? 0 : S.getIntPref(PREFIX + "menus.submenu-delay", 200);
+    const now = S.prefHasUserValue(DELAY) ? S.getIntPref(DELAY, 0) : null;
+    if (want > 0) {
+      if (was && now !== was.applied && want === was.applied) return;
+      S.setStringPref(DELAY_SAVED, JSON.stringify({ v: was ? was.v : now, applied: want }));
+      if (now !== want) S.setIntPref(DELAY, want);
+    } else if (was) {
+      if (now === was.applied) was.v === null ? S.clearUserPref(DELAY) : S.setIntPref(DELAY, was.v);
+      S.clearUserPref(DELAY_SAVED);
+    }
+  }
+  const delayObserver = { observe: () => syncSubmenuDelay() };
 
   const MOD_ID = "zz-glassflow";
   async function seedDefaults() {

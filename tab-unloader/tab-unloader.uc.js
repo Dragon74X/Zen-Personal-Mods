@@ -331,21 +331,42 @@
     if (!liveFolder(group)) return;
     const parent = panel ? popup.querySelector(".tab-group-edit-actions") : popup;
     if (!parent) return;
-    const add = (id, label, eligible, action) => {
+    const add = (order, id, label, eligible, action) => {
       if (!eligible()) return;
       const item = document.createXULElement(panel ? "toolbarbutton" : "menuitem");
       item.zzunloadEligible = eligible;
       item.setAttribute("data-zz-action", "tab-unloader--" + id);
       item.setAttribute("label", label); item.setAttribute("class", "subviewbutton");
-      item.addEventListener("command", () => { if (eligible()) action(); }); parent.appendChild(item); folderItems.add(item);
+      item.addEventListener("command", () => { if (eligible()) action(); });
+      if (panel) parent.appendChild(item); else placeItem(parent, item, order);
+      folderItems.add(item);
     };
     const n = window.Groupflow?.folderStatus?.(group);
-    if (n) add("folder-status", `${n.loaded}/${n.total} loaded · ${n.playing} playing`, () => liveFolder(group), () => {
+    if (n) add(105, "folder-status", `${n.loaded}/${n.total} loaded · ${n.playing} playing`, () => liveFolder(group), () => {
       const current = window.Groupflow?.folderStatus?.(group);
       if (current) Services.prompt.alert(window, "Folder status", `${current.loaded}/${current.total} loaded · ${current.playing} playing`);
     });
-    add("unload-folder", "Unload eligible tabs in folder", () => canUnloadFolder(group), () => sweep(group));
+    add(207, "unload-folder", "Unload eligible tabs in folder", () => canUnloadFolder(group), () => sweep(group));
+    if (!panel && folderItems.size) {
+      for (const order of [100, 200]) {
+        const line = document.createXULElement("menuseparator");
+        line.zzunloadEligible = () => liveFolder(group);
+        placeItem(parent, line, order); folderItems.add(line);
+      }
+      separateItems(parent);
+    }
     if (folderItems.size) watchFolderMenu(popup);
+  }
+  function placeItem(menu, node, order) {
+    node.setAttribute("data-zz-order", order);
+    menu.insertBefore(node, [...menu.children].find(n => n !== node && Number(n.getAttribute("data-zz-order")) > order) || null);
+    return node;
+  }
+  function separateItems(menu) {
+    const seen = new Set();
+    for (const node of menu.children) if (node.localName === "menuseparator" && node.hasAttribute("data-zz-order")) {
+      const order = node.getAttribute("data-zz-order"); node.hidden = seen.has(order); seen.add(order);
+    }
   }
   const KEEP = "zzunload-keep";
   let keepItem = null;
@@ -390,15 +411,21 @@
     Services.prefs.setStringPref(P + "exclude-urls", next.join(", "));
     note(`${on ? "no longer excluding" : "never unloading"}: ${entries.join(", ")}`);
   }
+  let keepLine = null;
+  function placeKeepItems(menu) {
+    placeItem(menu, keepLine, 100); placeItem(menu, keepItem, 110); placeItem(menu, siteItem, 120);
+  }
   function keepMenu(event) {
     if (event.target.id !== "tabContextMenu" || !keepItem) return;
     const tabs = menuTabs().filter(t => !t.closing);
-    keepItem.hidden = !tabs.length;
+    placeKeepItems(event.target);
+    keepLine.hidden = keepItem.hidden = !tabs.length;
     siteMenu(tabs);
+    separateItems(event.target);
     if (!tabs.length) return;
     const on = tabs.every(kept), some = !on && tabs.some(kept);
     keepItem.setAttribute("checked", String(on));
-    keepItem.setAttribute("label", `Keep Loaded: ${on ? "On" : some ? "Some" : "Off"}`);
+    keepItem.setAttribute("label", some ? "Keep loaded (some tabs)" : "Keep loaded");
     keepItem.disabled = tabs.every(t => t.undiscardable && !t.hasAttribute(KEEP));
   }
   function toggleKeep(chosen = menuTabs()) {
@@ -416,23 +443,23 @@
     keepItem = document.createXULElement("menuitem");
     keepItem.id = "zzunload-keep-loaded";
     keepItem.setAttribute("type", "checkbox");
-    keepItem.setAttribute("label", "Keep Loaded: Off");
+    keepItem.setAttribute("label", "Keep loaded");
     keepItem.setAttribute("data-zz-action", "tab-unloader--keep-loaded");
     keepItem.addEventListener("command", () => toggleKeep());
-    const after = document.getElementById("context_unloadTab");
-    if (after?.parentNode === menu) after.after(keepItem); else menu.appendChild(keepItem);
+    keepLine = document.createXULElement("menuseparator");
     siteItem = document.createXULElement("menuitem");
     siteItem.id = "zzunload-never-site";
     siteItem.setAttribute("type", "checkbox");
     siteItem.setAttribute("data-zz-action", "tab-unloader--never-site");
     siteItem.addEventListener("command", toggleSite);
-    keepItem.after(siteItem);
+    placeKeepItems(menu);
     menu.addEventListener("popupshowing", keepMenu);
   }
   function removeKeepItem(release) {
     document.getElementById("tabContextMenu")?.removeEventListener("popupshowing", keepMenu);
     keepItem?.remove(); keepItem = null;
     siteItem?.remove(); siteItem = null;
+    keepLine?.remove(); keepLine = null;
     if (!release) return;
     for (const tab of allTabs()) if (tab.hasAttribute(KEEP)) { tab.removeAttribute(KEEP); tab.undiscardable = false; }
   }

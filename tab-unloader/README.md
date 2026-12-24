@@ -46,7 +46,7 @@ Troubleshooting
 
 ## Menus
 
-- Tab context menu: Keep Loaded toggle, applied to the selected tabs; marked tabs are never unloaded. The mark ends with the window.
+- Tab context menu: Keep loaded tick, applied to the selected tabs; marked tabs are never unloaded. The mark ends with the window.
 - Tab context menu: Never unload this site, which adds or removes the site in Never unload sites containing.
 - Folder and tab group menus: Unload eligible tabs in folder. When Groupflow is present, also shows a loaded/total/playing status entry.
 

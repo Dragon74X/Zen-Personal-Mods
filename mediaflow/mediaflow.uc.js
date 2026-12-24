@@ -1387,6 +1387,10 @@
     },
   };
 
+  function placeItem(menu, node, order) {
+    node.setAttribute("data-zz-order", order);
+    menu.insertBefore(node, [...menu.children].find(n => n !== node && Number(n.getAttribute("data-zz-order")) > order) || null);
+  }
   on(window, "popupshowing", event => {
     if (event.target.id !== "tabContextMenu") return;
     for (const item of sourceItems) item.remove(); sourceItems.clear();
@@ -1402,7 +1406,7 @@
       item.addEventListener("command", () => {
         if (item.zzmfEligible()) window.ZzMediaflowController?.chooseSource(source.bc.id);
       });
-      event.target.appendChild(item); sourceItems.add(item);
+      placeItem(event.target, item, 230); sourceItems.add(item);
     }
     const manual = availableSources.get(chosenSource);
     if (usableSource(manual, tab)) {
@@ -1411,7 +1415,7 @@
       automatic.zzmfEligible = () => chosenSource === manual.bc.id && usableSource(manual, tab);
       automatic.setAttribute("label", "Sidebar video: Automatic");
       automatic.addEventListener("command", () => { if (automatic.zzmfEligible()) window.ZzMediaflowController?.chooseSource(); });
-      event.target.appendChild(automatic); sourceItems.add(automatic);
+      placeItem(event.target, automatic, 230); sourceItems.add(automatic);
     }
   });
   undo.push(() => { for (const item of sourceItems) item.remove(); sourceItems.clear(); });

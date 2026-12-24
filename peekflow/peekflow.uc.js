@@ -112,7 +112,7 @@
       endPreview(); views.clear();
       for (const tab of gBrowser.tabs) shots.delete(tab);
       if (!privateWindow) IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {});
-    } else if (topic === "browser:purge-domain-data" && data) {
+    } else if (topic === "browser:purge-session-history-for-domain" && data) {
       const domain = String(data).toLowerCase().replace(/^\./, "");
       for (const tab of gBrowser.tabs) {
         const host = hostOf(tab);
@@ -126,13 +126,13 @@
     try {
       const P2 = Services.prefs;
       if (!P2.getBoolPref("privacy.sanitize.sanitizeOnShutdown", false)) return false;
-      return P2.getBoolPref("privacy.clearOnShutdown_v2.historyFormDataAndDownloads", P2.getBoolPref("privacy.clearOnShutdown.history", false));
+      return P2.getBoolPref("privacy.clearOnShutdown_v2.browsingHistoryAndDownloads", true);
     } catch { return false; }
   }
 
   const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView", VIEW_EXTS = [".webp", ".jpg"];
   const SAVED_EXTS = [...VIEW_EXTS, ".json"];
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.4", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.7.5", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -326,10 +326,10 @@
   const blocked = new WeakSet();
   function hookUnload() {
     if (nativePrepare || typeof gBrowser.prepareDiscardBrowser !== "function") return;
-    nativePrepare = gBrowser.prepareDiscardBrowser;
+    const native = nativePrepare = gBrowser.prepareDiscardBrowser;
     const wrapped = async function (tab, ...rest) {
       const picture = retired ? null : Promise.race([beforeUnload(tab).catch(() => {}), new Promise(r => window.setTimeout?.(r, 800) ?? r())]);
-      const result = await nativePrepare.call(this, tab, ...rest);
+      const result = await native.call(this, tab, ...rest);
       await picture;
       if (result === false) { blocked.add(tab); views.delete(tab); shots.delete(tab); }
       return result;
@@ -989,7 +989,7 @@
     window.addEventListener("TabClose", hoverEnded, true);
     window.addEventListener("TabAttrModified", onLoaded, true);
     window.addEventListener("TabClose", onClose, true);
-    for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) { try { Services.obs.addObserver(purgeObserver, topic); } catch {} }
+    for (const topic of ["browser:purge-session-history", "browser:purge-session-history-for-domain"]) { try { Services.obs.addObserver(purgeObserver, topic); } catch {} }
     hookUnload();
     registerPage();
     window.Peekflow = { previewSwitch, previewing, endPreview, lastReplay: () => lastReplay };
@@ -1008,7 +1008,7 @@
     window.removeEventListener("TabClose", hoverEnded, true);
     window.removeEventListener("TabAttrModified", onLoaded, true);
     window.removeEventListener("TabClose", onClose, true);
-    for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) { try { Services.obs.removeObserver(purgeObserver, topic); } catch {} }
+    for (const topic of ["browser:purge-session-history", "browser:purge-session-history-for-domain"]) { try { Services.obs.removeObserver(purgeObserver, topic); } catch {} }
     window.clearTimeout?.(pruneTimer);
     unhookUnload();
     endPreview();

@@ -181,7 +181,7 @@ def run(args):
                   gZenThemePicker.onWorkspaceChange(gZenWorkspaces.getActiveWorkspace());
                   await new Promise(r=>setTimeout(r,600));return true;})();""")
                 for mode in ['normal', 'compact']:
-                    m.script("""return (async()=>{const L=customElements.get('zen-library');
+                    m.script("""return (async()=>{const L=customElements.get('zen-library')??ChromeUtils.importESModule('moz-src:///zen/library/ZenLibrary.mjs',{global:'current'}).ZenLibrary;
                       if(L.isLibraryOpen){L.close();await new Promise(r=>setTimeout(r,700));}
                       gZenCompactModeManager.preference=""" + json.dumps(mode == 'compact') + """;
                       await new Promise(r=>setTimeout(r,500));

@@ -676,6 +676,9 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
   assert.deepEqual(fetched, [["https://i.ytimg.com/vi/abcdef12345/mqdefault.jpg", "cover"]], "fetched as a cover, decoded to fit a tab");
   finish.shift()("data:image/webp;base64,AAAA");
   assert.equal(ctx.coverFor(video), "data:image/webp;base64,AAAA");
+  ctx.retired = true;
+  assert.equal(ctx.coverFor(video), null, "a disabled Router takes its covers off the tabs");
+  ctx.retired = false;
   assert.deepEqual(repainted, [video.url], "its tab is repainted with it");
   assert.deepEqual(JSON.parse(JSON.stringify(store.covers)), { "0|youtube.com/watch?v=abcdef12345": { d: "data:image/webp;base64,AAAA", kind: "video" } },
     "kept in Tab Router's cache file");
@@ -722,6 +725,21 @@ test("A tab's own cover art: video thumbnails, Nexus page pictures and other pag
   assert.equal(fetched.length, 5, "the next starts as one ends");
   mod.label += " "; ctx.wantCover(mod); await settle();
   assert.equal(fetched.filter(([url]) => url.endsWith("mod.jpg")).length, 1, "a failed cover is not fetched again");
+});
+
+test("Forgetting a site drops its covers from memory and from its tabs", () => {
+  const covers = new Map([["0:blog.example/p", { kind: "page" }], ["1:cdn.blog.example:8443/x", { kind: "page" }],
+    ["0:notblog.example/p", { kind: "page" }], ["0:youtube.com/watch?v=a#frame", { kind: "video" }]]);
+  const tabs = [...covers.keys()].map(slot => ({ slot })), cleared = [], metadata = new Map([["0:x", {}]]);
+  const ctx = vm.createContext({ covers, cancelLookups() {}, pageKeys: new Map(), lookupOwner: () => ({ metadata }), privateMetadata: new Map(),
+    allTabs: () => tabs, coverSlot: tab => tab.slot, paintBanner: (tab, data) => cleared.push([tab.slot, data]) });
+  vm.runInContext(between("  const forgetSite = ", "  const privateEnded = ") + "\nthis.forgetSite = forgetSite;", ctx);
+  ctx.forgetSite(null, "browser:purge-session-history-for-domain", "blog.example");
+  assert.deepEqual([...covers.keys()], ["0:notblog.example/p", "0:youtube.com/watch?v=a#frame"]);
+  assert.deepEqual(cleared, [["0:blog.example/p", null], ["1:cdn.blog.example:8443/x", null]]);
+  assert.equal(metadata.size, 0);
+  ctx.forgetSite(null, "browser:purge-session-history-for-domain", "youtube.com");
+  assert.deepEqual([...covers.keys()], ["0:notblog.example/p"]);
 });
 
 test("Pictures are kept for what is open when a window closes", () => {

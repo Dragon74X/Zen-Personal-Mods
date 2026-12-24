@@ -3,7 +3,7 @@
   const report = { tool: "sine-update-recovery-1", check: "not-started", readyToRestart: false };
   const known = new Set(["download-prompt","glassflow","glassflow-library","groupflow","iconflow",
     "mediaflow","peekflow","tab-router","tab-unloader","zen-turbo","zenslop"].map(n=>"zz-"+n));
-  const guard = "sine-update-guard.sys.mjs", hash = "0d9b4a4496243006a4eb3a1c4faa31db8b0a7166f5e42b198aad41bb06a049b1";
+  const guard = "sine-update-guard.sys.mjs", hash = "d1d1b5f314d905817b4901b3365b18c50a99a3815effc2ac307adbcac5412606";
   const clock = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   if (w?.__zzSineUpdateRecovery) return w.__zzSineUpdateRecovery;
   const run = async () => {

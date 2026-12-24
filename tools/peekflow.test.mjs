@@ -17,6 +17,9 @@ function events() {
 }
 function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true }) {
   const user = new Map(Object.entries(initial)), windows = [], observers = new Set(), waiting = new Set();
+  const topics = new Map(), removed = [];
+  const IOUtils = { remove: async path => { removed.push(path); }, getChildren: async () => [] };
+  const PathUtils = { profileDir: "/profile", join: (...parts) => parts.join("/"), filename: path => path.split("/").pop() };
   const get = (name, fallback) => user.has(name) ? user.get(name) : defaults[name] ?? fallback;
   function set(name, value) {
     if (user.has(name) && user.get(name) === value) return;
@@ -28,7 +31,7 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
     prefHasUserValue: name => user.has(name), clearUserPref: name => user.delete(name),
     addObserver: (prefix, observer) => observers.add({ prefix, observer }),
     removeObserver: (_, observer) => { for (const item of observers) if (item.observer === observer) observers.delete(item); },
-  }, obs: { addObserver: (fn, topic) => { if (topic === "browser-delayed-startup-finished") waiting.add(fn); }, removeObserver: fn => waiting.delete(fn) },
+  }, obs: { addObserver: (fn, topic) => { if (topic === "browser-delayed-startup-finished") waiting.add(fn); else topics.set(topic, fn); }, removeObserver: fn => waiting.delete(fn) },
   wm: { getEnumerator: () => windows.values() } };
   const URL = { createObjectURL: blob => blob.url, revokeObjectURL() {} };
   function add({ started = true } = {}) {
@@ -48,13 +51,14 @@ function environment(initial = {}, defaults = { [SHOW]: false, [PICTURES]: true 
       toBlob: (fn, type) => { types.push(type); fn({ url: "blob:" + ++blobs, type }); },
     }) };
     const gBrowser = { tabs: [], tabContainer: { previewPanel: { tabPanel } }, prepareDiscardBrowser: async () => "flushed" };
-    const context = { window, document, gBrowser, Services, Intl, URL };
+    const SessionStore = { getCustomTabValue: tab => tab.viewId || "" };
+    const context = { window, document, gBrowser, Services, Intl, URL, IOUtils, PathUtils, SessionStore };
     windows.push(window);
     const inject = () => vm.runInNewContext(source, context);
     inject();
     return { window, panel, tabPanel, box, classes, pending, idle, inject, gBrowser, types, unload: () => unloaders.forEach(fn => fn()) };
   }
-  return { user, get, set, add, waiting };
+  return { user, get, set, add, waiting, topics, removed };
 }
 function tab(selected = true) {
   return { selected, linkedBrowser: {}, hasAttribute: () => false };
@@ -606,4 +610,26 @@ test("a preview Zen suppresses for an integration tab leaves nothing behind and 
     "the integration tab's picture is not shown on another tab's preview");
   e.set("zzpeek.show", false);
   assert.equal(w.box.firstChild, null, "turning Peekflow off clears everything it added");
+});
+
+test("forgetting a site drops that site's saved pictures only, on the topic Firefox sends", () => {
+  const e = environment(), w = e.add();
+  const site = (host, viewId) => ({ viewId, hasAttribute: () => true, linkedBrowser: { currentURI: { host } } });
+  w.gBrowser.tabs.push(site("www.example.org", "11111111-1111-1111-1111-111111111111"),
+    site("other.test", "22222222-2222-2222-2222-222222222222"));
+  e.topics.get("browser:purge-session-history-for-domain")
+    .observe(null, "browser:purge-session-history-for-domain", "example.org");
+  assert.deepEqual(e.removed.map(path => path.split("/").pop()), [".webp", ".jpg", ".json"].map(ext => "11111111-1111-1111-1111-111111111111" + ext));
+});
+
+test("saved pictures are cleared at start only when shutdown clearing covers browsing history", () => {
+  const cleared = history => {
+    const e = environment({ "privacy.sanitize.sanitizeOnShutdown": true,
+      "privacy.clearOnShutdown_v2.browsingHistoryAndDownloads": history,
+      "privacy.clearOnShutdown_v2.historyFormDataAndDownloads": true });
+    e.add();
+    return e.removed.includes("/profile/zz-peekflow-views");
+  };
+  assert.equal(cleared(true), true);
+  assert.equal(cleared(false), false);
 });

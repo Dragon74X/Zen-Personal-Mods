@@ -23,13 +23,17 @@ test("Clearing history empties every cache, even with no window open to hear it"
   for (const key of ["creators", "avatars", "learned-names", "covers"]) assert.deepEqual(e.cache.read(key), {}, key);
 });
 
-test("Forgetting a site removes only that site's entries, including its video covers", async () => {
+test("Forgetting a site removes only that site's entries, including its page and video covers", async () => {
   const e = await open();
   e.cache.write("creators", { "0:video": { key: "https://www.youtube.com/@a", label: "A" }, "0:https://blog.example/@b": { key: "https://blog.example/@b", label: "B" } });
-  e.cache.write("covers", { "0|v1": { d: "data:x", kind: "video" }, "0|https://blog.example/p": { d: "data:y", kind: "page" } });
-  e.observers.get("browser:purge-domain-data").observe(null, "browser:purge-domain-data", "youtube.com");
+  e.cache.write("covers", { "0:youtube.com/watch?v=v1": { d: "data:x", kind: "video" }, "0:blog.example/p": { d: "data:y", kind: "page" },
+    "2:shop.other.example:8443/item": { d: "data:z", kind: "page" }, "0:other.example": { d: "data:w", kind: "page" } });
+  const forget = domain => e.observers.get("browser:purge-session-history-for-domain").observe(null, "browser:purge-session-history-for-domain", domain);
+  forget("youtube.com");
   assert.deepEqual(Object.keys(e.cache.read("creators")), ["0:https://blog.example/@b"]);
-  assert.deepEqual(Object.keys(e.cache.read("covers")), ["0|https://blog.example/p"]);
+  assert.deepEqual(Object.keys(e.cache.read("covers")), ["0:blog.example/p", "2:shop.other.example:8443/item", "0:other.example"]);
+  forget("other.example");
+  assert.deepEqual(Object.keys(e.cache.read("covers")), ["0:blog.example/p"]);
 });
 
 test("With history off nothing new is saved", async () => {

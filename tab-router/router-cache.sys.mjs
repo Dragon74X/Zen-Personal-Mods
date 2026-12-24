@@ -27,17 +27,18 @@ export function openRouterCache({ Services, IOUtils, PathUtils, JSONFile }) {
       for (const m of String(text).matchAll(/https?:\/\/([^/?#\s"'\\:]+)/gi)) if (within(m[1].toLowerCase(), domain)) return true;
       return false;
     };
+    const pageHost = key => /^\d+:([^/?#:]+)/.exec(key)?.[1] || "";
     const purge = {
       observe(_subject, topic, data) {
         if (topic === "browser:purge-session-history") {
           for (const key of keys) file.data[key] = {};
-        } else if (topic === "browser:purge-domain-data" && typeof data === "string" && data) {
+        } else if (topic === "browser:purge-session-history-for-domain" && typeof data === "string" && data) {
           const domain = data.toLowerCase().replace(/^\./, "");
           const video = ["youtube.com", "youtu.be", "ytimg.com"].some(d => within(domain, d) || within(d, domain));
           for (const key of keys) {
             const entries = record(file.data[key]);
             for (const [k, v] of Object.entries(entries)) {
-              if (mentions(k, domain) || mentions(JSON.stringify(v ?? ""), domain) || (key === "covers" && video && v?.kind === "video")) delete entries[k];
+              if ((key === "covers" && within(pageHost(k), domain)) || mentions(k, domain) || mentions(JSON.stringify(v ?? ""), domain) || (key === "covers" && video && v?.kind === "video")) delete entries[k];
             }
             file.data[key] = entries;
           }
@@ -46,7 +47,7 @@ export function openRouterCache({ Services, IOUtils, PathUtils, JSONFile }) {
         for (const key of keys) changed(key);
       },
     };
-    for (const topic of ["browser:purge-session-history", "browser:purge-domain-data"]) {
+    for (const topic of ["browser:purge-session-history", "browser:purge-session-history-for-domain"]) {
       try { Services.obs.addObserver(purge, topic); } catch {}
     }
     return {

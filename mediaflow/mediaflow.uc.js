@@ -12,7 +12,7 @@
   const watching = observer => { undo.push(() => observer.disconnect()); return observer; };
 
   const LOG_PREFIX = "[Mediaflow]";
-  const ACTOR_VERSION = "2.8.19";
+  const ACTOR_VERSION = "2.8.20";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -1232,6 +1232,7 @@
     },
     notifySourceStopped(bc) {
       const old = actorRegistry.get(bc.id); old?.stopTick(); old?.setProcessingActive(false, "off", false);
+      actorRegistry.delete(bc.id);
       availableSources.delete(bc.id);
       placeToggles();
       if (chosenSource === bc.id) chosenSource = null;
@@ -1385,9 +1386,9 @@
       window.ZzMediaflowController.notifySourceStopped(bc);
   }, true);
 
-  function scanOpenDocuments() {
+  function scanOpenDocuments(browsers) {
     try {
-      for (const browser of gBrowser?.browsers || []) {
+      for (const browser of browsers) {
         const pending = [browser.browsingContext];
         while (pending.length) {
           const bc = pending.pop();
@@ -1450,7 +1451,13 @@
       err("Failed to register JSWindowActor:", e);
   }
 
-  scanOpenDocuments();
+  on(window, "EndSwapDocShells", event => {
+    for (const { bc } of [...availableSources.values()]) if (bc.topChromeWindow !== window)
+      window.ZzMediaflowController.notifySourceStopped(bc);
+    scanOpenDocuments([event.target]);
+  }, true);
+
+  scanOpenDocuments(gBrowser?.browsers || []);
 
   fetch("resource://zz-mediaflow/preferences.json").then(r => r.json()).then(rows => {
     const defaults = Services.prefs.getDefaultBranch("");

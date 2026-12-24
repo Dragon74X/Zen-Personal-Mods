@@ -1140,7 +1140,7 @@
   function coverFor(tab) {
     const slot = coverSlot(tab), cover = slot && covers.get(slot);
     if (cover?.kind === "nexus" && modTabsUseGameBanner()) return null;
-    return cover && bool(COVER_SETTINGS[cover.kind], false) ? cover.d : null;
+    return !retired && cover && bool(COVER_SETTINGS[cover.kind], false) ? cover.d : null;
   }
   function coverKind(tab, meta) {
     const host = hostOf(tab) || "";
@@ -2048,7 +2048,7 @@
     }
   }
 
-  const LINKS_VERSION = "1.46.7", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.46.8", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   const pageKeys = new Map();
@@ -2936,6 +2936,20 @@
   }
 
   const purgeObserver = () => { try { pageKeys.clear(); forgetAll(); } catch {} };
+  const forgetSite = (_subject, _topic, data) => {
+    const domain = String(data || "").toLowerCase().replace(/^\./, "");
+    if (!domain) return;
+    cancelLookups();
+    pageKeys.clear();
+    lookupOwner().metadata.clear(); privateMetadata.clear();
+    const video = ["youtube.com", "youtu.be", "ytimg.com"].includes(domain), gone = new Set();
+    for (const [slot, cover] of covers) {
+      const host = /^\d+:([^/?#:]+)/.exec(slot)?.[1] || "";
+      if (host !== domain && !host.endsWith("." + domain) && !(video && cover.kind === "video")) continue;
+      covers.delete(slot); gone.add(slot);
+    }
+    for (const tab of allTabs()) if (gone.has(coverSlot(tab))) paintBanner(tab, null);
+  };
   const privateEnded = () => {
     try {
       pageKeys.clear();
@@ -3119,6 +3133,7 @@
     for (const event of tabEvents) window.addEventListener(event, onTabEvent, true);
     try { Services.prefs.addObserver(P, prefObserver); } catch {}
     try { Services.obs.addObserver(purgeObserver, "browser:purge-session-history"); } catch {}
+    try { Services.obs.addObserver(forgetSite, "browser:purge-session-history-for-domain"); } catch {}
     try { Services.obs.addObserver(privateEnded, "last-pb-context-exited"); } catch {}
     try { Services.obs.addObserver(quitObserver, "quit-application-granted"); } catch {}
     try { Services.obs.addObserver(quitObserver, "browser-lastwindow-close-granted"); } catch {}
@@ -3383,6 +3398,7 @@
       try { gBrowser.tabContainer.removeEventListener("TabAttrModified", onAttrModified); } catch {}
       try { Services.prefs.removeObserver(P, prefObserver); } catch {}
       try { Services.obs.removeObserver(purgeObserver, "browser:purge-session-history"); } catch {}
+      try { Services.obs.removeObserver(forgetSite, "browser:purge-session-history-for-domain"); } catch {}
       try { Services.obs.removeObserver(privateEnded, "last-pb-context-exited"); } catch {}
       try { Services.obs.removeObserver(quitObserver, "quit-application-granted"); } catch {}
       try { Services.obs.removeObserver(quitObserver, "browser-lastwindow-close-granted"); } catch {}

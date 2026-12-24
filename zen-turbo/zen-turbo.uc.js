@@ -129,7 +129,7 @@
     for (const [name, v] of PACKS[packName]) {
       const s = saved[name];
       if (s === undefined) continue;
-      if (getAny(name) !== v) { delete saved[name]; changed = true; continue; }
+      if (getAny(name) !== (s.applied ?? v)) { delete saved[name]; changed = true; continue; }
       try {
         if (s.had) setAny(name, s.v);
         else Services.prefs.clearUserPref(name);

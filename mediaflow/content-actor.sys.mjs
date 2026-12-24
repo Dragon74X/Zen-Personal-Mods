@@ -127,16 +127,22 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     }
   }
 
-  _startMirror(video) {
-    const srcWidth = video.videoWidth;
-    const srcHeight = video.videoHeight;
-
-    this._video = video;
+  _announce() {
     this.sendAsyncMessage("ZenPiP:MirrorStarted", {
-      width: srcWidth,
-      height: srcHeight,
+      width: this._video.videoWidth,
+      height: this._video.videoHeight,
+      captions: this._isYouTubeDocument(),
     });
     this._sendPlaybackState();
+    const doc = this.contentWindow?.document;
+    if (doc) {
+      this.sendAsyncMessage("ZenPiP:SourceVisibility", { hidden: doc.hidden });
+    }
+  }
+
+  _startMirror(video) {
+    this._video = video;
+    this._announce();
 
     const doc = this.contentWindow?.document;
     if (doc && !this._visBound) {
@@ -145,9 +151,6 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         if (d) this.sendAsyncMessage("ZenPiP:SourceVisibility", { hidden: d.hidden });
       };
       doc.addEventListener("visibilitychange", this._visBound);
-    }
-    if (doc) {
-      this.sendAsyncMessage("ZenPiP:SourceVisibility", { hidden: doc.hidden });
     }
   }
 
@@ -855,7 +858,8 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       return;
     }
     if (msg.name === "ZenPiP:Scan") {
-      this._scanForPlayingVideo();
+      if (this._video) this._announce();
+      else this._scanForPlayingVideo();
       return;
     }
     if (msg.name === "ZenPiP:Control") {

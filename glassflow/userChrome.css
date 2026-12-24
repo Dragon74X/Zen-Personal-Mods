@@ -162,17 +162,17 @@
     repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, rgb(255 255 255 / 0) 1px 6px); }
 }
 
-@property --zzg-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --zzg-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --zzg-dir { syntax: "<angle>"; inherits: true; initial-value: 90deg; }
-@property --zzg-spread { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
-@property --zzg-edge-top { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --zzg-edge-ring { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --zzg-edge-angle { syntax: "<angle>"; inherits: true; initial-value: 90deg; }
-@property --zzg-edge-width { syntax: "<length>"; inherits: true; initial-value: 1px; }
-@property --zzg-ring-width { syntax: "<length>"; inherits: true; initial-value: 1px; }
-@property --zzg-state-glow { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --zzg-sheen-level { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --zzg-a { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --zzg-b { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --zzg-dir { syntax: "<angle>"; inherits: false; initial-value: 90deg; }
+@property --zzg-spread { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@property --zzg-edge-top { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --zzg-edge-ring { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --zzg-edge-angle { syntax: "<angle>"; inherits: false; initial-value: 90deg; }
+@property --zzg-edge-width { syntax: "<length>"; inherits: false; initial-value: 1px; }
+@property --zzg-ring-width { syntax: "<length>"; inherits: false; initial-value: 1px; }
+@property --zzg-state-glow { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --zzg-sheen-level { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --zzgf-saved-weight { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --zzgf-state-tint { syntax: "<percentage>"; inherits: true; initial-value: 25%; }
 @property --zzgf-state-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
@@ -254,6 +254,17 @@
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab > .tab-stack,
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab > .tab-stack > .tab-background {
   --zzg-follow-angle: inherit;
+  --zzg-a: inherit;
+  --zzg-b: inherit;
+  --zzg-dir: inherit;
+  --zzg-spread: inherit;
+  --zzg-edge-top: inherit;
+  --zzg-edge-ring: inherit;
+  --zzg-edge-angle: inherit;
+  --zzg-edge-width: inherit;
+  --zzg-ring-width: inherit;
+  --zzg-state-glow: inherit;
+  --zzg-sheen-level: inherit;
 }
 :is(#navigator-toolbox, .zen-library-space-tabs) .tabbrowser-tab .tab-background {
   --zzg-ex: calc(cos(var(--zzg-follow-angle, var(--zzg-edge-angle))) * var(--zzg-edge-width) * var(--zzg-relief-depth) * var(--zzg-relief-sign));

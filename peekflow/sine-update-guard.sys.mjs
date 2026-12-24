@@ -12,9 +12,37 @@ export function fixChromeStylesheetImports(utils, { IOUtils, PathUtils } = globa
   return true;
 }
 
+function trackSineUnloads(manager, utils, Services) {
+  if (manager.__zenPersonalModsUnloadReasons || !manager.removeListenersForDOM ||
+      !manager.removeUnloadListeners || !manager.triggerUnloadListener) return;
+  Object.defineProperty(manager, "__zenPersonalModsUnloadReasons", { value: true });
+  const close = manager.removeListenersForDOM, unload = manager.removeUnloadListeners;
+  const replace = manager.triggerUnloadListener;
+  const reasons = window => window.__zzSineUnloadReasons ||= new Map();
+  manager.removeListenersForDOM = function (window) {
+    window.__zzSineWindowClosing = true;
+    try { return close.call(this, window); }
+    finally { delete window.__zzSineWindowClosing; }
+  };
+  manager.removeUnloadListeners = async function (id) {
+    const windows = [...Services.wm.getEnumerator("navigator:browser")];
+    windows.forEach(window => reasons(window).set(id, "release"));
+    try { return await unload.call(this, id); }
+    finally { windows.forEach(window => reasons(window).delete(id)); }
+  };
+  manager.triggerUnloadListener = async function (script, window) {
+    const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(script)?.[1];
+    const mods = await utils.getMods();
+    reasons(window).set(id, mods[id]?.enabled && !Services.prefs.getBoolPref("sine.mods.disable-all", false) ? "update" : "release");
+    try { return await replace.call(this, script, window); }
+    finally { reasons(window).delete(id); }
+  };
+}
+
 export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Services } = globalThis) {
   const marker = "__zenPersonalModsUpdateGuardV1";
   if (manager[marker]) return true;
+  trackSineUnloads(manager, utils, Services);
   const names = ["updateMods", "processModUpdate", "installMod", "syncModData"];
   if (names.some(name => typeof manager[name] !== "function") ||
       typeof utils.getModPreferences !== "function" || typeof utils.getMods !== "function") return false;
@@ -97,6 +125,7 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     return updates(async () => {
       try {
         args[1] = await utils.getMods();
+        await recover(args[1][args[0]?.id]);
         const [mod, , store] = args, entry = mod?.origin === "store" && store?.[mod.id];
         if (entry?.version && mod.version && entry.version !== mod.version &&
             Services?.vc?.compare(entry.version, mod.version) > 0 &&
@@ -149,6 +178,35 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
   };
   const nativeIO = IOUtils && Object.fromEntries(
     ["copy", "remove", "writeJSON"].map(name => [name, IOUtils[name].bind(IOUtils)]));
+  const backupOf = id => PathUtils.join(utils.modsDir, `tmp-${id}`);
+  const filesOf = mod => new Set([mod.preferences, ...Object.values(mod.style || {}), ...Object.keys(mod.scripts || {})].filter(Boolean));
+  const partsOf = (id, name) => {
+    const parts = typeof name === "string" ? name.split("/") : [];
+    if (!parts.length || parts.at(-1) === "." || parts.some(p =>
+      !p || /[\\:\x00-\x1f]/.test(p) || (p !== "." && /[. ]$/.test(p))))
+      throw new Error(`Invalid installed file path: ${id}`);
+    return parts.filter(p => p !== ".");
+  };
+  const complete = async (mod, folder) => {
+    if (!await IOUtils.exists(folder)) return false;
+    for (const name of filesOf(mod))
+      if (!await IOUtils.exists(PathUtils.join(folder, ...partsOf(mod.id, name)))) return false;
+    return true;
+  };
+  const recover = async mod => {
+    if (!nativeIO || !mod?.id) return;
+    const backup = backupOf(mod.id), folder = utils.getModFolder?.(mod.id);
+    if (!folder || transactions.has(backup) || !await IOUtils.exists(backup)) return;
+    if (!await complete(mod, folder)) {
+      const held = `Recovery copy retained: ${backup}; resolve before updating`;
+      if (!await complete(mod, backup)) throw new Error(held);
+      try {
+        await nativeIO.remove(folder, { recursive: true, ignoreAbsent: true });
+        await nativeIO.copy(backup, folder, { recursive: true });
+      } catch (error) { throw new Error(held, { cause: error }); }
+    }
+    await nativeIO.remove(backup, { recursive: true, ignoreAbsent: true });
+  };
   if (nativeIO) {
     IOUtils.copy = async function (from, to, ...args) {
       const result = await nativeIO.copy(from, to, ...args);
@@ -171,13 +229,8 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
           const mod = intended[transaction.id];
           if (mod !== transaction.theme && !equal(mod, transaction.theme)) continue;
           const folder = transaction.folder;
-          const required = new Set([mod.preferences, ...Object.values(mod.style || {}), ...Object.keys(mod.scripts || {})].filter(Boolean));
-          for (const name of required) {
-            const parts = typeof name === "string" ? name.split("/") : [];
-            if (!parts.length || parts.at(-1) === "." || parts.some(p =>
-              !p || /[\\:\x00-\x1f]/.test(p) || (p !== "." && /[. ]$/.test(p))))
-              throw new Error(`Invalid installed file path: ${transaction.id}`);
-            const file = PathUtils.join(folder, ...parts.filter(p => p !== "."));
+          for (const name of filesOf(mod)) {
+            const file = PathUtils.join(folder, ...partsOf(transaction.id, name));
             if (!await IOUtils.exists(file)) throw new Error(`Missing installed file: ${transaction.id}/${name}`);
             if (name === mod.preferences && IOUtils.readJSON && !Array.isArray(await IOUtils.readJSON(file)))
               throw new Error(`Invalid preferences: ${transaction.id}`);
@@ -185,11 +238,11 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
           if (transaction.hadPreferences && !mod.preferences) throw new Error(`Missing preferences: ${transaction.id}`);
           for (const key of ["enabled", "no-updates"]) if (Object.hasOwn(current[transaction.id] || {}, key)) merged[transaction.id][key] = current[transaction.id][key];
         }
-        await nativeIO.writeJSON(file, merged, ...args);
+        await nativeIO.writeJSON(file, merged, { tmpPath: `${file}.tmp`, ...args[0] });
         for (const transaction of transactions.values()) {
           if (equal(intended[transaction.id], transaction.theme)) transaction.phase = "committed";
         }
-        snapshots.set(value, clone(merged));
+        snapshots.set(value, intended);
       });
     };
   }
@@ -200,11 +253,11 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       dependencies(() => original.installMod.apply(this, childArgs));
     const result = (async () => {
       const [, , theme, installed] = args;
-      const backup = nativeIO && PathUtils.join(utils.modsDir, `tmp-${installed?.id || theme.id}`);
+      const backup = nativeIO && backupOf(installed?.id || theme.id);
       const transaction = backup && { id: theme.id, theme, folder: utils.getModFolder(theme.id),
         phase: "preparing", hadPreferences: !!installed?.preferences };
       if (transaction) {
-        if (await IOUtils.exists(backup)) throw new Error(`Recovery copy retained: ${backup}; resolve before updating`);
+        if (installed) await recover(installed);
         transactions.set(backup, transaction);
       }
       try {
@@ -228,7 +281,7 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
       } finally {
         if (transaction) {
           transactions.delete(backup);
-          if (transaction.phase !== "recovery-required") {
+          if (installed && transaction.phase !== "recovery-required") {
             try { await nativeIO.remove(backup, { recursive: true, ignoreAbsent: true }); }
             catch (error) { console.warn(`[Zen Personal Mods] Retained backup at ${backup}:`, error); }
           }
@@ -244,29 +297,6 @@ export function installSineUpdateGuard(manager, utils, { IOUtils, PathUtils, Ser
     while (writes.size) await Promise.allSettled([...writes]);
     return getPrefs.apply(this, args);
   };
-  if (manager.removeListenersForDOM && manager.removeUnloadListeners && manager.triggerUnloadListener) {
-    const close = manager.removeListenersForDOM, unload = manager.removeUnloadListeners;
-    const replace = manager.triggerUnloadListener;
-    const reasons = window => window.__zzSineUnloadReasons ||= new Map();
-    manager.removeListenersForDOM = function (window) {
-      window.__zzSineWindowClosing = true;
-      try { return close.call(this, window); }
-      finally { delete window.__zzSineWindowClosing; }
-    };
-    manager.removeUnloadListeners = async function (id) {
-      const windows = [...Services.wm.getEnumerator("navigator:browser")];
-      windows.forEach(window => reasons(window).set(id, "release"));
-      try { return await unload.call(this, id); }
-      finally { windows.forEach(window => reasons(window).delete(id)); }
-    };
-    manager.triggerUnloadListener = async function (script, window) {
-      const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(script)?.[1];
-      const mods = await utils.getMods();
-      reasons(window).set(id, mods[id]?.enabled && !Services.prefs.getBoolPref("sine.mods.disable-all", false) ? "update" : "release");
-      try { return await replace.call(this, script, window); }
-      finally { reasons(window).delete(id); }
-    };
-  }
   Object.defineProperty(manager, marker, { value: 2 });
   return true;
 }

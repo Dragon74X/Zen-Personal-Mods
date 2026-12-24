@@ -292,6 +292,7 @@
       delete lists[data.slice(P.length)];
       if (data === P + "enabled" || data === P + "check-seconds") reschedule();
       if (data === P + "enabled" || data === P + "other.arc") syncArc();
+      if (data.startsWith(P + "key.")) bindKeys();
       updateFolderMenu();
     },
   };
@@ -354,18 +355,54 @@
     return tab.multiselected ? gBrowser.selectedTabs : [tab];
   };
   const kept = tab => tab.hasAttribute(KEEP) && tab.undiscardable;
+  let siteItem = null;
+  const siteEntry = tab => {
+    try {
+      const uri = tab.linkedBrowser.currentURI;
+      return /^https?$/.test(uri.scheme) ? `//${uri.hostPort}/` : null;
+    } catch { return null; }
+  };
+  const excludeList = () => str("exclude-urls", "").split(",").map(s => s.trim()).filter(Boolean);
+  function siteState(tabs) {
+    const entries = [...new Set(tabs.map(siteEntry).filter(Boolean))], list = excludeList();
+    const own = entries.filter(e => list.includes(e));
+    const typed = tabs.filter(t => siteEntry(t)).filter(t => {
+      const url = t.linkedBrowser.currentURI.spec;
+      return list.some(f => f !== siteEntry(t) && url.includes(f));
+    });
+    return { entries, list, on: !!entries.length && own.length === entries.length,
+      typed: !own.length && !!entries.length && typed.length === tabs.filter(t => siteEntry(t)).length };
+  }
+  function siteMenu(tabs) {
+    if (!siteItem) return;
+    const { entries, on, typed } = siteState(tabs);
+    siteItem.hidden = !entries.length;
+    if (!entries.length) return;
+    const name = entries.length === 1 ? entries[0].slice(2, -1) : `these ${entries.length} sites`;
+    siteItem.setAttribute("label", `Never unload ${name}` + (typed ? " (set in settings)" : ""));
+    siteItem.setAttribute("checked", String(on || typed));
+    siteItem.disabled = typed;
+  }
+  function toggleSite() {
+    const { entries, list, on } = siteState(menuTabs().filter(t => !t.closing));
+    if (!entries.length) return;
+    const next = on ? list.filter(e => !entries.includes(e)) : [...list, ...entries.filter(e => !list.includes(e))];
+    Services.prefs.setStringPref(P + "exclude-urls", next.join(", "));
+    note(`${on ? "no longer excluding" : "never unloading"}: ${entries.join(", ")}`);
+  }
   function keepMenu(event) {
     if (event.target.id !== "tabContextMenu" || !keepItem) return;
     const tabs = menuTabs().filter(t => !t.closing);
     keepItem.hidden = !tabs.length;
+    siteMenu(tabs);
     if (!tabs.length) return;
     const on = tabs.every(kept), some = !on && tabs.some(kept);
     keepItem.setAttribute("checked", String(on));
     keepItem.setAttribute("label", `Keep Loaded: ${on ? "On" : some ? "Some" : "Off"}`);
     keepItem.disabled = tabs.every(t => t.undiscardable && !t.hasAttribute(KEEP));
   }
-  function toggleKeep() {
-    const tabs = menuTabs().filter(t => !t.closing && !(t.undiscardable && !t.hasAttribute(KEEP)));
+  function toggleKeep(chosen = menuTabs()) {
+    const tabs = chosen.filter(t => !t.closing && !(t.undiscardable && !t.hasAttribute(KEEP)));
     const on = !tabs.every(kept);
     for (const tab of tabs) {
       tab.toggleAttribute(KEEP, on);
@@ -381,20 +418,57 @@
     keepItem.setAttribute("type", "checkbox");
     keepItem.setAttribute("label", "Keep Loaded: Off");
     keepItem.setAttribute("data-zz-action", "tab-unloader--keep-loaded");
-    keepItem.addEventListener("command", toggleKeep);
+    keepItem.addEventListener("command", () => toggleKeep());
     const after = document.getElementById("context_unloadTab");
     if (after?.parentNode === menu) after.after(keepItem); else menu.appendChild(keepItem);
+    siteItem = document.createXULElement("menuitem");
+    siteItem.id = "zzunload-never-site";
+    siteItem.setAttribute("type", "checkbox");
+    siteItem.setAttribute("data-zz-action", "tab-unloader--never-site");
+    siteItem.addEventListener("command", toggleSite);
+    keepItem.after(siteItem);
     menu.addEventListener("popupshowing", keepMenu);
   }
   function removeKeepItem(release) {
     document.getElementById("tabContextMenu")?.removeEventListener("popupshowing", keepMenu);
     keepItem?.remove(); keepItem = null;
+    siteItem?.remove(); siteItem = null;
     if (!release) return;
     for (const tab of allTabs()) if (tab.hasAttribute(KEEP)) { tab.removeAttribute(KEEP); tab.undiscardable = false; }
   }
 
+  const SHORTCUTS = [
+    ["unload-now", () => sweep(document.documentElement)],
+    ["unload-folder", () => { const group = gBrowser.selectedTab.group; if (group && canUnloadFolder(group)) sweep(group); }],
+    ["keep-loaded", () => toggleKeep([gBrowser.selectedTab])],
+  ];
+  const MODIFIERS = { ctrl: "control", control: "control", alt: "alt", shift: "shift", meta: "meta", cmd: "meta", accel: "accel" };
+  function binding(text) {
+    const parts = text.split("+").map(s => s.trim()).filter(Boolean);
+    const key = parts.pop() ?? "", held = parts.map(p => MODIFIERS[p.toLowerCase()]);
+    const fkey = /^f([1-9]|1\d|2[0-4])$/i.test(key);
+    if (held.includes(undefined) || !(fkey || key.length === 1) || (!fkey && !held.some(m => m !== "shift"))) return null;
+    return { modifiers: held.join(","), ...(fkey ? { keycode: "VK_" + key.toUpperCase() } : { key: key.toUpperCase() }) };
+  }
+  let keyset = null;
+  function bindKeys() {
+    keyset?.remove();
+    keyset = document.createXULElement("keyset");
+    for (const [id, action] of SHORTCUTS) {
+      const bound = binding(str("key." + id, ""));
+      if (!bound) continue;
+      const key = document.createXULElement("key");
+      key.id = "zzunload-key-" + id;
+      for (const [name, value] of Object.entries(bound)) key.setAttribute(name, value);
+      key.addEventListener("command", () => { if (!retired) action(); });
+      keyset.append(key);
+    }
+    if (keyset.childElementCount) document.documentElement.append(keyset);
+  }
+
   function start() {
     window.addEventListener("popupshowing", folderMenu);
+    try { bindKeys(); } catch (e) { note(`shortcuts failed: ${e}`); }
     try { addKeepItem(); } catch (e) { note(`keep-loaded menu failed: ${e}`); }
     Services.prefs.addObserver(P, observer);
     try { syncArc(); } catch (e) { note(`arc sync failed: ${e}`); }
@@ -435,6 +509,7 @@
       retired = true;
       clearTimeout(deferredTimer); deferredTimer = null;
       window.removeEventListener("popupshowing", folderMenu);
+      keyset?.remove(); keyset = null;
       try { removeKeepItem(false); } catch {}
       watchFolderMenu(null);
       for (const item of folderItems) item.remove(); folderItems.clear();

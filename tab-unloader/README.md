@@ -36,12 +36,18 @@ Never unload
 Other mods
 - Turn off Arc's own unloading: while automatic unloading is enabled, sets `arc-tab-auto-unload`, `arc-tab-auto-unload-pinned`, `arc-tab-auto-clean` and `arc-tab-auto-clean-pinned` to off, and restores the saved values when the option or unloading is turned off.
 
+Keyboard shortcuts (empty by default; for example `Alt+Shift+U`)
+- Unload all eligible tabs now
+- Unload eligible tabs in the current folder
+- Keep the current tab loaded (on or off)
+
 Troubleshooting
 - Log what it is doing (Browser Console output)
 
 ## Menus
 
-- Tab context menu: Keep Loaded toggle, applied to the selected tabs; marked tabs are never unloaded.
+- Tab context menu: Keep Loaded toggle, applied to the selected tabs; marked tabs are never unloaded. The mark ends with the window.
+- Tab context menu: Never unload this site, which adds or removes the site in Never unload sites containing.
 - Folder and tab group menus: Unload eligible tabs in folder. When Groupflow is present, also shows a loaded/total/playing status entry.
 
 ## Console helpers

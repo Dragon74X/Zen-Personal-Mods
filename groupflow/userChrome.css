@@ -1887,3 +1887,11 @@
     }
   }
 }
+
+menupopup > menu[data-zz-split]::after {
+  box-sizing: content-box;
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  padding-inline-start: 7px;
+  background-origin: content-box;
+  background-repeat: no-repeat;
+}

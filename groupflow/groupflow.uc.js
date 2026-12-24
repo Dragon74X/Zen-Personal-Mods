@@ -370,7 +370,7 @@
   }
   function menuItem(parent, panel, id, label, command) {
     const item = document.createXULElement(panel ? "toolbarbutton" : "menuitem");
-    item.setAttribute("label", label); item.setAttribute("class", "subviewbutton"); item.setAttribute("data-zz-action", "groupflow--" + id);
+    item.setAttribute("label", label); if (panel) item.setAttribute("class", "subviewbutton"); item.setAttribute("data-zz-action", "groupflow--" + id);
     item.addEventListener("command", command);
     return parent.appendChild(item);
   }
@@ -380,13 +380,18 @@
       menu = document.createXULElement("menu");
       menu.setAttribute("label", "Look"); menu.setAttribute("data-zz-action", "groupflow--folder-look");
       menu.appendChild(document.createXULElement("menupopup"));
+      menu.addEventListener("click", click => {
+        const first = menu.querySelector(':scope > menupopup > [data-zz-action="groupflow--edit-gradient"]');
+        if (click.target === menu && click.button === 0 && first) parent.activateItem(first);
+      });
       placeItem(parent, menu, 210);
     }
-    return menu.firstElementChild;
+    return menu.querySelector(":scope > menupopup");
   }
   function pruneFolderLook(parent) {
     for (const menu of [...parent.children]) {
-      if (menu.getAttribute("data-zz-action") === "groupflow--folder-look" && !menu.firstElementChild.children.length) menu.remove();
+      if (menu.getAttribute("data-zz-action") === "groupflow--folder-look" && !menu.querySelector(":scope > menupopup").children.length) menu.remove();
+      else if (!menu.querySelector('[data-zz-action="groupflow--edit-gradient"]')) menu.removeAttribute("data-zz-split");
     }
   }
 
@@ -680,6 +685,7 @@
           if (live(group) && eligible()) Promise.resolve(action()).catch(error => console.error("[Groupflow] Action failed:", error));
         });
         if (own) placeItem(parent, item, 205);
+        else if (!panel && id === "edit-gradient") item.closest("menu").setAttribute("data-zz-split", "true");
         actionItems.add(item);
       }
     }

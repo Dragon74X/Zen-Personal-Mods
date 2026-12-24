@@ -78,6 +78,7 @@ The "Show settings for" dropdown selects one page: Colour and glass, Tabs, Sideb
 
 - Tools menu, Appearance submenu: Save, Restore saved and Copy the settings of Glassflow, Groupflow and Iconflow.
 - Paste applies a copied one. Reset to defaults sets the three mods back to their defaults. Undo last paste or reset brings the previous settings back.
+- Tab and folder menus: related Zen rows are grouped into submenus. A row with a line before its arrow also runs its first command when clicked (switch: Group Zen's tab and folder menu rows).
 - Submenu hover delay (200 ms by default) applies to every Zen menu. Windows setting restores Zen's own timing, as does turning Glassflow off.
 - Copy Zen Mods Report.
 

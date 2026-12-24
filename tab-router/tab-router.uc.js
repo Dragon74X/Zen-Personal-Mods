@@ -3174,7 +3174,7 @@
       const node = document.createXULElement(panel ? "toolbarbutton" : "menuitem");
       node.zzrouterEligible = eligible;
       node.setAttribute("data-zz-action", "tab-router--" + id);
-      node.setAttribute("label", label); node.setAttribute("class", "subviewbutton");
+      node.setAttribute("label", label); if (panel) node.setAttribute("class", "subviewbutton");
       node.addEventListener("command", () => { if (!retired && eligible()) action(); });
       parent.appendChild(node); menuNodes.add(node); return node;
     };
@@ -3183,7 +3183,11 @@
       const rules = submenu("routing-rules", "Routing rules");
       item("generate-routing-rules", "Generate from open tabs…", () => true, () => editRules(suggestRules({subdomains: true, copy: false})), rules.list);
       item("validate-routing-rules", "Validate", () => true, () => show("Routing rules", validateRules(rulesText())), rules.list);
-      item("edit-routing-rules", "Edit…", () => true, () => editRules(rulesText()), rules.list);
+      const edit = item("edit-routing-rules", "Edit…", () => true, () => editRules(rulesText()), rules.list);
+      rules.menu.setAttribute("data-zz-split", "true");
+      rules.menu.addEventListener("click", click => {
+        if (click.target === rules.menu && click.button === 0 && edit) popup.activateItem(edit);
+      });
       container.appendChild(rules.menu);
       return;
     }
@@ -3194,6 +3198,12 @@
     const group = scope.matches?.("tab-group, zen-folder");
     const tabs = () => group ? [...scope.tabs].filter(liveScope) : [scope];
     const info = panel ? null : submenu("sorting-info", "Sorting info");
+    if (info) {
+      info.menu.setAttribute("data-zz-split", "true");
+      info.menu.addEventListener("click", click => {
+        if (click.target === info.menu && click.button === 0 && info.list.firstElementChild) popup.activateItem(info.list.firstElementChild);
+      });
+    }
     const infoList = info ? info.list : container;
     const place = (node, order) => { if (node && !panel) placeItem(container, node, order); };
     item("why-here", "Why here?", eligible, () => show("Why here?", tabs().map(tab => window.TabRouter.explain(tab))), infoList);

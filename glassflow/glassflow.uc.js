@@ -490,6 +490,77 @@
     }
   }
 
+  const MENU_GROUPS = {
+    tabContextMenu: [
+      { id: "new", head: "context_openANewTab", rest: ["context_duplicateTab", "context_duplicateTabs", "context_reopenInContainer"], label: "Open" },
+      { id: "rename", head: "context_zen-edit-tab-title", rest: ["context_zen-edit-tab-icon"], label: "Rename and icon", after: "context_bookmarkTab" },
+      { id: "close", head: "context_closeTab", rest: ["context_undoCloseTab", "context_closeDuplicateTabs", "context_closeTabOptions"], label: "Close",
+        plain: () => window.TabContextMenu?.contextTab?.multiselected },
+    ],
+    zenFolderActions: [
+      { id: "folder-rename", head: "context_zenFolderRename", rest: ["context_zenFolderChangeIcon"], label: "Rename and icon" },
+      { id: "folder-space", rest: ["context_zenChangeFolderSpace", "context_zenFolderToSpace", "context_zenShareFolder"], label: "Space and sharing" },
+    ],
+  };
+  const JOINED = ["context_reloadTab", "context_bookmarkTab"];
+  const groupedMenus = new Map();
+  function ungroupMenu(popup) {
+    groupedMenus.get(popup)?.();
+    groupedMenus.delete(popup);
+  }
+  function groupZenMenu(event) {
+    const popup = event.target, groups = MENU_GROUPS[popup.id];
+    if (!groups) return;
+    ungroupMenu(popup);
+    if (!Services.prefs.getBoolPref(PREFIX + "menus.group", true)) return;
+    const undo = [];
+    const move = (node, parent, before = null) => {
+      const mark = document.createComment("");
+      node.before(mark);
+      parent.insertBefore(node, before);
+      undo.push(() => mark.replaceWith(node));
+    };
+    const hide = node => { const was = node.hidden; node.hidden = true; undo.push(() => { node.hidden = was; }); };
+    for (const group of groups) {
+      const members = [group.head, ...group.rest].map(id => id && document.getElementById(id))
+        .filter(node => node?.parentNode === popup && !node.hidden);
+      if (members.length < 2) continue;
+      const head = members[0].id === group.head && !group.plain?.() ? members[0] : null;
+      const menu = document.createXULElement("menu"), list = document.createXULElement("menupopup");
+      menu.setAttribute("data-zz-action", "glassflow--group-" + group.id);
+      menu.appendChild(list);
+      const anchor = group.after && document.getElementById(group.after);
+      popup.insertBefore(menu, anchor?.parentNode === popup ? anchor.nextSibling : members[0]);
+      undo.push(() => menu.remove());
+      for (const node of members) move(node, list);
+      if (!head) { menu.setAttribute("label", group.label); continue; }
+      const name = () => menu.setAttribute("label", head.getAttribute("label") || group.label);
+      const labels = new MutationObserver(name);
+      labels.observe(head, { attributes: true, attributeFilter: ["label"] });
+      undo.push(() => labels.disconnect());
+      name();
+      document.l10n.translateElements([head]).catch(() => {});
+      menu.setAttribute("data-zz-split", "true");
+      head.style.fontWeight = "600";
+      undo.push(() => head.style.removeProperty("font-weight"));
+      menu.addEventListener("click", click => {
+        if (click.target === menu && click.button === 0 && !head.disabled) popup.activateItem(head);
+      });
+    }
+    if (!undo.length) return;
+    let line = true;
+    for (const node of popup.children) {
+      if (node.hidden || node.hasAttribute("data-zz-order")) continue;
+      if (node.localName !== "menuseparator") { line = false; continue; }
+      let next = node.nextElementSibling;
+      while (next?.hidden) next = next.nextElementSibling;
+      if (line || JOINED.includes(next?.id)) hide(node);
+      else line = true;
+    }
+    groupedMenus.set(popup, () => { for (let i = undo.length - 1; i >= 0; i--) undo[i](); });
+  }
+  const groupedMenuHidden = event => { if (groupedMenus.has(event.target)) ungroupMenu(event.target); };
+
   function iconAlignment() {
     const selector = "#zen-workspaces-button img.zen-workspace-icon, .tabbrowser-tab[zen-essential='true'] .tab-icon-image";
     const toolbox = document.getElementById("navigator-toolbox");
@@ -754,6 +825,8 @@
     try { stopLoading = tabLoading(); } catch (e) { console.error("[Glassflow] tab loading bar failed to start:", e); }
     const stopAlignment = iconAlignment();
     window.addEventListener("popupshowing", toolsMenu);
+    window.addEventListener("popupshowing", groupZenMenu);
+    window.addEventListener("popuphidden", groupedMenuHidden);
     syncInstantUI();
     try { syncSubmenuDelay(); } catch (e) { console.error("[Glassflow] submenu delay failed:", e); }
     Services.prefs.addObserver(PREFIX + "menus.", delayObserver);
@@ -778,6 +851,9 @@
       stopLoading();
       stopAlignment();
       window.removeEventListener("popupshowing", toolsMenu);
+      window.removeEventListener("popupshowing", groupZenMenu);
+      window.removeEventListener("popuphidden", groupedMenuHidden);
+      for (const popup of [...groupedMenus.keys()]) ungroupMenu(popup);
       for (const item of toolItems) item.remove(); toolItems.clear();
       window.removeEventListener("unload", cleanup);
       try { Services.prefs.removeObserver(PREFIX, prefVarObserver); } catch {}

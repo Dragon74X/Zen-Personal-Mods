@@ -337,7 +337,7 @@
       const item = document.createXULElement(panel ? "toolbarbutton" : "menuitem");
       item.zzunloadEligible = eligible;
       item.setAttribute("data-zz-action", "tab-unloader--" + id);
-      item.setAttribute("label", label); item.setAttribute("class", "subviewbutton");
+      item.setAttribute("label", label); if (panel) item.setAttribute("class", "subviewbutton");
       item.addEventListener("command", () => { if (eligible()) action(); });
       if (panel) parent.appendChild(item); else placeItem(parent, item, order);
       folderItems.add(item);

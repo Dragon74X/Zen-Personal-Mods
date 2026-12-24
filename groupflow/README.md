@@ -17,6 +17,7 @@ Styling, folding, ordering and scrolling for tab groups, folders and subfolders 
 - At startup, top-level groups open and nested groups fold; nested group hierarchy is saved in `groupflowGroups`.
 - Collapsed folders keep the selected, loaded and last-used tabs visible, up to a limit.
 - Idle footer for older unloaded tabs, with tab menu entries Send to idle tabs, Keep visible, Move to new subfolder and Move to folder, and a folder menu entry New subfolder.
+- Optional keyboard shortcut that sends the current tab to idle tabs (empty by default).
 - Folder ordering, link tabs under their source tab, folder pages, unseen-tab dot, tab count on hover.
 - Scrolling: pointer-based sidebar scrolling, scrolling inside folders, wheel tab switching with a modifier key, edge fade.
 - Connector lines, marks and flow fills on folder membership.

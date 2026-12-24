@@ -58,7 +58,44 @@
       "background:Field;color:FieldText;box-shadow:0 18px 56px rgba(0,0,0,0.5)";
   }
 
-  function ask(win, target, folderPath, expectedBytes = -1) {
+  const TOPICS = ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response"];
+  const compressed = new Set();
+  const encodings = {
+    observe(channel) {
+      let spec, encoding = "";
+      try {
+        channel.QueryInterface(Ci.nsIHttpChannel);
+        spec = channel.URI.spec;
+        encoding = channel.getResponseHeader("Content-Encoding");
+      } catch {}
+      if (!spec) return;
+      compressed.delete(spec);
+      if (!encoding || encoding.trim().toLowerCase() === "identity") return;
+      compressed.add(spec);
+      if (compressed.size > 200) compressed.delete(compressed.values().next().value);
+    },
+  };
+
+  function readable(bytes) {
+    const { DownloadUtils } = ChromeUtils.importESModule("resource://gre/modules/DownloadUtils.sys.mjs");
+    return DownloadUtils.convertByteUnits(bytes).join(" ");
+  }
+
+  const exactly = (bytes) => `${bytes.toLocaleString()} bytes`;
+
+  function age(then, now = Date.now()) {
+    const seconds = Math.round((then - now) / 1000);
+    const [unit, size] = [["year", 31536000], ["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]]
+      .find(([, size]) => Math.abs(seconds) >= size) ?? ["second", 1];
+    return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(Math.trunc(seconds / size), unit);
+  }
+
+  function verdict(before, after) {
+    if (before === after) return "Both files are the same size. Contents are not compared.";
+    return `New file is ${readable(Math.abs(after - before))} ${after > before ? "larger" : "smaller"} than the existing file`;
+  }
+
+  function ask(win, target, folderPath, incoming = {}) {
     return new Promise((resolve) => {
       win[QUESTION]?.(KEEP);
       const doc = win.document;
@@ -76,13 +113,31 @@
       add(panel, "zzdl-title", "That name is already taken").id = "zzdl-title";
       add(panel, "zzdl-name", target.leafName).id = "zzdl-name";
       add(panel, "zzdl-where", folderPath).id = "zzdl-where";
-      const details = [];
-      try {
-        if (Number.isFinite(target.fileSize)) details.push(`Existing: ${target.fileSize.toLocaleString()} bytes`);
-        if (target.lastModifiedTime > 0) details.push(`Modified: ${new Date(target.lastModifiedTime).toLocaleString()}`);
-      } catch {}
-      if (Number.isFinite(expectedBytes) && expectedBytes >= 0) details.push(`Incoming: ${expectedBytes.toLocaleString()} bytes`);
-      add(panel, "zzdl-details", details.join(" · ")).id = "zzdl-details";
+      const compare = add(panel, "zzdl-compare");
+      compare.id = "zzdl-details";
+      const card = (cls, heading, size, lines) => {
+        const box = add(compare, "zzdl-card " + cls);
+        add(box, "zzdl-heading", heading);
+        add(box, "zzdl-size", size === null ? "Size unknown" : readable(size));
+        if (size !== null && size >= 1024) add(box, "zzdl-fact", exactly(size));
+        for (const line of lines) add(box, "zzdl-fact", line);
+      };
+      const known = (bytes) => Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
+      let oldSize = null, modified = 0;
+      try { oldSize = known(target.fileSize); modified = target.lastModifiedTime; } catch {}
+      const newSize = known(incoming.bytes);
+      card("zzdl-old", "Existing file", oldSize, modified > 0
+        ? [`Modified ${new Date(modified).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`, age(modified)]
+        : []);
+      card("zzdl-new", "New download", newSize, [
+        ...incoming.compressed && newSize !== null ? ["compressed size sent by the server"] : [],
+        "Downloading now",
+        ...incoming.host ? [`from ${incoming.host}`] : [],
+      ]);
+      if (oldSize !== null && newSize !== null && !incoming.compressed) {
+        add(panel, "zzdl-verdict", verdict(oldSize, newSize)).id = "zzdl-verdict";
+        host.setAttribute("aria-describedby", "zzdl-name zzdl-where zzdl-details zzdl-verdict");
+      }
       const row = add(panel, "zzdl-buttons");
 
       let done = false, bail = null;
@@ -157,7 +212,11 @@
     if (m !== REPLACE) {
       const win = browserWindow(context);
       if (!win?.document) return false;
-      m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, launcher.contentLength);
+      let host = "", spec = "";
+      try { spec = launcher.source.spec; host = launcher.source.host; } catch {}
+      m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, {
+        bytes: launcher.contentLength, host, compressed: compressed.has(spec),
+      });
     }
     note(`${target.leafName} is taken -> ${NAMES[m]}`);
     if (m === KEEP) return false;
@@ -225,6 +284,7 @@
 
   function start() {
     install();
+    for (const topic of TOPICS) Services.obs.addObserver(encodings, topic);
 
     window.DownloadPrompt = {
       status: () => {
@@ -256,6 +316,7 @@
       window.removeEventListener("unload", cleanup);
       try { window[QUESTION]?.(KEEP); } catch {}
       try { uninstall(); } catch {}
+      for (const topic of TOPICS) try { Services.obs.removeObserver(encodings, topic); } catch {}
       try { if (window.DownloadPrompt?.install === install) delete window.DownloadPrompt; } catch {}
     };
     try { window.addUnloadListener?.(cleanup); } catch {}

@@ -6,7 +6,7 @@ Asks what to do when a download's file name already exists in the downloads fold
 
 - Wraps `promptForSaveToFileAsync` of the browser's download dialog module (`HelperAppDlg.sys.mjs`).
 - Acts only when `browser.download.useDownloadDir` is on (downloads go straight to a folder) and the target file already exists in that folder. Otherwise Firefox's own handling runs.
-- In Ask me mode, shows a modal dialog in the browser window with the file name, folder, existing size, existing modified time and incoming size (when known).
+- In Ask me mode, shows a modal dialog in the browser window with the file name and folder, the existing file and the new download side by side, and a line saying how much larger or smaller the new file is. The existing card shows size, modified time and age. The new card shows size (when the server sends it) and source host. When the server sends the file compressed, the size is marked as compressed and no larger or smaller line is shown.
 - Dialog buttons: Replace it, Keep both, Cancel. Escape cancels. Closing the window or waiting 120 seconds selects Keep both. Keep both is the default focus.
 - Replace saves over the existing file. Cancel cancels the download. Keep both falls through to Firefox's default naming.
 - If the browser's download code does not expose the expected method, the mod does not install.

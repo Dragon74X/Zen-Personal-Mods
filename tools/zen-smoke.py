@@ -825,14 +825,14 @@ def check_actions(m, root):
       const tools=document.getElementById('menu_ToolsPopup');
       const showTools=()=>tools.dispatchEvent(new Event('popupshowing',{bubbles:true}));
       const command=(surface,label)=>{const item=[...surface.querySelectorAll('menuitem,toolbarbutton')].find(n=>n.getAttribute('label')===label);if(!item)throw Error('Missing '+label);item.dispatchEvent(new Event('command',{bubbles:true}));return item;};
-      Services.prefs.clearUserPref('zzglass.selected.opacity');showTools();command(tools,'Save appearance');
+      Services.prefs.clearUserPref('zzglass.selected.opacity');showTools();command(tools,'Save');
       await wait(()=>Services.prefs.prefHasUserValue('zzglass-saved.appearance'));
       const saved=JSON.parse(Services.prefs.getStringPref('zzglass-saved.appearance'));
       result.snapshotWhitelist=Object.keys(saved.values).every(k=>/^(zzglass|zzgroup|zzicon)[.]/.test(k)) && !saved.values['zzglass.selected.opacity'].had;
-      Services.prefs.setStringPref('zzglass.selected.opacity','0.41');showTools();command(tools,'Restore appearance');
+      Services.prefs.setStringPref('zzglass.selected.opacity','0.41');showTools();command(tools,'Restore saved');
       await wait(()=>!Services.prefs.prefHasUserValue('zzglass.selected.opacity'));result.snapshotClearsAbsent=true;
       Services.prefs.setStringPref('zzglass-saved.appearance','malformed');showTools();
-      result.invalidRestoreHidden=![...tools.children].some(n=>n.getAttribute('label')==='Restore appearance');
+      result.invalidRestoreHidden=![...tools.querySelectorAll('menuitem')].some(n=>n.getAttribute('label')==='Restore saved');
       result.ruleCommands=['Generate from open tabs…','Validate','Edit…'].every(label=>[...tools.querySelectorAll('menu[data-zz-action="tab-router--routing-rules"] menuitem')].some(n=>n.getAttribute('label')===label));
       const add=label=>{const t=gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipAnimation:true});t.label=label;return t;};
       const selected=gBrowser.selectedTab,a=add('Background target'),b=add('Selected other');gBrowser.selectedTab=b;

@@ -2,6 +2,8 @@
 
 Sine mod for Zen's Library (Zen 1.24b and later). It prepares the Library after startup, can float it as a panel, changes the recent-downloads list above the Library button, and styles the space cards in the Spaces view.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Requirements
 
 - Zen Browser with Sine.

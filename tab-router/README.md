@@ -2,6 +2,8 @@
 
 Files tabs into nested tab groups by domain and URL path, switches to already open pages instead of duplicating them, and adds pictures to tabs and groups.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Routing
 
 - Routing is off by default (Turn on routing).

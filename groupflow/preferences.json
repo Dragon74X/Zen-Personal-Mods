@@ -8,6 +8,12 @@
   },
   {
     "type": "checkbox",
+    "property": "zzgroup.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
+    "type": "checkbox",
     "property": "zzgroup.enabled",
     "label": "Turn on group styling *Styles tab groups and subgroups using their own saved colours and gradients. State profiles start from the same folder palette; tint, gradient and glass effects can be customized below. Native folder headers can opt into the state profiles.*",
     "defaultValue": true
@@ -188,7 +194,7 @@
     "label": "Rim fade reach (px or %) *Distance along the gradient until the rim disappears. Enter 80px for a fixed distance or 50% for half the gradient length. Match Gradient spread to fade both together.*",
     "defaultValue": "50%",
     "placeholder": "50%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}, {"not": {"property": "zzgroup.match-glassflow-edges", "value": true}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}, {"not": {"property": "zzgroup.match-glassflow-edges", "value": true}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -197,7 +203,7 @@
     "label": "Rim highlight thickness (px) *How thick the bright line along the header's top edge is.*",
     "defaultValue": "1px",
     "placeholder": "1px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -206,7 +212,7 @@
     "label": "Rim ring thickness (px) *How thick the faint outline around the whole header is. This is the header's border area, so a large value insets the tint by the same amount.*",
     "defaultValue": "1px",
     "placeholder": "1px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.header.rim", "value": true}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -230,7 +236,7 @@
     "property": "zzgroup.hide-native-pill",
     "label": "Hide native color decorations on the label *Strips the color pill Firefox and Zen paint on the label text, plus any swatch other themes such as Arc add there. The group's color still shows through Groupflow's accent gradient.*",
     "defaultValue": true,
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "headers"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -784,7 +790,7 @@
     "label": "End tint *Accent or secondary-colour percentage at the end of the gradient.*",
     "defaultValue": "0%",
     "placeholder": "0%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.active.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.active.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.active.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.active.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -793,7 +799,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 50% for half the gradient length. Saved folder gradients keep their original shape.*",
     "defaultValue": "50%",
     "placeholder": "50%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.active.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.active.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -856,7 +862,7 @@
         "value": 8
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.active.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.active.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -866,7 +872,7 @@
     "label": "Rim fade reach (px or %) *Distance along the rim fade direction until the rim disappears. Enter 80px for a fixed distance or 60% of the gradient length. Larger distances carry the rim farther.*",
     "defaultValue": "60%",
     "placeholder": "60%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.active.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.active.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "active"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -996,7 +1002,7 @@
     "label": "End tint *Accent or secondary-colour percentage at the end of the gradient.*",
     "defaultValue": "0%",
     "placeholder": "0%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1005,7 +1011,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 50% for half the gradient length. Saved folder gradients keep their original shape.*",
     "defaultValue": "50%",
     "placeholder": "50%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.inactive.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1068,7 +1074,7 @@
         "value": 8
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.inactive.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.inactive.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -1078,7 +1084,7 @@
     "label": "Rim fade reach (px or %) *Distance along the rim fade direction until the rim disappears. Enter 80px for a fixed distance or 60% of the gradient length. Larger distances carry the rim farther.*",
     "defaultValue": "60%",
     "placeholder": "60%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.inactive.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.inactive.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "inactive"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1208,7 +1214,7 @@
     "label": "End tint *Accent or secondary-colour percentage at the end of the gradient.*",
     "defaultValue": "0%",
     "placeholder": "0%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.hover.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.hover.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"conditions": [{"if": {"property": "zzgroup.subfolder.hover.end-mode", "value": 1}}, {"if": {"property": "zzgroup.subfolder.hover.end-mode", "value": 2}}], "operator": "OR"}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1217,7 +1223,7 @@
     "label": "Gradient spread (px or %) *Distance along the gradient until the end colour is reached. Enter 80px for a fixed distance or 50% for half the gradient length. Saved folder gradients keep their original shape.*",
     "defaultValue": "50%",
     "placeholder": "50%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.hover.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"not": {"property": "zzgroup.subfolder.hover.end-mode", "value": 3}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1280,7 +1286,7 @@
         "value": 8
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.hover.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.hover.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -1290,7 +1296,7 @@
     "label": "Rim fade reach (px or %) *Distance along the rim fade direction until the rim disappears. Enter 80px for a fixed distance or 60% of the gradient length. Larger distances carry the rim farther.*",
     "defaultValue": "60%",
     "placeholder": "60%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.hover.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "states"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.subfolder.states", "value": true}}, {"if": {"property": "zzgroup.subfolder.hover.rim", "value": true}}], "operator": "AND"}, {"conditions": [{"if": {"property": "zzgroup.ui.folder-state", "value": "hover"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": "all"}}, {"if": {"property": "zzgroup.ui.folder-state", "value": ""}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1333,7 +1339,7 @@
     "property": "zzgroup.row-inset-auto",
     "label": "Automatic row inset *Works out the distance from the rail to each row from what is actually enabled: the line thickness alone when there are no marks, widened for marks, and widened again for the curve mark, which needs its full radius. Turn off to set the distance yourself.*",
     "defaultValue": true,
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1342,7 +1348,7 @@
     "label": "Row inset (px) *Distance from the rail to each row, used only when automatic row inset is off. Too small and large marks will be overlapped by the tabs.*",
     "defaultValue": "14px",
     "placeholder": "14px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.row-inset-auto", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.row-inset-auto", "value": true}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1351,7 +1357,7 @@
     "label": "Row gap (px) *Breathing room between the rail and each row, on top of whatever the line and any marks need. This is what to nudge for spacing; the mod works out the rest from what you actually have switched on.*",
     "defaultValue": "6px",
     "placeholder": "6px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1368,7 +1374,7 @@
     "label": "Label size per depth (multiplier) *Applied once per nesting level. With a 14px starting label, 0.9 gives 12.6px at the first level and 11.34px at the second. 1 keeps every level the same size. Enter a number without a unit.*",
     "defaultValue": "0.92",
     "placeholder": "0.92",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.depth-scale", "value": true}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "layout"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.depth-scale", "value": true}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1631,7 +1637,7 @@
     "label": "Junction tint *Accent strength where the header meets the rail, as a percentage. This is the colour both sides share, so it is what makes the line visible -- raise it for a stronger connection.*",
     "defaultValue": "25%",
     "placeholder": "25%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1640,7 +1646,7 @@
     "label": "Junction blend distance (px or %) *Distance up from the header bottom over which the colour changes to the rail colour. Enter 12px for a fixed distance or 45% of the header height. A longer distance starts the blend earlier.*",
     "defaultValue": "45%",
     "placeholder": "45%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1649,7 +1655,7 @@
     "label": "Flow end tint *Accent strength at the far end of the rail. Above zero the line stays visible all the way down; zero fades it out entirely.*",
     "defaultValue": "8%",
     "placeholder": "8%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1658,7 +1664,7 @@
     "label": "Flow tail (px) *How far short of the last row the rail stops, so it settles softly instead of running to a hard end.*",
     "defaultValue": "6px",
     "placeholder": "6px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.connector", "value": 5}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1720,7 +1726,7 @@
     "label": "Line strength *How much accent colour the rail carries, as a percentage. Lower is subtler.*",
     "defaultValue": "40%",
     "placeholder": "40%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1729,7 +1735,7 @@
     "label": "Fade length (px or %) *Distance over which each fading end of the rail disappears. Enter 24px for a fixed distance or 12% of the rail height. Capped at 45% of its height to keep the fades from crossing. Used only by the lengthwise fade options.*",
     "defaultValue": "12%",
     "placeholder": "12%",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1804,7 +1810,7 @@
         "value": 4
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.line-shape", "value": 0}}, {"if": {"property": "zzgroup.connector", "value": 5}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.line-shape", "value": 0}}, {"if": {"property": "zzgroup.connector", "value": 5}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -1814,7 +1820,7 @@
     "label": "Curve amplitude (px) *How far the curve swings sideways. Also the width of the band the rail occupies, so raise Row gap alongside it if rows start to crowd the curve.*",
     "defaultValue": "16px",
     "placeholder": "16px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.line-shape", "value": 0}}, {"if": {"property": "zzgroup.connector", "value": 5}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.enabled", "value": true}}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.line-shape", "value": 0}}, {"if": {"property": "zzgroup.connector", "value": 5}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1879,7 +1885,7 @@
     "label": "Glow radius (px) *How far the line's glow spreads.*",
     "defaultValue": "4px",
     "placeholder": "4px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.line.glow", "value": true}}], "operator": "AND"}, {"not": {"property": "zzgroup.connector", "value": 0}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.line.glow", "value": true}}], "operator": "AND"}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -1896,7 +1902,7 @@
     "label": "Line opacity (%) *0% is transparent; 100% keeps full opacity. Values from 0 to 1 also work. Applies to the whole rail including its sheen, rim and glow.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"not": {"property": "zzgroup.connector", "value": 0}}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2173,7 +2179,7 @@
     "label": "Mark glow radius (px) *How far each mark's glow spreads.*",
     "defaultValue": "3px",
     "placeholder": "3px",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.marker.glow", "value": true}}], "operator": "AND"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.marker.glow", "value": true}}], "operator": "AND"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2190,7 +2196,7 @@
     "label": "Mark opacity (%) *0% is transparent; 100% keeps full opacity. Values from 0 to 1 also work. Applies to the whole mark including its sheen and glow.*",
     "defaultValue": "0.85",
     "placeholder": "0.85",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2208,7 +2214,7 @@
     "label": "Mark scale (multiplier) *Multiplies Mark size and its stroke. With a 7px Mark size, 1.5 gives 10.5px. Enter a number without a unit; use Mark size for a distance in pixels.*",
     "defaultValue": "1",
     "placeholder": "1",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "lines"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"conditions": [{"not": {"property": "zzgroup.marker", "value": 0}}, {"conditions": [{"not": {"property": "zzgroup.marker-sub", "value": 0}}, {"not": {"property": "zzgroup.marker-sub", "value": 1}}], "operator": "AND"}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2308,7 +2314,7 @@
     "label": "Custom superellipse value *Used by Custom superellipse. 1 is round, 2 is a squircle, higher goes squarer, negative scoops inward.*",
     "defaultValue": "2.3",
     "placeholder": "2.3",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.corner.mode", "value": 3}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.corner.mode", "value": 3}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2327,7 +2333,7 @@
         "value": 1
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2351,7 +2357,7 @@
         "value": 2
       }
     ],
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND",
     "placeholder": false
   },
@@ -2361,7 +2367,7 @@
     "label": "Custom radius multiplier *Only used when Radius compensation is set to Custom. 1 leaves radii alone; Zen compensates its own surfaces by roughly 2.1.*",
     "defaultValue": "1.5",
     "placeholder": "1.5",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.corner.radius-mode", "value": 2}}], "operator": "AND"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}, {"if": {"property": "zzgroup.corner.radius-mode", "value": 2}}], "operator": "AND"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2370,14 +2376,15 @@
     "size": "17px",
     "margin": "22px 0 10px 0",
     "id": "zzgroup.ui.section.overrides",
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}]
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
     "property": "zzgroup.hide-other-connectors",
     "label": "Hide other mods' group lines *Advanced Tab Groups and Zen Folder Tree Connectors draw their own lines down tab groups, which double up with Groupflow's. This strips the borders and shadows they hang on group bodies. If a stray line survives it is drawn some other way and needs identifying in the Browser Toolbox.*",
     "defaultValue": true,
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -2385,7 +2392,7 @@
     "property": "zzgroup.neutralize-others",
     "label": "Strip other mods' group chrome *Removes backgrounds, borders and shadows that Advanced Tab Groups or Arc paint on group bodies, leaving Groupflow's header treatment and Glassflow's tabs as the only styling. Groupflow loads after both, so their headers are overridden either way; turn this on only if their BODY styling visibly fights this mod's.*",
     "defaultValue": false,
-    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}],
+    "conditions": [{"conditions": [{"if": {"property": "zzgroup.ui.page", "value": "other"}}, {"if": {"property": "zzgroup.ui.page", "value": "all"}}, {"if": {"property": "zzgroup.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzgroup.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzgroup.ui.advanced", "value": true}}],
     "operator": "AND"
   }
 ]

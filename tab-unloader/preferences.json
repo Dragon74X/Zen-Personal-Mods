@@ -7,6 +7,12 @@
     "id": "zzunload.ui.section.tab-unloader"
   },
   {
+    "type": "checkbox",
+    "property": "zzunload.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
     "type": "separator",
     "label": "Timing",
     "size": "17px",
@@ -33,7 +39,8 @@
     "label": "Check every *How often to look for tabs to unload. Write 1m or 90. A plain number is seconds. Minimum 2 seconds. Lower it while testing.*",
     "defaultValue": "60",
     "placeholder": "60",
-    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}]
+    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "dropdown",
@@ -63,8 +70,9 @@
         "value": 10
       }
     ],
-    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}],
-    "placeholder": false
+    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.ui.advanced", "value": true}}],
+    "placeholder": false,
+    "operator": "AND"
   },
   {
     "type": "dropdown",
@@ -154,7 +162,7 @@
     "label": "Sites where typed text does not count *Comma separated, matched anywhere in the URL. An escape hatch, and normally unnecessary: the rule above only counts text you actually typed, so an empty comment box or a row of checkboxes no longer pins a tab. Use it for a site that holds real text you genuinely do not mind losing.*",
     "defaultValue": "",
     "placeholder": "youtube.com, reddit.com",
-    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.exclude-forms", "value": true}}],
+    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.exclude-forms", "value": true}}, {"if": {"property": "zzunload.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -244,7 +252,7 @@
     "size": "17px",
     "margin": "22px 0 10px 0",
     "id": "zzunload.ui.section.troubleshooting",
-    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}],
+    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -252,6 +260,7 @@
     "property": "zzunload.debug",
     "label": "Log what it is doing *Prints each sweep to the Browser Console (Ctrl+Shift+J). Also gives you TabUnloader.status() for a per-tab list with the reason each one was kept, and TabUnloader.settings() to confirm the settings actually reached the script.*",
     "defaultValue": false,
-    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}]
+    "conditions": [{"if": {"property": "zzunload.enabled", "value": true}}, {"if": {"property": "zzunload.ui.advanced", "value": true}}],
+    "operator": "AND"
   }
 ]

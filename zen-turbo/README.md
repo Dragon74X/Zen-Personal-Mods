@@ -2,6 +2,8 @@
 
 Preference packs, link and startup connection warmup, and workspace-switch animation suppression for Zen.
 
+Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows keep their values.
+
 ## Features
 
 - Preference packs set Firefox preferences. Prior user values are captured and restored when a pack is turned off or the mod is removed.

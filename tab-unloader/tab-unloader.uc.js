@@ -327,6 +327,7 @@
     const popup = event.target, panel = popup.matches?.(".tab-group-editor-panel");
     if (!panel && popup.id !== "zenFolderActions") return;
     for (const node of folderItems) node.remove(); folderItems.clear(); watchFolderMenu(null);
+    if (!panel) separateItems(popup);
     const group = panel ? gBrowser.tabGroupMenu.activeGroup : popup.triggerNode?.closest?.("zen-folder, tab-group");
     if (!liveFolder(group)) return;
     const parent = panel ? popup.querySelector(".tab-group-edit-actions") : popup;

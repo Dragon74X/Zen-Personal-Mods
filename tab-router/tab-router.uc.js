@@ -3158,6 +3158,7 @@
     const panel = popup.matches?.(".tab-group-editor-panel");
     if (!panel && !["tabContextMenu", "zenFolderActions", "menu_ToolsPopup"].includes(popup.id)) return;
     for (const node of menuNodes) node.remove(); menuNodes.clear();
+    if (!panel) separateItems(popup);
     const container = panel ? popup.querySelector(".tab-group-edit-actions") : popup;
     if (!container) return;
     const submenu = (id, label) => {

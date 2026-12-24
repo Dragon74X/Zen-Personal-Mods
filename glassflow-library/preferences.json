@@ -7,6 +7,12 @@
     "id": "zzlib.ui.section.glassflow-library"
   },
   {
+    "type": "checkbox",
+    "property": "zzlib.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
     "type": "dropdown",
     "property": "zzlib.ui.page",
     "label": "Show settings for *Pick one part at a time, or Everything. Settings keep their values while hidden.*",
@@ -212,42 +218,7 @@
     "label": "Space from the window's edges (px)",
     "defaultValue": "10px",
     "placeholder": "10px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "window"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      },
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.float.enabled",
-              "value": true
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "window"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzlib.float.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -256,42 +227,7 @@
     "label": "Corner radius (px)",
     "defaultValue": "14px",
     "placeholder": "14px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "window"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      },
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.float.enabled",
-              "value": true
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "window"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"conditions": [{"if": {"property": "zzlib.float.enabled", "value": true}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -860,31 +796,7 @@
     "label": "Corner radius (px) *Each space card's corners.*",
     "defaultValue": "14px",
     "placeholder": "14px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "cards"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "cards"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -893,31 +805,7 @@
     "label": "Card width (px) *Zen uses 242px. Wider cards show longer tab titles.*",
     "defaultValue": "242px",
     "placeholder": "242px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "cards"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "cards"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -926,31 +814,7 @@
     "label": "Space between cards (px) *Between neighbouring space cards.*",
     "defaultValue": "24px",
     "placeholder": "24px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "cards"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "cards"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {
@@ -959,31 +823,7 @@
     "label": "Space name size (px) *The space name at the top of each card.*",
     "defaultValue": "13px",
     "placeholder": "13px",
-    "conditions": [
-      {
-        "conditions": [
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "cards"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": "all"
-            }
-          },
-          {
-            "if": {
-              "property": "zzlib.ui.page",
-              "value": ""
-            }
-          }
-        ],
-        "operator": "OR"
-      }
-    ],
+    "conditions": [{"conditions": [{"if": {"property": "zzlib.ui.page", "value": "cards"}}, {"if": {"property": "zzlib.ui.page", "value": "all"}}, {"if": {"property": "zzlib.ui.page", "value": ""}}], "operator": "OR"}, {"if": {"property": "zzlib.ui.advanced", "value": true}}],
     "operator": "AND"
   }
 ]

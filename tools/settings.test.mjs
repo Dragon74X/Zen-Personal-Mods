@@ -74,7 +74,7 @@ function matches(conditions, values, operator='OR') {
   return operator === 'AND' ? result.every(Boolean) : result.some(Boolean);
 }
 async function menu(mod) {
-  const rows=await read(mod), values=Object.fromEntries(rows.filter(p=>p.property).map(p=>[p.property,p.defaultValue]));
+  const rows=await read(mod), values=Object.fromEntries(rows.filter(p=>p.property).map(p=>[p.property,p.property.endsWith(".ui.advanced")||p.defaultValue]));
   return {rows,values,visible(key,overrides={}) {const row=rows.find(p=>(p.property||p.id)===key);assert.ok(row,key);
     return !row.conditions || matches(row.conditions,{...values,...overrides},row.operator||'OR');}};
 }
@@ -158,4 +158,13 @@ test('shared renderer requires both exact mod identity and its preference namesp
     assert.equal(pref.conditions,conditions,'source metadata stays intact');
   }
   assert.equal(fixSettingsConditions(manager,utils),false);
+});
+
+test("rows behind Show advanced settings belong to a mod that offers the switch", async () => {
+  for (const mod of mods) {
+    const prefs = await read(mod);
+    const offered = prefs.filter(p => p.property?.endsWith(".ui.advanced")).map(p => p.property);
+    const asked = new Set(JSON.stringify(prefs.map(p => p.conditions ?? null)).match(/[a-z]+\.ui\.advanced/g));
+    assert.deepEqual([...asked], offered, mod);
+  }
 });

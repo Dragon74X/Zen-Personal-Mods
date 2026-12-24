@@ -8,6 +8,12 @@
   },
   {
     "type": "checkbox",
+    "property": "zzpeek.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
+    "type": "checkbox",
     "property": "zzpeek.show",
     "label": "Preview tabs on hover *Zen's own preview of a tab's title and site, shown while you point at the tab. Zen ships with it off; this turns it on, and turning Peekflow off puts your old setting back.*",
     "defaultValue": true
@@ -66,7 +72,7 @@
     "label": "Gap from the tab (px) *Enter a number in pixels. Applies to every placement except Zen's default.*",
     "defaultValue": "6",
     "placeholder": "6",
-    "conditions": [{"if": {"property": "zzpeek.show", "value": true}}, {"not": {"property": "zzpeek.place", "value": 0}}],
+    "conditions": [{"if": {"property": "zzpeek.show", "value": true}}, {"not": {"property": "zzpeek.place", "value": 0}}, {"if": {"property": "zzpeek.ui.advanced", "value": true}}],
     "operator": "AND"
   },
   {

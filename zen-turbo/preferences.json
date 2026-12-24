@@ -8,6 +8,12 @@
   },
   {
     "type": "checkbox",
+    "property": "zzturbo.ui.advanced",
+    "label": "Show advanced settings *Also lists the fine-tuning rows. Hidden rows keep their values and keep applying.*",
+    "defaultValue": false
+  },
+  {
+    "type": "checkbox",
     "property": "zzturbo.pack-network",
     "label": "Network preferences *Requests 10 persistent connections per server, disables request pacing, keeps DNS answers without their own lifetime for an hour and raises the TLS session cache. Captures prior values before changes; re-sync preserves later manual edits. No load-time improvement has been measured by this mod.*",
     "defaultValue": true
@@ -83,7 +89,8 @@
     "label": "Startup origin count *Warms up to this many sites. Default 6; maximum 20.*",
     "defaultValue": "6",
     "placeholder": "6",
-    "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}]
+    "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}, {"if": {"property": "zzturbo.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "string",
@@ -91,25 +98,32 @@
     "label": "Startup delay (milliseconds) *Minimum delay after workspace/session initialization. Foreground loading and idle scheduling can defer it further. Default 4000.*",
     "defaultValue": "4000",
     "placeholder": "4000",
-    "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}]
+    "conditions": [{"if": {"property": "zzturbo.startup-warmup", "value": true}}, {"if": {"property": "zzturbo.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "separator",
     "label": "Troubleshooting",
     "size": "17px",
     "margin": "22px 0 10px 0",
-    "id": "zzturbo.ui.section.troubleshooting"
+    "id": "zzturbo.ui.section.troubleshooting",
+    "conditions": [{"if": {"property": "zzturbo.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
     "property": "zzturbo.measure",
     "label": "Count navigation matches *Correlates navigation origins and containers with recent warmup requests. ZenTurbo.stats().hitRate is a navigation-match percentage, not socket reuse or time saved.*",
-    "defaultValue": false
+    "defaultValue": false,
+    "conditions": [{"if": {"property": "zzturbo.ui.advanced", "value": true}}],
+    "operator": "AND"
   },
   {
     "type": "checkbox",
     "property": "zzturbo.debug",
     "label": "Log activity *Prints request and preference activity to Browser Console under [ZenTurbo].*",
-    "defaultValue": false
+    "defaultValue": false,
+    "conditions": [{"if": {"property": "zzturbo.ui.advanced", "value": true}}],
+    "operator": "AND"
   }
 ]

@@ -72,6 +72,12 @@ The "Show settings for" dropdown selects one page: Colour and glass, Tabs, Sideb
 - Animate tab and folder states, Motion feel (Crisp, Soft, Spring, Bounce, Rebound), Light transition (Horizon rim, Dawn sweep, Orbital glint, Atmospheric veil).
 - Outline what Glassflow touches (troubleshooting), Experimental pointer-following light, Calculated glass edges, Edge surface (Rounded glass, Raised, Recessed, Ridge, Groove), Edge depth.
 
+## Tools menu
+
+- Save appearance, Restore appearance, Copy appearance: the settings of Glassflow, Groupflow and Iconflow.
+- Paste appearance applies a copied one. Reset to defaults sets the three mods back to their defaults. Undo last paste or reset brings the previous settings back.
+- Copy Zen Mods Report.
+
 ## Other mods
 
 Toggles that switch off overlapping settings of other mods while the matching Glassflow part is on: Arc 2.0, Arc 2.0 blur and transparency, Arc 2.0 workspace icons, Zen's unloaded-tab fade, SuperPins, Sidebar Expand on Hover, Transparent Zen.

@@ -2620,7 +2620,9 @@
         const href = typeof url === "string" ? url : url?.spec;
         const ctx = Number.isInteger(params?.userContextId) && params.userContextId >= 0 ? params.userContextId
           : opener ? contextOf(opener) : gBrowser.selectedTab ? contextOf(gBrowser.selectedTab) : 0;
-        if (!replayingOpen && (pageLinkOpening || linkClicking || clickedOpen())) {
+        const here = opener || gBrowser.selectedTab;
+        const samePage = !!here && typeof href === "string" && keyOf(here) === pageKey(href);
+        if (!samePage && !replayingOpen && (pageLinkOpening || linkClicking || clickedOpen())) {
           const source = params.openerBrowser;
           const documentAtClick = source?.browsingContext?.currentWindowGlobal;
           const onMiss = () => {
@@ -2744,6 +2746,7 @@
     if (tab.hasAttribute("zzgf-page-of") || passedTabs.has(tab)) return false;
     const key = pageKey(channel.URI.spec), ctx = contextOf(tab);
     if (!key) return false;
+    if (tab.openerTab && keyOf(tab.openerTab) === key) { firstKeys.set(tab, key); return false; }
     if (takeCopy(ctx, key)) { passedTabs.add(tab); firstKeys.set(tab, key); return false; }
     const target = openTargetFor(ctx, key, tab);
     if (!target) { firstKeys.set(tab, key); return false; }

@@ -47,14 +47,14 @@
   report.nativeAnimatedButtonOverrides = buttons.filter(name => attempt(() => Services.prefs.getIntPref('zzicon.button.' + name, 0)) === 6);
   Promise.all(mods.map(async mod => {
     report.versions[mod] = null;
-    try { const j = await timeout(w.fetch('chrome://sine/content/zz-' + mod + '/theme.json').then(r => r.json()), 2000); if (!ended) report.versions[mod] = version(j.version); } catch {}
+    try { const j = await timeout(w.fetch('chrome://sine/content/zz-' + mod + '/theme.json').then(r => r.json()), 2000); if (!ended) report.versions[mod] = version(j.version); } catch { fail('version-from-mod'); }
   })).then(async () => {
     if (ended || mods.every(mod => report.versions[mod])) return;
     try {
       const path = PathUtils.join(Services.dirsvc.get('ProfD', Ci.nsIFile).path, 'chrome', 'sine-mods', 'mods.json');
       const registry = await timeout(IOUtils.readJSON(path), 2000);
       if (!ended) for (const mod of mods) if (!report.versions[mod]) report.versions[mod] = version(registry?.['zz-' + mod]?.version);
-    } catch {}
+    } catch { fail('version-from-registry'); }
   });
   const filter = value => {
     const result = { urlCount: (String(value).match(/url\(/gi) || []).length, functions: [] };

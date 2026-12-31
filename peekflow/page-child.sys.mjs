@@ -11,6 +11,9 @@ const round = v => Math.round(v * 10000) / 10000;
 const clean = text => String(text ?? "").slice(0, 400).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+const warned = new Set();
+const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Peekflow] ${what} failed:`, error); } };
+
 export class ZzPeekPageChild extends JSWindowActorChild {
   async receiveMessage(message) {
     try {
@@ -135,7 +138,7 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     };
     const fits = el => el && el.localName === item.tag && (item.loose ? near(el) < 0.08 : near(el) < 0.2 && this.labelOf(el) === item.label);
     let el = null;
-    try { el = doc.querySelector(item.path); } catch {}
+    try { el = doc.querySelector(item.path); } catch (error) { warnOnce("finding a saved page element", error); }
     if (fits(el)) return el;
     let best = null, distance = Infinity;
     for (const candidate of doc.getElementsByTagName(item.tag)) {
@@ -160,7 +163,7 @@ export class ZzPeekPageChild extends JSWindowActorChild {
     const init = { bubbles: true, cancelable: true, composed: true, view: win, clientX: x, clientY: y, screenX: x, screenY: y,
       button, ctrlKey: !!(mods & 2), metaKey: !!(mods & 8), detail: 1 };
     const down = { ...init, buttons: 1 << [0, 2, 1][button] }, up = { ...init, buttons: 0 };
-    const send = (Kind, type, data) => { try { target.dispatchEvent(new win[Kind](type, Kind === "PointerEvent" ? { ...data, pointerId: 1, pointerType: "mouse", isPrimary: true } : data)); } catch {} };
+    const send = (Kind, type, data) => { try { target.dispatchEvent(new win[Kind](type, Kind === "PointerEvent" ? { ...data, pointerId: 1, pointerType: "mouse", isPrimary: true } : data)); } catch (error) { warnOnce("sending a click to the page", error); } };
     send("PointerEvent", "pointerdown", down); send("MouseEvent", "mousedown", down);
     if (button === 0) {
       const field = target.closest?.("input, textarea, select, [contenteditable=''], [contenteditable=true]");
@@ -231,7 +234,7 @@ export class ZzPeekPageChild extends JSWindowActorChild {
       for (let i = 0; i < 3 && player?.parentElement && player.parentElement !== doc.body && player.parentElement !== doc.documentElement; i++) player = player.parentElement;
       if (!player || player === doc.body || player === doc.documentElement || !player.contains(top)) return;
     }
-    try { doc.notifyUserGestureActivation(); } catch {}
+    try { doc.notifyUserGestureActivation(); } catch (error) { warnOnce("marking the page as used", error); }
     const at = top || target;
     this.press(win, at, x, y, click.button || 0, click.modifiers || 0);
     result.clicked = true;
@@ -270,7 +273,7 @@ export class ZzPeekPageChild extends JSWindowActorChild {
           el.setRangeText("", start, end, "end"); input(k.key === "Backspace" ? "deleteContentBackward" : "deleteContentForward");
         } else doc.execCommand(k.key === "Backspace" ? "delete" : "forwardDelete");
       } else if (k.key === "Enter" && el.localName === "input" && el.form) {
-        try { el.form.requestSubmit(); } catch {}
+        try { el.form.requestSubmit(); } catch (error) { warnOnce("submitting the form", error); }
       }
     }
     target.dispatchEvent(new win.KeyboardEvent("keyup", init));

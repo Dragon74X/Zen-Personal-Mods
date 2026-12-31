@@ -46,7 +46,7 @@
   async function putBack() {
     win.Peekflow?.endPreview?.();
     if (target?.selected && original?.isConnected) { gBrowser.selectedTab = original; await wait(300); }
-    if (target?.isConnected && !target.hasAttribute("pending") && loadedByUs) { try { await gBrowser.explicitUnloadTabs([target]); } catch {} await wait(800); }
+    if (target?.isConnected && !target.hasAttribute("pending") && loadedByUs) { try { await gBrowser.explicitUnloadTabs([target]); } catch (e) { report.steps.unloadError = e.name; } await wait(800); }
   }
   try {
     Services.console.registerListener(consoleListener);
@@ -93,11 +93,11 @@
     report.error = String(e).slice(0, 300);
   } finally {
     for (const t of TYPES) { win.removeEventListener(t, note, true); win.removeEventListener(t, note, false); }
-    try { await putBack(); } catch {}
-    try { Services.console.unregisterListener(consoleListener); } catch {}
+    try { await putBack(); } catch (e) { report.steps.putBackError = e.name; }
+    try { Services.console.unregisterListener(consoleListener); } catch (e) { report.steps.listenerError = e.name; }
     report.errors = errors.slice(0, 30);
     const text = JSON.stringify(report);
-    try { Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text); } catch {}
+    try { Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text); } catch (e) { console.warn("Not copied to the clipboard:", e); }
     console.log(text);
     console.log("Copied");
   }

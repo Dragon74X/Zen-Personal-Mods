@@ -24,7 +24,7 @@
       const error=message.QueryInterface(Ci.nsIScriptError);
       if(error.flags & Ci.nsIScriptError.warningFlag)return;
       record('console',error.errorMessage,error.sourceName,error.lineNumber,error.stack,recent);
-    } catch {}
+    } catch { report.unreadable=(report.unreadable||0)+1; }
   };
   const listener={observe:message=>read(message)};
   const onError=e=>record('window',e.message,e.filename,e.lineno,e.error?.stack);

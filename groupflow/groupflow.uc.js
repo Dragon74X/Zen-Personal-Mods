@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Groupflow] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzgroupInstance";
   const previous = window[INSTANCE_KEY];
@@ -633,7 +635,7 @@
             const alpha = pixels[i + 3] / 255; weight += alpha;
             for (let c = 0; c < 3; c++) sum[c] += pixels[i + c] * alpha;
           }
-        } catch {}
+        } catch (error) { warnOnce("reading the colour of a folder icon", error); }
       }
       return weight > 0 && live(group) && group.color === before && JSON.stringify(colors[group.id]) === saved &&
         saveColor(group, { favicon: `rgb(${sum.map(value => Math.round(value / weight)).join(" ")})` });
@@ -674,7 +676,7 @@
         [group.isZenFolder ? "convert-to-tab-group" : "convert-to-folder", group.isZenFolder ? "Convert to tab group" : "Convert to folder", () => !!leafTabs(group)?.length, () => convert(group)],
         ["new-subfolder", "New subfolder", () => !group.isZenFolder, () => {
           const tab = gBrowser.addTab(window.BROWSER_NEW_TAB_URL || "about:newtab", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), tabGroup: group });
-          if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
+          if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch (error) { warnOnce("adding the new tab to the folder", error); } }
           if (tab) { newSubfolder([tab], group); gBrowser.selectedTab = tab; }
         }],
       ];
@@ -1025,7 +1027,7 @@
           tab = gBrowser.addTab(page, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
             userContextId: ctx, tabGroup: group });
         } catch (error) { console.error("[Groupflow] Cannot open folder page:", error); return false; }
-        if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
+        if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch (error) { warnOnce("adding the folder page to the folder", error); } }
         if (tab && select) gBrowser.selectedTab = tab;
       }
       if (!tab) return false;
@@ -1233,7 +1235,7 @@
     if (box && group.parentElement !== box) box.insertBefore(group, box.children[Math.max(0, at)] ?? null);
     lockPlacement(group);
     group.dispatchEvent(new CustomEvent("TabGroupUpdate", { bubbles: true }));
-    try { gBrowser.tabGroupMenu?.openEditModal?.(group); } catch {}
+    try { gBrowser.tabGroupMenu?.openEditModal?.(group); } catch (error) { warnOnce("opening the group editor", error); }
     return group;
   }
   function moveToFolder(tabs, group) {
@@ -1369,7 +1371,7 @@
           if (tab.selected || tab.hasAttribute("pending")) continue;
           const discard = () => {
             if (retired || !tab.isConnected || tab.closing || tab.selected || tab.hasAttribute("pending")) return;
-            try { gBrowser.discardBrowser(tab, true); } catch {}
+            try { gBrowser.discardBrowser(tab, true); } catch (error) { warnOnce("unloading a folded tab", error); }
             soon();
           };
           if (typeof gBrowser.prepareDiscardBrowser !== "function") { discard(); continue; }

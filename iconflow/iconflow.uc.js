@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Iconflow] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zziconInstance";
   const previous = window[INSTANCE_KEY];
@@ -77,7 +79,7 @@
       if (tab.hasAttribute("zen-glance-tab") || !(tab.hasAttribute("zen-essential") || tab.getAttribute("zen-workspace-id") === ws)) continue;
       const src = tab.getAttribute("image");
       let host = "";
-      try { host = tab.linkedBrowser.currentURI.host; } catch {}
+      try { host = tab.linkedBrowser.currentURI.host; } catch (error) { if (error.name !== "NS_ERROR_FAILURE") warnOnce("reading a site name", error); }
       const key = host || src;
       if (!src || seen.has(key)) continue;
       seen.add(key);

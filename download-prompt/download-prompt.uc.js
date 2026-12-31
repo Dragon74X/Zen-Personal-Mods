@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Download Prompt] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzdlInstance";
   const previous = window[INSTANCE_KEY];
@@ -44,7 +46,7 @@
 
   function browserWindow(context) {
     let w = null;
-    try { w = context?.getInterface(Ci.nsIDOMWindow); } catch {}
+    try { w = context?.getInterface(Ci.nsIDOMWindow); } catch (error) { warnOnce("finding the window of the download", error); }
     try { if (w?.document?.documentElement?.getAttribute("windowtype") !== "navigator:browser") w = null; }
     catch { w = null; }
     try { return w || Services.wm.getMostRecentWindow("navigator:browser"); } catch { return w; }
@@ -67,7 +69,7 @@
         channel.QueryInterface(Ci.nsIHttpChannel);
         spec = channel.URI.spec;
         encoding = channel.getResponseHeader("Content-Encoding");
-      } catch {}
+      } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download response", error); }
       if (!spec) return;
       compressed.delete(spec);
       if (!encoding || encoding.trim().toLowerCase() === "identity") return;
@@ -124,7 +126,7 @@
       };
       const known = (bytes) => Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
       let oldSize = null, modified = 0;
-      try { oldSize = known(target.fileSize); modified = target.lastModifiedTime; } catch {}
+      try { oldSize = known(target.fileSize); modified = target.lastModifiedTime; } catch (error) { warnOnce("reading the existing file", error); }
       const newSize = known(incoming.bytes);
       card("zzdl-old", "Existing file", oldSize, modified > 0
         ? [`Modified ${new Date(modified).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`, age(modified)]
@@ -213,7 +215,7 @@
       const win = browserWindow(context);
       if (!win?.document) return false;
       let host = "", spec = "";
-      try { spec = launcher.source.spec; host = launcher.source.host; } catch {}
+      try { spec = launcher.source.spec; host = launcher.source.host; } catch (error) { if (error.name !== "NS_ERROR_FAILURE") warnOnce("reading the download address", error); }
       m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, {
         bytes: launcher.contentLength, host, compressed: compressed.has(spec),
       });
@@ -251,7 +253,7 @@
         return orig.apply(this, arguments);
       } catch (e) {
         console.error("[DownloadPrompt] the browser's own save handler threw:", e);
-        try { launcher?.saveDestinationAvailable(null); } catch {}
+        try { launcher?.saveDestinationAvailable(null); } catch (error) { warnOnce("cancelling the failed download", error); }
         return undefined;
       }
     };

@@ -68,10 +68,11 @@ const spansIn = text => {
 const masked = (text, spans = spansIn(text)) => spans.reduceRight((out, [start, end, kind]) => `${out.slice(0, start)}<${kind}>${out.slice(end)}`, text);
 
 const scanner = keep => {
-  const hits = new Map();
-  const hit = (kind, field, raw, context) => {
+  const hits = new Map(), refused = new Set();
+  const hit = (kind, field, raw, context, replaceable = true) => {
     const id = createHash("sha1").update([kind, field, raw].join("\0")).digest("hex").slice(0, 8);
     if (keep.has(id)) return true;
+    if (!replaceable) refused.add(id);
     hits.set(id, `${id} ${kind} in ${masked(field)}: ${context.trim().slice(0, 160)}`);
     return false;
   };
@@ -79,9 +80,9 @@ const scanner = keep => {
     const spans = spansIn(text).filter(([start, end, kind]) => !hit(kind, field, text, masked(text)));
     return masked(text, spans);
   };
-  const refuse = (kind, field, raw) => hit(kind, field, raw, masked(raw));
+  const refuse = (kind, field, raw) => hit(kind, field, raw, masked(raw), false);
   const name = (field, text) => { if (spansIn(text).length) refuse("name-not-replaceable", field, text); };
-  return { hits, clean, refuse, name };
+  return { hits, refused, clean, refuse, name };
 };
 
 const unreadable = /\.(zip|7z|rar|gz|tgz|xz|bz2|tar|png|jpe?g|gif|webp|bmp|ico|mp4|webm|pdf|docx|xlsx|etl|dmp|bin|exe|dll|xpi|jar)$/i;
@@ -172,7 +173,7 @@ const prepare = (dir, keep) => {
   const tip = renamed.get(commits.at(-1)) ?? git("rev-parse", ref);
   const title = scan.clean("pull request title", note.title);
   const body = cleanBody(scan, note.body);
-  const replacements = [...scan.hits.values()];
+  const replacements = [...scan.hits].filter(([id]) => !scan.refused.has(id)).map(([, line]) => line);
   const check = scanner(keep);
   const after = commits.map(commit => renamed.get(commit));
   collectLines(after, check);

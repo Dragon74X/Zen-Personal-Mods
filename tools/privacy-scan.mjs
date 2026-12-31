@@ -21,18 +21,20 @@ const kinds = { name: "name", user: "user name", pc: "PC name" };
 const allowedEmail = /@(users\.noreply\.github\.com|example\.(com|org|net))$|\.(invalid|test|example)$|^(noreply@(anthropic|github)\.com|git@github\.com)$/i;
 const placeholderUser = /^([<$%{[].*|you|me|user|username|claude|runner|public|default)$/i;
 const patterns = [
-  ["email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, match => !allowedEmail.test(match[0])],
+  ["email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, match => !allowedEmail.test(match[0]) && !/\.(js|mjs|jsm|css|json|png|svg)$/i.test(match[0])],
   ["IP address", /(?<![\w.])((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])/g, match => !/^127\.|^0\.0\.0\.0$/.test(match[0])],
   ["IP address", /(?<![\w:.])[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(?![\w:])/g, match => isIPv6(match[0]) && /\d/.test(match[0]) && match[0].split(":").filter(Boolean).length > 1],
   ["Steam ID", /(?<!\d)7656119\d{10}(?!\d)|STEAM_[0-5]:[01]:\d+/g, () => true],
   ["profile path", /(?:[A-Za-z]:(?:\\{1,2}|\/)Users(?:\\{1,2}|\/)|(?<![\w.-])\/(?:home|Users)\/|%2FUsers%2F)([^\\/\s"'`|:*?),;]+)/gi, match => !placeholderUser.test(match[1])],
 ];
 
+const svgPath = /(?<=["'])[Mm][-\d\s,.MmLlHhVvCcSsQqTtAaZz]*(?=["'\\])/g;
 const findings = [];
 const check = (place, raw) => {
   const text = raw.replaceAll("\0", "");
   for (const [kind, value] of values) if (literal(value).test(text)) findings.push([kinds[kind], place]);
-  for (const [kind, pattern, counts] of patterns) if ([...text.matchAll(pattern)].some(counts)) findings.push([kind, place]);
+  const plain = text.replace(svgPath, "");
+  for (const [kind, pattern, counts] of patterns) if ([...(kind === "IP address" ? plain : text).matchAll(pattern)].some(counts)) findings.push([kind, place]);
 };
 const report = () => {
   if (!findings.length) return;

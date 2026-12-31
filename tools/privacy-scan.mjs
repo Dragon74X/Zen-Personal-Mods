@@ -14,7 +14,8 @@ const readValues = () => {
   return values;
 };
 
-const values = readValues();
+let loaded;
+const values = () => loaded ??= readValues();
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const literal = value => new RegExp(`(?<![A-Za-z0-9])${escape(value)}(?![A-Za-z0-9])`, "gi");
 const kinds = { name: "name", user: "user name", pc: "PC name" };
@@ -32,14 +33,14 @@ const svgPath = /(?<=["'])[Mm][-\d\s,.MmLlHhVvCcSsQqTtAaZz]*(?=["'\\])/g;
 const findings = [];
 const check = (place, raw) => {
   const text = raw.replaceAll("\0", "");
-  for (const [kind, value] of values) if (literal(value).test(text)) findings.push([kinds[kind], place]);
+  for (const [kind, value] of values()) if (literal(value).test(text)) findings.push([kinds[kind], place]);
   const plain = text.replace(svgPath, "");
   for (const [kind, pattern, counts] of patterns) if ([...(kind === "IP address" ? plain : text).matchAll(pattern)].some(counts)) findings.push([kind, place]);
 };
 const report = () => {
   if (!findings.length) return;
   let output = [...new Set(findings.map(([kind, place]) => `${kind}: ${place}`))].join("\n");
-  for (const [kind, value] of values) output = output.replace(literal(value), `<${kinds[kind]}>`);
+  for (const [kind, value] of values()) output = output.replace(literal(value), `<${kinds[kind]}>`);
   stop(`private data found. Nothing was sent.\n${output}`);
 };
 
@@ -80,7 +81,7 @@ const gh = args => {
   const writes = args[0] === "api" && args.some(arg => /^(-f|-F|--field|--raw-field|--input|-X|--method)/.test(arg));
   let input;
   if (writes) {
-    const requestedBy = values.filter(([kind]) => kind === "name").map(([, value]) => new RegExp(`^_Requested by \\*\\*${escape(value)}\\*\\*( · \\[project thread\\]\\(https://claude\\.ai/\\S+\\))?_\\r?$`, "gm"));
+    const requestedBy = values().filter(([kind]) => kind === "name").map(([, value]) => new RegExp(`^_Requested by \\*\\*${escape(value)}\\*\\*( · \\[project thread\\]\\(https://claude\\.ai/\\S+\\))?_\\r?$`, "gm"));
     const checkText = (place, text) => check(place, requestedBy.reduce((rest, line) => rest.replace(line, ""), text));
     args.forEach((arg, i) => {
       checkText("GitHub request argument", arg.replace(/^(-f|-F|--field=|--raw-field=)?[\w[\]]+=/, ""));

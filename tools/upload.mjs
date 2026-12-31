@@ -156,10 +156,7 @@ const rewrite = (commits, replaced, scan) => {
   return renamed;
 };
 
-const cleanBody = (scan, body) => {
-  const requestedBy = values().filter(([kind]) => kind === "name").map(([, value]) => new RegExp(`^_Requested by \\*\\*${escape(value)}\\*\\*( · \\[project thread\\]\\(https://claude\\.ai/\\S+\\))?_\\r?$`));
-  return body.split("\n").map(line => requestedBy.some(allowed => allowed.test(line)) ? line : scan.clean("pull request text", line)).join("\n");
-};
+const cleanBody = (scan, body) => body.split("\n").map(line => scan.clean("pull request text", line)).join("\n");
 
 const prepare = (dir, keep) => {
   const note = JSON.parse(readFileSync(join(dir, "handin.json"), "utf8"));

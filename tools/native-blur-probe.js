@@ -44,7 +44,7 @@
   const onSelect = () => { if (fixture && !fixtures.has(w.gBrowser.selectedTab)) abort('selected tab changed'); };
   const onUnload = () => {
     abort('window closed');
-    try { if(worker?.isRunning)worker.kill(); } catch {}
+    try { if(worker?.isRunning)worker.kill(); } catch(e) { report.errors.push('Unload: '+String(e)); }
     for(const [key] of saved)try { restorePref(key); } catch(e) { report.errors.push('Unload: '+String(e)); }
   };
   const localFile = path => { const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile); file.initWithPath(path); return file; };

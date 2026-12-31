@@ -1,4 +1,7 @@
 const OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+
+const warned = new Set();
+const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Tab Router] ${what} failed:`, error); } };
 const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
 const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
 
@@ -43,7 +46,7 @@ function readMeta(doc) {
   for (const script of [...doc.querySelectorAll('script[type="application/ld+json"]')].slice(0, 12)) {
     const raw = script.textContent;
     if (!raw || raw.length > 200000) continue;
-    try { authorsFromJSON(JSON.parse(raw), authors, types); } catch {}
+    try { authorsFromJSON(JSON.parse(raw), authors, types); } catch (error) { if (!(error instanceof SyntaxError)) warnOnce("reading a page's author data", error); }
   }
   for (const el of [...doc.querySelectorAll('[itemprop~="author"], [itemprop~="creator"]')].slice(0, 4)) {
     const link = el.matches("a[href], link[href]") ? el : el.querySelector('[itemprop~="url"][href], [itemprop~="url"][content], a[href], link[href]');

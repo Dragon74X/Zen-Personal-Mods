@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Glassflow] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzglassInstance";
   const previous = window[INSTANCE_KEY];
@@ -414,7 +416,7 @@
       const data = JSON.parse(text);
       if (data?.values) data.values = Object.fromEntries(Object.entries(data.values).filter(([name]) => names.has(name)));
       pasted = savedAppearance(names, JSON.stringify(data));
-    } catch {}
+    } catch (error) { if (!(error instanceof SyntaxError)) warnOnce("reading the pasted appearance", error); }
     if (!pasted || !Object.keys(pasted.values).length || window[INSTANCE_KEY] !== instance) return false;
     await keepBefore();
     return applyAppearance(pasted);
@@ -831,7 +833,7 @@
     try { syncSubmenuDelay(); } catch (e) { console.error("[Glassflow] submenu delay failed:", e); }
     Services.prefs.addObserver(PREFIX + "menus.", delayObserver);
     Services.prefs.addObserver(PREFIX, prefVarObserver);
-    try { Services.ww.registerNotification(zenWindowWatcher); for (const win of openZenWindows()) dressZenWindow(win); } catch {}
+    try { Services.ww.registerNotification(zenWindowWatcher); for (const win of openZenWindows()) dressZenWindow(win); } catch (error) { warnOnce("styling other Zen windows", error); }
     try { syncOtherMods(); } catch (e) { console.error("[Glassflow] other mods failed:", e); }
     for (const branch of OTHER_WATCH) Services.prefs.addObserver(branch, otherModsObserver);
     try {
@@ -921,7 +923,7 @@
     const set = (name, v) => typeof v === "boolean" ? S.setBoolPref(name, v)
       : typeof v === "number" ? S.setIntPref(name, v) : S.setStringPref(name, v);
     let before = "{}", saved = {};
-    try { before = S.getStringPref(OTHER_SAVED, "{}"); saved = JSON.parse(before) || {}; } catch {}
+    try { before = S.getStringPref(OTHER_SAVED, "{}"); saved = JSON.parse(before) || {}; } catch (error) { warnOnce("reading the saved settings of other mods", error); }
     for (const [row, entries] of Object.entries(OTHER_MODS)) {
       const rowOn = S.getBoolPref(PREFIX + "other." + row, true);
       for (const [name, value, when] of entries) {
@@ -941,7 +943,7 @@
     const listed = new Set(Object.values(OTHER_MODS).flat().map(([name]) => name));
     for (const [name, was] of Object.entries(saved)) {
       if (listed.has(name)) continue;
-      try { if (get(name) === was.applied) was.had ? set(name, was.v) : S.clearUserPref(name); } catch {}
+      try { if (get(name) === was.applied) was.had ? set(name, was.v) : S.clearUserPref(name); } catch (error) { warnOnce("restoring a setting of another mod", error); }
       delete saved[name];
     }
     const after = JSON.stringify(saved);
@@ -954,7 +956,7 @@
   function syncSubmenuDelay(release = false) {
     const S = Services.prefs;
     let was = null;
-    try { was = JSON.parse(S.getStringPref(DELAY_SAVED, "null")); } catch {}
+    try { was = JSON.parse(S.getStringPref(DELAY_SAVED, "null")); } catch (error) { warnOnce("reading the saved submenu delay", error); }
     const want = release ? 0 : S.getIntPref(PREFIX + "menus.submenu-delay", 200);
     const now = S.prefHasUserValue(DELAY) ? S.getIntPref(DELAY, 0) : null;
     if (want > 0) {

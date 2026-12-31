@@ -7,6 +7,9 @@ const FAST_FRAMES_BEFORE_UPGRADE = 30;
 const SAFETY_TICK_MS = 500;
 const CAPTION_TICK_MS = 50;
 
+const warned = new Set();
+const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Mediaflow] ${what} failed:`, error); } };
+
 export class ZzMediaflowParent extends JSWindowActorParent {
   async receiveMessage(msg) {
     if (this.manager && this.browsingContext.currentWindowGlobal && this.manager !== this.browsingContext.currentWindowGlobal) return;
@@ -33,7 +36,7 @@ export class ZzMediaflowParent extends JSWindowActorParent {
               this._setMaxDimension(maxDimension);
             },
             control: (action, value) => {
-              try { this.sendAsyncMessage("ZenPiP:Control", { action, value }); } catch (_) {}
+              try { this.sendAsyncMessage("ZenPiP:Control", { action, value }); } catch (error) { warnOnce("sending a video control", error); }
             },
             win,
           });
@@ -129,7 +132,7 @@ export class ZzMediaflowParent extends JSWindowActorParent {
         captionMode: this._captionMode,
         captionsActive: this._captionsActive,
       });
-    } catch (_) {}
+    } catch (error) { warnOnce("sending the processing state", error); }
     if (this._captionsActive) {
       this._startCaptionClock();
     } else {
@@ -244,7 +247,7 @@ export class ZzMediaflowParent extends JSWindowActorParent {
       if (!this._captionsActive) return;
       try {
         this.sendAsyncMessage("ZenPiP:CaptionTick", {});
-      } catch (_) {}
+      } catch (error) { warnOnce("sending the caption clock", error); }
     };
     tick();
     this._captionWin = win;

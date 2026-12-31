@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Glassflow Library] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzlibInstance";
   const previous = window[INSTANCE_KEY];
@@ -376,7 +378,7 @@
         return;
       }
       for (const name of SECTIONS) {
-        try { load(`moz-src:///zen/library/sections/ZenLibrary${name}Section.mjs`); } catch {}
+        try { load(`moz-src:///zen/library/sections/ZenLibrary${name}Section.mjs`); } catch (error) { warnOnce("loading a Library section", error); }
       }
       preload = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
       Object.assign(preload, { rel: "preload", as: "style", href: "chrome://browser/content/zen-styles/zen-library.css" });
@@ -419,7 +421,7 @@
     window.removeEventListener("TabAttrModified", warmReady, true);
     if (warmIdle) window.cancelIdleCallback(warmIdle);
     preload?.remove();
-    try { data?.removeView(view); } catch {}
+    try { data?.removeView(view); } catch (error) { warnOnce("removing the downloads view", error); }
     for (const row of document.querySelectorAll(`#zen-library-download-list > .${EXTRA}`)) row.remove();
     const list = document.getElementById("zen-library-download-list");
     if (measured && list) measure(list, true);

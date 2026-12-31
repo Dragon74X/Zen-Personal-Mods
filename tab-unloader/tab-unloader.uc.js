@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Tab Unloader] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzunloadInstance";
   const previous = window[INSTANCE_KEY];
@@ -270,7 +272,7 @@
     };
     const set = (name, v) => typeof v === "boolean" ? S.setBoolPref(name, v) : S.setStringPref(name, v);
     let saved = {};
-    try { saved = JSON.parse(S.getStringPref(ARC_SAVED, "{}")) || {}; } catch {}
+    try { saved = JSON.parse(S.getStringPref(ARC_SAVED, "{}")) || {}; } catch (error) { warnOnce("reading the saved Arc settings", error); }
     for (const [name, value] of ARC) {
       const now = get(name), was = saved[name];
       try {

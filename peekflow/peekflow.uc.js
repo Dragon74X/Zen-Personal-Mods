@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Peekflow] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzpeekInstance";
   try { window[INSTANCE_KEY]?.retire?.(); } catch {}
@@ -40,7 +42,7 @@
         }
         S.setBoolPref(pref, wanted);
         S.setBoolPref(applied, wanted);
-      } catch {}
+      } catch (error) { warnOnce("writing the Firefox preview setting", error); }
     }
   }
 
@@ -132,7 +134,7 @@
 
   const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView", VIEW_EXTS = [".webp", ".jpg"];
   const SAVED_EXTS = [...VIEW_EXTS, ".json"];
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.8.0", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.8.1", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -272,11 +274,11 @@
           links = cleanLinks(page?.links); items = cleanItems(page?.items);
           origin = typeof page?.origin === "string" ? page.origin.slice(0, 300) : "";
           policy = typeof page?.policy === "string" ? page.policy.slice(0, 40) : "";
-        } catch {}
+        } catch (error) { if (error.name !== "NotFoundError") warnOnce("reading saved preview details", error); }
         const view = { blob: new Blob([bytes], { type: alpha ? "image/webp" : "image/jpeg" }), at: info.lastModified || 0, alpha, links, items, origin, policy };
         if (!views.has(tab)) { views.set(tab, view); trimViews(); }
         return view;
-      } catch {}
+      } catch (error) { if (error.name !== "NotFoundError") warnOnce("reading a saved preview picture", error); }
     }
     return null;
   }
@@ -352,7 +354,7 @@
     try { names = await IOUtils.getChildren(viewDir()); } catch { return; }
     for (const path of names) {
       const id = PathUtils.filename(path).replace(/\.(jpg|webp|json|tmp)$/, "").replace(/\.json$/, "");
-      if (!ids.has(id)) try { await IOUtils.remove(path); } catch {}
+      if (!ids.has(id)) try { await IOUtils.remove(path); } catch (error) { warnOnce("removing an old preview picture", error); }
     }
   }
 
@@ -391,7 +393,7 @@
       tab.setAttribute(VISUAL, "true");
     }
     markAway();
-    try { const strip = tab.closest("arrowscrollbox"); if (strip?.overflowing) strip.ensureElementIsVisible(tab); } catch {}
+    try { const strip = tab.closest("arrowscrollbox"); if (strip?.overflowing) strip.ensureElementIsVisible(tab); } catch (error) { warnOnce("scrolling to the previewed tab", error); }
     announce(tab, true);
   }
   function unmarkList() {
@@ -662,8 +664,8 @@
     timer = setTimeout(check, 15000);
   }
   function prepareNavigation(tab) {
-    try { if (!tab.linkedPanel) (gBrowser.insertBrowser || gBrowser._insertBrowser)?.call(gBrowser, tab); } catch {}
-    try { const history = tab.linkedBrowser.browsingContext.sessionHistory; history.getEntryAtIndex(history.index).hasUserInteraction = true; } catch {}
+    try { if (!tab.linkedPanel) (gBrowser.insertBrowser || gBrowser._insertBrowser)?.call(gBrowser, tab); } catch (error) { warnOnce("preparing the tab", error); }
+    try { const history = tab.linkedBrowser.browsingContext.sessionHistory; if (history.index !== -1) history.getEntryAtIndex(history.index).hasUserInteraction = true; } catch (error) { warnOnce("marking the tab history", error); }
   }
   function drawn(event) {
     const tab = preview?.tab;
@@ -730,14 +732,14 @@
     if (href === overHref) return;
     overHref = href;
     preview.el.toggleAttribute("zzpeek-over-link", !!href);
-    try { window.XULBrowserWindow?.setOverLink(href); } catch {}
+    try { window.XULBrowserWindow?.setOverLink(href); } catch (error) { warnOnce("showing the link address", error); }
   }
   function leftLinks() {
     if (preview) preview.el.style.cursor = "";
     if (!overHref) return;
     overHref = "";
     preview?.el.removeAttribute("zzpeek-over-link");
-    try { window.XULBrowserWindow?.setOverLink(""); } catch {}
+    try { window.XULBrowserWindow?.setOverLink(""); } catch (error) { warnOnce("clearing the link address", error); }
   }
   const referrerFor = (page, policy) => {
     try { return new (Components.Constructor("@mozilla.org/referrer-info;1", "nsIReferrerInfo", "init"))(policy ?? Ci.nsIReferrerInfo.EMPTY, true, page); } catch { return null; }
@@ -804,7 +806,7 @@
     if (group) options.tabGroup = group;
     let added = null;
     try { added = gBrowser.addTab(href, options); } catch (e) { console.warn("[Peekflow] cannot open link:", e); return; }
-    if (added && !added.openerTab) { try { added.openerTab = tab; } catch {} }
+    if (added && !added.openerTab) { try { added.openerTab = tab; } catch (error) { warnOnce("setting the parent of the new tab", error); } }
     if (added && !background) gBrowser.selectedTab = added;
   }
   const MODIFIERS = event => (event.ctrlKey ? 2 : 0) | (event.metaKey ? 8 : 0);
@@ -913,7 +915,7 @@
   function adopt() {
     if (tabPanel || !bool("show", true)) return;
     const strip = gBrowser.tabContainer;
-    try { strip.ensureTabPreviewPanelLoaded?.(); } catch {}
+    try { strip.ensureTabPreviewPanelLoaded?.(); } catch (error) { warnOnce("loading Zen's preview panel", error); }
     tabPanel = strip.previewPanel?.tabPanel ?? null;
     panel = document.getElementById("tab-preview-panel");
     if (!tabPanel || !panel) { tabPanel = null; return; }

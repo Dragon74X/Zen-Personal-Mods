@@ -4,6 +4,9 @@ const DETACHED_STOP_EVENTS = ["pause", "ended", "emptied"];
 
 const isYouTubeHost = host => /(?:^|\.)youtube(?:-nocookie)?\.com$/.test(host);
 
+const warned = new Set();
+const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Mediaflow] ${what} failed:`, error); } };
+
 export class ZzMediaflowChild extends JSWindowActorChild {
   actorCreated() {
     this._processingActive = false;
@@ -428,7 +431,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
               key: `loaded|${baseUrl}`,
             };
           }
-        } catch (_) {}
+        } catch (error) { warnOnce("reading a caption address", error); }
       }
 
       const pageWindow = win.wrappedJSObject || win;
@@ -437,11 +440,11 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       let playerResponse = null;
       try {
         playerResponse = player?.getPlayerResponse?.() || null;
-      } catch (_) {}
+      } catch (error) { warnOnce("reading the YouTube player response", error); }
       let globalResponse = null;
       try {
         globalResponse = pageWindow.ytInitialPlayerResponse || null;
-      } catch (_) {}
+      } catch (error) { warnOnce("reading the YouTube page data", error); }
       const response = [playerResponse, globalResponse].find(candidate =>
         candidate?.captions?.playerCaptionsTracklistRenderer
           ?.captionTracks?.length,
@@ -454,7 +457,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       let current = null;
       try {
         current = player?.getOption?.("captions", "track") || null;
-      } catch (_) {}
+      } catch (error) { warnOnce("reading the current caption track", error); }
 
       if (current) {
         selected = tracks.find(track =>
@@ -638,7 +641,8 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       if (serial !== this._captionLoadSerial || video !== this._video) return;
       this._captionCues = cues;
       this._updateCaptionFromClock();
-    } catch (_) {
+    } catch (error) {
+      warnOnce("loading captions", error);
     }
   }
 
@@ -703,7 +707,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     this._lastCaptionText = text;
     try {
       this.sendAsyncMessage("ZenPiP:Caption", { text });
-    } catch (_) {}
+    } catch (error) { warnOnce("sending a caption", error); }
   }
 
   _stopCaptionTracking(clear = true) {
@@ -796,7 +800,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
         paused: video.paused,
       }, [img.data.buffer]);
       this._sentAt = video.seeking ? undefined : video.currentTime;
-    } catch (_) {}
+    } catch (error) { warnOnce("sending a video frame", error); }
   }
 
   _sendPlaybackState() {
@@ -814,7 +818,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     this._teardown();
     try {
       this.sendAsyncMessage("ZenPiP:VideoStopped", { reason });
-    } catch (e) {}
+    } catch (error) { warnOnce("reporting that the video stopped", error); }
   }
 
   _teardown() {

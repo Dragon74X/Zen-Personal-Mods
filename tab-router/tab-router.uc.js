@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Tab Router] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzrouterInstance";
   const previous = window[INSTANCE_KEY];
@@ -487,12 +489,12 @@
       done = true;
       clock.clearTimeout(timer);
       shared.delete(key);
-      try { channel.cancel(NS_BINDING_ABORTED); } catch {}
+      try { channel.cancel(NS_BINDING_ABORTED); } catch (error) { warnOnce("cancelling a request", error); }
     };
     entry.cancel = cancel;
     requests.add(unsubscribe); shared.set(key, entry);
     timer = clock.setTimeout(() => {
-      try { channel.cancel(NS_BINDING_ABORTED); } catch {}
+      try { channel.cancel(NS_BINDING_ABORTED); } catch (error) { warnOnce("cancelling a request", error); }
       note(`gave up on ${url.slice(0, 60)} after ${FETCH_TIMEOUT_MS / 1000}s`);
       finish(null);
     }, FETCH_TIMEOUT_MS);
@@ -506,11 +508,11 @@
           body += NetUtil.readInputStreamToString(stream, Math.min(count, maxBytes - body.length));
           if (body.length === maxBytes) {
             finish(body);
-            try { channel.cancel(NS_BINDING_ABORTED); } catch {}
+            try { channel.cancel(NS_BINDING_ABORTED); } catch (error) { warnOnce("cancelling a request", error); }
           }
         } catch {
           finish(null);
-          try { channel.cancel(NS_BINDING_ABORTED); } catch {}
+          try { channel.cancel(NS_BINDING_ABORTED); } catch (error) { warnOnce("cancelling a request", error); }
         }
       },
       onStopRequest(_request, status) {
@@ -518,7 +520,7 @@
       },
     }); } catch (error) {
       finish(null);
-      try { channel.cancel(NS_BINDING_ABORTED); } catch {}
+      try { channel.cancel(NS_BINDING_ABORTED); } catch (error) { warnOnce("cancelling a request", error); }
     }
   }
   const utf8 = (bytes) => new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0)));
@@ -556,11 +558,11 @@
     try {
       fetchAnon(OEMBED + encodeURIComponent(`https://www.youtube.com/watch?v=${id}`), ctx, body => {
         let record = null;
-        try {
+        if (body !== null) try {
           const j = JSON.parse(utf8(body)), label = String(j.author_name || "").trim();
           const key = channelKey(j.author_url);
           if (key && label && label.length <= 80) record = { key, label };
-        } catch {}
+        } catch (error) { if (!(error instanceof SyntaxError)) warnOnce("reading a channel name", error); }
         done(record);
       });
     } catch (e) { note(`oembed setup failed for ${id}: ${e}`); done(null); }
@@ -650,7 +652,7 @@
     const spec = tab.linkedBrowser?.currentURI?.spec, mark = `${spec}\n${tab.label}`;
     if (!/^https?:/i.test(spec || "") || metaAsked.get(tab) === mark) return;
     let actor = null;
-    try { actor = tab.linkedBrowser.browsingContext?.currentWindowGlobal?.getActor("ZzRouterLinks"); } catch {}
+    try { actor = tab.linkedBrowser.browsingContext?.currentWindowGlobal?.getActor("ZzRouterLinks"); } catch (error) { warnOnce("reaching the page for its details", error); }
     if (!actor) return;
     metaAsked.set(tab, mark);
     actor.sendQuery("ZzRouter:Meta").then(meta => {
@@ -725,16 +727,16 @@
           if (sameSite(href, spec)) fetchAnon(href, ctx, body => {
             if (retired) return;
             let profile = null, name = null;
-            try {
+            if (body !== null) try {
               const j = JSON.parse(utf8(body)), url = new URL(String(j.author_url || ""), spec).href;
               profile = sameSite(url, spec) && profileOf(url); name = creatorName(String(j.author_name || ""), site);
-            } catch {}
+            } catch (error) { if (!(error instanceof SyntaxError)) warnOnce("reading a creator name", error); }
             if (!profile || !name) { noteFail(slot); return; }
             rememberCreator(ctx, "page:" + page, { key: profile.key, label: name });
             if (!creatorMap().has(scoped(profile.key, ctx))) rememberCreator(ctx, profile.key, { key: profile.key, label: name });
             saveCreators(); targetGen++; queueRoute(tab, "creator");
           }, 64 * 1024);
-        } catch {}
+        } catch (error) { warnOnce("asking for a creator name", error); }
       }
     }
     if (changed) { saveCreators(); targetGen++; queueRoute(tab, "creator"); }
@@ -869,7 +871,7 @@
       const saved = JSON.parse(window.SessionStore.getCustomTabValue(tab, NEXUS_CONTEXT) || "null");
       if (saved && nexusURLFrom(saved.game)?.game === saved.game &&
           saved.ctx === contextOf(tab) && saved.ws === wsOf(tab)) value = saved;
-    } catch {}
+    } catch (error) { warnOnce("reading the saved Nexus game of a tab", error); }
     nexusContext.set(tab, value);
     return value;
   }
@@ -935,14 +937,14 @@
     const done = body => {
       if (request.epoch !== lookupEpoch) return;
       let record = null;
-      try {
+      if (body !== null) try {
         const game = JSON.parse(utf8(body))?.data?.game;
         if (String(game?.id) === id && /^[a-z0-9][a-z0-9-]*$/.test(game.domainName) &&
             typeof game.name === "string" && game.name.trim() && game.name.length <= 160) {
           record = { key: `https://www.nexusmods.com/games/${game.domainName}`, label: game.name, gameId: id };
           creatorMap().set(scoped(record.key, ctx), record); saveCreators(); targetGen++;
         }
-      } catch {}
+      } catch (error) { if (!(error instanceof SyntaxError)) warnOnce("reading a Nexus game name", error); }
       if (!record) noteFail(slot);
       finishLookup(slot, request);
     };
@@ -1148,7 +1150,8 @@
     const host = hostOf(tab) || "";
     if (/(^|\.)nexusmods\.com$/.test(host)) {
       let path = "";
-      try { path = new URL(tabURL(tab)).pathname; } catch {}
+      const url = tabURL(tab);
+        if (URL.canParse(url)) path = new URL(url).pathname;
       return /\/mods\/\d+|\/collections\//.test(path) ? "nexus" : null;
     }
     return /^video/i.test(bounded(meta?.ogType, 60)) ? "video" : "page";
@@ -1204,7 +1207,7 @@
     const spec = tab.linkedBrowser?.currentURI?.spec, mark = `${spec}\n${tab.label}`;
     if (!/^https?:/i.test(spec || "") || coverAsked.get(tab) === mark) return;
     let actor = null;
-    try { actor = tab.linkedBrowser.browsingContext?.currentWindowGlobal?.getActor("ZzRouterLinks"); } catch {}
+    try { actor = tab.linkedBrowser.browsingContext?.currentWindowGlobal?.getActor("ZzRouterLinks"); } catch (error) { warnOnce("reaching the page for its cover", error); }
     if (!actor) return;
     coverAsked.set(tab, mark);
     actor.sendQuery("ZzRouter:Meta").then(meta => {
@@ -1733,10 +1736,10 @@
     if (provenance) saveNexus(fresh, { ...provenance, ctx: wantCtx, ws: targetWs || wsOf(tab) });
     try {
       if (targetWs) window.gZenWorkspaces.moveTabToWorkspace(fresh, targetWs);
-    } catch {}
-    try { gBrowser.removeTab(tab); } catch {}
+    } catch (error) { warnOnce("moving the tab to its workspace", error); }
+    try { gBrowser.removeTab(tab); } catch (error) { warnOnce("closing the replaced tab", error); }
     if (tab.isConnected && !tab.closing) {
-      try { gBrowser.removeTab(fresh); } catch {}
+      try { gBrowser.removeTab(fresh); } catch (error) { warnOnce("closing the unused tab", error); }
       return tab;
     }
     if (wasSelected) gBrowser.selectedTab = fresh;
@@ -1773,8 +1776,8 @@
     if (retired) return;
     const hosts = new Map();
     for (const tab of allTabs()) {
-      let host = null;
-      try { host = new URL(tabURL(tab)).hostname.toLowerCase(); } catch {}
+      const url = tabURL(tab);
+      const host = URL.canParse(url) ? new URL(url).hostname.toLowerCase() : null;
       if (!host) continue;
       for (const g of ancestorsOf(tab)) { if (!hosts.has(g)) hosts.set(g, new Set()); hosts.get(g).add(host); }
     }
@@ -2091,7 +2094,7 @@
     }
   }
 
-  const LINKS_VERSION = "1.47.0", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
+  const LINKS_VERSION = "1.51.1", OPEN_PAGES = "zzrouter:open-pages", PAGE_TABS = "zzrouter:page-tabs";
   const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi)$/i;
   const YOUTUBE_NOISE = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|si|ref_src|_hsenc|_hsmi|t|start|feature|pp)$/i;
   const pageKeys = new Map();
@@ -2650,7 +2653,7 @@
     const ws = group.closest("zen-workspace")?.id || group.getAttribute("zen-workspace-id");
     let tab = switchOn() ? openTabFor(ctx, key, null, t => !t.hasAttribute("zen-essential")) : null;
     if (tab && !tab.group && !tab.pinned && (!ws || tab.getAttribute("zen-workspace-id") === ws)) {
-      try { group.addTabs([tab]); } catch {}
+      try { group.addTabs([tab]); } catch (error) { warnOnce("moving the folder page tab", error); }
     }
     if (!tab) {
       allowCopy(ctx, key);
@@ -2658,7 +2661,7 @@
         tab = gBrowser.addTab(url, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
           userContextId: ctx, tabGroup: group, skipRoute: true });
       } catch (e) { note(`folder page failed: ${e}`); return null; }
-      if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch {} }
+      if (tab && tab.group !== group) { try { group.addTabs([tab]); } catch (error) { warnOnce("adding the folder page tab", error); } }
     }
     if (tab && select) switchTo(tab);
     return tab;
@@ -2687,7 +2690,7 @@
       const { ClickHandlerParent } = ChromeUtils.importESModule("resource:///actors/ClickHandlerParent.sys.mjs");
       const proto = ClickHandlerParent.prototype, original = proto.contentAreaClick?.[CLICK_MARK];
       if (original) proto.contentAreaClick = original;
-    } catch {}
+    } catch (error) { warnOnce("restoring Zen's link click handling", error); }
   }
   const SWITCH_MARK = Symbol.for("zzrouter.switchToTabHavingURI");
   const loadingHelper = () => ChromeUtils.importESModule("resource:///modules/URILoadingHelper.sys.mjs").URILoadingHelper;
@@ -2710,7 +2713,7 @@
     try {
       const helper = loadingHelper(), original = helper.switchToTabHavingURI?.[SWITCH_MARK];
       if (original) helper.switchToTabHavingURI = original;
-    } catch {}
+    } catch (error) { warnOnce("restoring Zen's tab switching", error); }
   }
   const workspaces = window.gZenWorkspaces, nativeSwitchIfNeeded = workspaces?.switchIfNeeded;
   function switchIfNeeded(browser) {
@@ -2964,7 +2967,7 @@
     const text = lines.join("\n");
     if (copy) {
       console.log("--- suggested rules ---\n" + text);
-      try { Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text); } catch {}
+      try { Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text); } catch (error) { warnOnce("copying to the clipboard", error); }
     }
     return text;
   }
@@ -3353,7 +3356,7 @@
           Cc["@mozilla.org/widget/clipboardhelper;1"]
             .getService(Ci.nsIClipboardHelper).copyString(text);
           console.log("(copied to clipboard)");
-        } catch {}
+        } catch (error) { warnOnce("copying to the clipboard", error); }
         return text;
       },
 
@@ -3374,7 +3377,7 @@
           Cc["@mozilla.org/widget/clipboardhelper;1"]
             .getService(Ci.nsIClipboardHelper).copyString(text);
           console.log("(copied to clipboard)");
-        } catch {}
+        } catch (error) { warnOnce("copying to the clipboard", error); }
         return text;
       },
 
@@ -3437,7 +3440,7 @@
           Cc["@mozilla.org/widget/clipboardhelper;1"]
             .getService(Ci.nsIClipboardHelper).copyString(text);
           console.log("(copied to clipboard)");
-        } catch {}
+        } catch (error) { warnOnce("copying to the clipboard", error); }
         return r;
       },
       applyOrder,
@@ -3505,7 +3508,7 @@
           Cc["@mozilla.org/widget/clipboardhelper;1"]
             .getService(Ci.nsIClipboardHelper).copyString(text);
           console.log("(copied to clipboard)");
-        } catch {}
+        } catch (error) { warnOnce("copying to the clipboard", error); }
         return r;
       },
     };

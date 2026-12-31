@@ -6,6 +6,8 @@
 
 (() => {
   "use strict";
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Zen Turbo] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzturboInstance";
   const previous = window[INSTANCE_KEY];
@@ -235,7 +237,7 @@
       const tab = gBrowser.selectedTab, page = tab?.linkedBrowser?.currentURI;
       if (scope === 1) {
         let same = false;
-        try { same = !!page && Services.eTLD.getBaseDomain(page) === Services.eTLD.getBaseDomain(uri); } catch {}
+        try { same = !!page && Services.eTLD.getBaseDomain(page) === Services.eTLD.getBaseDomain(uri); } catch (error) { if (!["NS_ERROR_FAILURE", "NS_ERROR_HOST_IS_IP_ADDRESS", "NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS"].includes(error.name)) warnOnce("comparing site addresses", error); }
         if (!same) return;
       }
       warm(uri, parseInt(tab?.getAttribute?.("usercontextid") || "0", 10) || 0);
@@ -289,10 +291,10 @@
       let url = "";
       try { url = t.linkedBrowser?.currentURI?.spec || ""; } catch {}
       if ((!url || url === "about:blank") && t.hasAttribute("pending")) {
-        try { const state = JSON.parse(SessionStore.getTabState(t)); url = state.entries?.[(state.index || state.entries.length) - 1]?.url || ""; } catch {}
+        try { const state = JSON.parse(SessionStore.getTabState(t)); url = state.entries?.[(state.index || state.entries.length) - 1]?.url || ""; } catch (error) { warnOnce("reading the state of an unloaded tab", error); }
       }
       let uri = null;
-      try { uri = Services.io.newURI(url); } catch {}
+      try { if (url) uri = Services.io.newURI(url); } catch (error) { warnOnce("reading a tab address", error); }
       if (uri?.scheme !== "https") continue;
       const ctx = parseInt(t.getAttribute("usercontextid") || "0", 10) || 0, key = uri.prePath + "|" + ctx;
       if (seen.has(key)) continue;
@@ -504,7 +506,7 @@
         if (typeof value === "boolean") S.setBoolPref(name, value);
         else if (typeof value === "number") S.setIntPref(name, value);
         else if (typeof value === "string") S.setStringPref(name, value);
-      } catch {}
+      } catch (error) { warnOnce("writing a default setting", error); }
     }
   }
 

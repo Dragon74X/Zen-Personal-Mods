@@ -294,12 +294,12 @@
     });
   }
 
-  function warnKept(win, path, kept) {
+  function warnKept(win, path, kept, reason = "could not be replaced") {
     const box = win.gNotificationBox;
     const name = PathUtils.filename(path);
-    note(`${name} could not be replaced -> saved as ${PathUtils.filename(kept)}`);
+    note(`${name} ${reason} -> saved as ${PathUtils.filename(kept)}`);
     box.appendNotification("zzdl-kept", {
-      label: `"${name}" could not be replaced. The new download was saved as "${PathUtils.filename(kept)}". The old file is unchanged.`,
+      label: `"${name}" ${reason}. The new download was saved as "${PathUtils.filename(kept)}". The old file is unchanged.`,
       priority: box.PRIORITY_WARNING_HIGH,
     }, []).catch((error) => warnOnce("showing that the file was not replaced", error));
   }
@@ -383,35 +383,37 @@
         compressed: compressed.has(source.spec), path: tempFile?.path,
       });
     }
+    const discard = async (download) => {
+      const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+      await (await Downloads.getList(Downloads.ALL)).remove(download);
+      await IOUtils.remove(download.target.path);
+    };
     transfer._promiseDownload.then((download) => {
-      const launch = download.launch;
-      download.launch = async function (...options) {
-        delete this.launch;
+      const succeed = download._succeed;
+      if (typeof succeed !== "function") throw new Error("Download._succeed is missing");
+      download._succeed = async function () {
         const answer = await choice;
         note(`${original.leafName} is taken -> ${NAMES[answer]}`);
-        if (answer === REPLACE) {
+        if (answer === CANCEL) return discard(this);
+        if (answer === REPLACE && this.hasProgress && this.target.size < this.totalBytes) {
+          warnKept(win, original.path, this.target.path, "was not replaced because the new download is incomplete");
+        } else if (answer === REPLACE) {
           try {
             await IOUtils.move(this.target.path, original.path);
             this.target.path = original.path;
             await this.refresh();
+            this._notifyChange();
           } catch (error) {
             warnOnce("replacing the file", error);
             warnKept(win, original.path, this.target.path);
           }
-        } else if (answer === CANCEL) {
-          const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
-          await (await Downloads.getList(Downloads.ALL)).remove(this);
-          await IOUtils.remove(this.target.path);
-          return undefined;
         }
-        return launch.apply(this, options);
+        return succeed.apply(this);
       };
       choice.then(async (answer) => {
         if (answer !== CANCEL || download.stopped) return;
         await download.finalize(true);
-        const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
-        await (await Downloads.getList(Downloads.ALL)).remove(download);
-        await IOUtils.remove(download.target.path);
+        await discard(download);
       }).catch((error) => warnOnce("cancelling the download", error));
     }).catch((error) => warnOnce("following the download", error));
   }

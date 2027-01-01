@@ -3,12 +3,12 @@
   "name": "Tab Unloader",
   "description": "Time-based tab unloading with per-category exclusions. Unloads, never closes.",
   "author": "Dragon74X",
-  "version": "1.19.3",
-  "updatedAt": "2027-01-01T00:35:00Z",
+  "version": "1.20.0",
+  "updatedAt": "2027-01-01T04:30:00Z",
   "homepage": "https://github.com/Dragon74X/Zen-Personal-Mods/tree/main/tab-unloader",
   "readme": "https://raw.githubusercontent.com/Dragon74X/Zen-Personal-Mods/main/tab-unloader/README.md",
   "style": {
-    "chrome": "",
+    "chrome": "userChrome.css",
     "content": "userContent.css"
   },
   "scripts": {

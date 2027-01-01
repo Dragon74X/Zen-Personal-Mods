@@ -88,6 +88,8 @@ def check(m, root, sine, profile, output, restarted=False):
       dialog.close();
       set('zzglass.ui.page','colour');set('zzglass.color.source',0);set('zzglass.color.fallback',1);
       result.customFallback=visible('zzglass.color.custom');result.sharedSecondColour=visible('zzglass.color.secondary');
+      const hiddenUntilAdvanced=!visible('zzpeek.gap');for(const mod of ['zzglass','zzgroup','zzrouter','zzpeek'])set(mod+'.ui.advanced',true);
+      result.advancedReveals=hiddenUntilAdvanced;
       set('zzglass.ui.page','tabs');set('zzglass.ui.tab-state','selected');set('zzglass.selected.enabled',true);
       set('zzglass.selected.end-mode',2);result.endTint2=visible('zzglass.selected.end-tint');
       set('zzglass.selected.end-mode',3);result.endTint3=!visible('zzglass.selected.end-tint');

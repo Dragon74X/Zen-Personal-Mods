@@ -100,7 +100,7 @@
   const PICTURES = { apng: "image/apng", avif: "image/avif", bmp: "image/bmp", gif: "image/gif", ico: "image/x-icon",
     jfif: "image/jpeg", jpeg: "image/jpeg", jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp" };
   const VIDEOS = { m4v: "video/mp4", mkv: "video/x-matroska", mov: "video/mp4", mp4: "video/mp4", ogv: "video/ogg", webm: "video/webm" };
-  const previewLimit = () => prefNum(P + "preview.max-mb", 200) * 1048576;
+  const previewLimit = () => prefNum(P + "preview.max-mb", 1000000) * 1048576;
 
   function extension(name) {
     return /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
@@ -144,7 +144,6 @@
   }
 
   function previews(win, slots) {
-    const reads = new Set();
     const browsers = new Set();
     let stopped = false;
     const show = async (slot) => {
@@ -152,10 +151,7 @@
       const stable = !slot.growing || size === slot.seen;
       slot.seen = size;
       if (!stable || size === slot.shown || size === 0 || size > previewLimit() || stopped) return;
-      const read = IOUtils.read(slot.path);
-      reads.add(read);
-      let bytes;
-      try { bytes = await read; } finally { reads.delete(read); }
+      const file = await win.File.createFromFileName(slot.path, { type: slot.type });
       if (stopped) return;
       slot.shown = size;
       const browser = sandbox(win);
@@ -164,7 +160,7 @@
       let drawn;
       try {
         drawn = await browser.browsingContext.currentWindowGlobal.getActor(ACTOR).sendQuery("draw", {
-          blob: new win.Blob([bytes], { type: slot.type }),
+          blob: file,
           width: Math.round(slot.view.clientWidth * scale),
           height: Math.round(slot.view.clientHeight * scale),
         });
@@ -184,18 +180,21 @@
     const update = async (slot) => {
       if (slot.busy) return;
       slot.busy = true;
-      try { await show(slot); }
+      try { await (slot.running = show(slot)); }
       catch (error) { if (!stopped && error.name !== "NotFoundError") warnOnce("drawing a preview", error); }
       finally { slot.busy = false; }
     };
     for (const slot of slots) update(slot);
     const growing = slots.filter((slot) => slot.growing);
     const timer = growing.length ? win.setInterval(() => growing.forEach(update), 300) : null;
-    return async () => {
+    return async (replacing) => {
       stopped = true;
       if (timer !== null) win.clearInterval(timer);
+      if (replacing) {
+        const reading = slots.filter((slot) => !slot.growing && slot.running).map((slot) => slot.running.catch(() => {}));
+        await Promise.race([Promise.all(reading), new Promise((resolve) => win.setTimeout(resolve, 5000))]);
+      }
       for (const browser of browsers) browser.remove();
-      await Promise.allSettled(reads);
     };
   }
 
@@ -267,7 +266,7 @@
         try { host.close(); } catch {}
         try { host.remove(); } catch {}
         if (win[QUESTION] === finish) delete win[QUESTION];
-        release().then(() => resolve(choice));
+        release(choice === REPLACE).then(() => resolve(choice));
       };
       host.addEventListener("cancel", (e) => {
         e.preventDefault();

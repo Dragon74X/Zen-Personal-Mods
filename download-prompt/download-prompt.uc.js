@@ -304,7 +304,7 @@
     }, []).catch((error) => warnOnce("showing that the file was not replaced", error));
   }
 
-  const INCOMPLETE = "was not replaced because the new download is incomplete";
+  const INCOMPLETE = "was not replaced because the new download is not confirmed complete";
 
   const replacing = new WeakMap();
 
@@ -427,9 +427,9 @@
       if (request instanceof Ci.nsIHttpChannel) channel = request;
       return progress.apply(this, arguments);
     };
-    const incomplete = (download) => download.saver.copySaver
-      ? download.hasProgress && download.target.size !== download.totalBytes
-      : channel !== null && cutShort(channel);
+    const incomplete = (download) => download.saver.deferExecuted && !download.saver.copySaver
+      ? channel !== null && cutShort(channel)
+      : download.hasProgress && download.target.size !== download.totalBytes;
     transfer._promiseDownload.then((download) => {
       const succeed = download._succeed;
       if (typeof succeed !== "function") throw new Error("Download._succeed is missing");

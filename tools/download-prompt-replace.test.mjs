@@ -6,7 +6,7 @@ const file = path => ({ path, leafName: path.split("/").pop(), parent: { path: "
 
 class Channel {}
 
-async function finish({ cut }) {
+async function finish({ cut, saver = { deferExecuted: {} }, sizes = {} }) {
   const moves = [], notices = [];
   const globals = {
     window: {}, Ci: { nsIHttpChannel: Channel, nsIWebProgressListener: {} }, PathUtils: { filename: path => path.split("/").pop(), toFileURI: path => `file://${path}` },
@@ -19,7 +19,7 @@ async function finish({ cut }) {
   replacing.set(launcher, { original: file("/dl/a"), win: { gNotificationBox: box } });
   let finished = 0;
   const download = {
-    saver: {}, source: { url: "https://example.test/a" }, target: { path: "/dl/a(1)" }, refresh: async () => {}, _notifyChange() {},
+    saver, hasProgress: sizes.hasProgress, totalBytes: sizes.totalBytes, source: { url: "https://example.test/a" }, target: { path: "/dl/a(1)", size: sizes.size }, refresh: async () => {}, _notifyChange() {},
     _succeed: async () => { finished++; },
   };
   const transfer = { _promiseDownload: Promise.resolve(download), onStateChange() {} };
@@ -46,4 +46,11 @@ test("a replace answer stays with its own download", async () => {
   const transfer = {};
   opened(transfer, [{ spec: "https://example.test/a" }, , {}, , {}, , , {}]);
   assert.equal(transfer.onStateChange, undefined);
+});
+
+test("a download that was fetched again is judged by its own size", async () => {
+  const short = await finish({ cut: false, saver: { type: "copy" }, sizes: { hasProgress: true, totalBytes: 10, size: 5 } });
+  assert.deepEqual([short.moves, short.notices.length], [[], 1]);
+  const whole = await finish({ cut: true, saver: { type: "copy" }, sizes: { hasProgress: true, totalBytes: 10, size: 10 } });
+  assert.equal(whole.moves.length, 1);
 });

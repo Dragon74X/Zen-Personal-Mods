@@ -60,21 +60,34 @@
       "background:Field;color:FieldText;box-shadow:0 18px 56px rgba(0,0,0,0.5)";
   }
 
-  const TOPICS = ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response"];
+  const TOPICS = ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response", "http-on-stop-request"];
   const compressed = new Set();
+  const incomplete = new Set();
+  function remember(set, spec, found) {
+    set.delete(spec);
+    if (!found) return;
+    set.add(spec);
+    if (set.size > 200) set.delete(set.values().next().value);
+  }
+  function cutShort(download) {
+    return incomplete.has(download.source.url);
+  }
   const encodings = {
-    observe(channel) {
+    observe(channel, topic) {
+      if (topic === "http-on-stop-request") {
+        const http = channel.QueryInterface(Ci.nsIHttpChannel);
+        let length = -1;
+        try { length = http.contentLength; } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download size", error); }
+        remember(incomplete, http.URI.spec, length > 0 && http.encodedBodySize < length);
+        return;
+      }
       let spec, encoding = "";
       try {
         channel.QueryInterface(Ci.nsIHttpChannel);
         spec = channel.URI.spec;
         encoding = channel.getResponseHeader("Content-Encoding");
       } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download response", error); }
-      if (!spec) return;
-      compressed.delete(spec);
-      if (!encoding || encoding.trim().toLowerCase() === "identity") return;
-      compressed.add(spec);
-      if (compressed.size > 200) compressed.delete(compressed.values().next().value);
+      if (spec) remember(compressed, spec, encoding && encoding.trim().toLowerCase() !== "identity");
     },
   };
 
@@ -304,23 +317,9 @@
     }, []).catch((error) => warnOnce("showing that the file was not replaced", error));
   }
 
-  async function keepOnFailure(Downloads, path, win) {
-    const list = await Downloads.getList(Downloads.ALL);
-    let armed = false;
-    const view = {
-      onDownloadAdded(download) {
-        if (!armed || download.target.path !== path) return;
-        list.removeView(view);
-        const saver = download.saver, remove = saver.removeData;
-        saver.removeData = function (finalTarget) { return remove.call(this, finalTarget && download.succeeded); };
-        download.whenSucceeded().then(() => {
-          if (download.target.path !== path) warnKept(win, path, download.target.path);
-        }).catch((error) => warnOnce("checking the replaced file", error));
-      },
-    };
-    await list.addView(view);
-    armed = true;
-  }
+  const INCOMPLETE = "was not replaced because the new download is incomplete";
+
+  const replacing = new Map();
 
   async function preflight(dialog, launcher, context, name, ext, forcePrompt) {
     if (forcePrompt || !name || !launcher) return false;
@@ -349,10 +348,9 @@
       });
     }
     note(`${target.leafName} is taken -> ${NAMES[m]}`);
-    if (m === KEEP) return false;
-
-    if (m === REPLACE) await keepOnFailure(Downloads, target.path, browserWindow(context));
-    launcher.saveDestinationAvailable(m === REPLACE ? target : null);
+    if (m === REPLACE) replacing.set(launcher.source.spec, { original: target, win: browserWindow(context) });
+    if (m !== CANCEL) return false;
+    launcher.saveDestinationAvailable(null);
     return true;
   }
 
@@ -367,12 +365,35 @@
     return original.exists() && original.isFile() ? original : null;
   }
 
+  async function rememberPlace(download) {
+    if (download.source.isPrivate) return;
+    try {
+      const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+      await PlacesUtils.history.update({
+        url: download.source.originalUrl || download.source.url,
+        annotations: new Map([["downloads/destinationFileURI", PathUtils.toFileURI(download.target.path)]]),
+      });
+    } catch (error) {
+      warnOnce("updating the download history", error);
+    }
+  }
+
   function opened(transfer, [source, , directTarget, , mimeInfo, , tempFile, cancelable, , , , , , , browsingContextId]) {
-    const m = mode();
-    if (m === KEEP || !(mimeInfo instanceof Ci.nsIMIMEInfo) || mimeInfo.preferredAction === Ci.nsIMIMEInfo.saveToDisk) return;
-    const original = takenName(directTarget, cancelable);
-    if (!original) return;
-    const win = BrowsingContext.get(browsingContextId)?.topChromeWindow ?? Services.wm.getMostRecentWindow("navigator:browser");
+    const asked = replacing.get(source.spec);
+    replacing.delete(source.spec);
+    let m, original, win;
+    if (asked) {
+      ({ original, win } = asked);
+      const file = directTarget.QueryInterface(Ci.nsIFileURL).file;
+      if (file.path === original.path || file.parent.path !== original.parent.path) return;
+      m = REPLACE;
+    } else {
+      m = mode();
+      if (m === KEEP || !(mimeInfo instanceof Ci.nsIMIMEInfo) || mimeInfo.preferredAction === Ci.nsIMIMEInfo.saveToDisk) return;
+      original = takenName(directTarget, cancelable);
+      if (!original) return;
+      win = BrowsingContext.get(browsingContextId)?.topChromeWindow ?? Services.wm.getMostRecentWindow("navigator:browser");
+    }
     let choice = Promise.resolve(m);
     if (m === ASK) {
       if (!win?.document || win[QUESTION]) return;
@@ -395,14 +416,15 @@
         const answer = await choice;
         note(`${original.leafName} is taken -> ${NAMES[answer]}`);
         if (answer === CANCEL) return discard(this);
-        if (answer === REPLACE && this.hasProgress && this.target.size < this.totalBytes) {
-          warnKept(win, original.path, this.target.path, "was not replaced because the new download is incomplete");
+        if (answer === REPLACE && cutShort(this)) {
+          warnKept(win, original.path, this.target.path, INCOMPLETE);
         } else if (answer === REPLACE) {
           try {
             await IOUtils.move(this.target.path, original.path);
             this.target.path = original.path;
             await this.refresh();
             this._notifyChange();
+            await rememberPlace(this);
           } catch (error) {
             warnOnce("replacing the file", error);
             warnKept(win, original.path, this.target.path);

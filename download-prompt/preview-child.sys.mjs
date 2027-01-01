@@ -24,8 +24,9 @@ export class ZzDownloadPreviewChild extends JSWindowActorChild {
           await sought;
         }
       } else {
+        const loaded = next(source, "load");
         source.src = url;
-        await source.decode();
+        await loaded;
       }
       const w = video ? source.videoWidth : source.naturalWidth || width;
       const h = video ? source.videoHeight : source.naturalHeight || height;
@@ -34,7 +35,17 @@ export class ZzDownloadPreviewChild extends JSWindowActorChild {
       canvas.width = Math.max(1, Math.round(w * scale));
       canvas.height = Math.max(1, Math.round(h * scale));
       const context = canvas.getContext("2d");
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      if (video || blob.type === "image/svg+xml") context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      else {
+        const decoder = new win.ImageDecoder({ data: blob.stream(), type: blob.type, desiredWidth: canvas.width, desiredHeight: canvas.height });
+        try {
+          const { image } = await decoder.decode();
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          image.close();
+        } finally {
+          decoder.close();
+        }
+      }
       return { width: canvas.width, height: canvas.height, pixels: context.getImageData(0, 0, canvas.width, canvas.height).data };
     } catch {
       return null;

@@ -180,21 +180,18 @@
     const update = async (slot) => {
       if (slot.busy) return;
       slot.busy = true;
-      try { await (slot.running = show(slot)); }
+      try { await show(slot); }
       catch (error) { if (!stopped && error.name !== "NotFoundError") warnOnce("drawing a preview", error); }
       finally { slot.busy = false; }
     };
     for (const slot of slots) update(slot);
     const growing = slots.filter((slot) => slot.growing);
     const timer = growing.length ? win.setInterval(() => growing.forEach(update), 300) : null;
-    return async (replacing) => {
+    return () => {
       stopped = true;
       if (timer !== null) win.clearInterval(timer);
-      if (replacing) {
-        const reading = slots.filter((slot) => !slot.growing && slot.running).map((slot) => slot.running.catch(() => {}));
-        await Promise.race([Promise.all(reading), new Promise((resolve) => win.setTimeout(resolve, 5000))]);
-      }
       for (const browser of browsers) browser.remove();
+      browsers.clear();
     };
   }
 
@@ -257,7 +254,7 @@
       const row = add(panel, "zzdl-buttons");
 
       let done = false, bail = null;
-      let release = () => Promise.resolve();
+      let release = () => {};
       const finish = (choice) => {
         if (done) return;
         done = true;
@@ -266,7 +263,8 @@
         try { host.close(); } catch {}
         try { host.remove(); } catch {}
         if (win[QUESTION] === finish) delete win[QUESTION];
-        release(choice === REPLACE).then(() => resolve(choice));
+        release();
+        resolve(choice);
       };
       host.addEventListener("cancel", (e) => {
         e.preventDefault();

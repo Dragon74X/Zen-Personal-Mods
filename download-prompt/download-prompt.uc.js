@@ -97,6 +97,93 @@
     return `New file is ${readable(Math.abs(after - before))} ${after > before ? "larger" : "smaller"} than the existing file`;
   }
 
+  const PICTURES = { apng: "image/apng", avif: "image/avif", bmp: "image/bmp", gif: "image/gif", ico: "image/x-icon",
+    jfif: "image/jpeg", jpeg: "image/jpeg", jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml", webp: "image/webp" };
+  const VIDEOS = { m4v: "video/mp4", mkv: "video/x-matroska", mov: "video/mp4", mp4: "video/mp4", ogv: "video/ogg", webm: "video/webm" };
+  const previewLimit = () => prefNum(P + "preview.max-mb", 200) * 1048576;
+
+  function extension(name) {
+    return /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
+  }
+
+  async function frame(win, url) {
+    const video = win.document.createElementNS(XH, "video");
+    const next = (event) => new Promise((resolve, reject) => {
+      video.addEventListener(event, resolve, { once: true });
+      video.addEventListener("error", () => reject(video.error), { once: true });
+    });
+    video.muted = true;
+    video.preload = "auto";
+    const loaded = next("loadeddata");
+    video.src = url;
+    try {
+      await loaded;
+      if (video.duration > 0 && Number.isFinite(video.duration)) {
+        const sought = next("seeked");
+        video.currentTime = Math.min(video.duration / 10, 10);
+        await sought;
+      }
+      const canvas = win.document.createElementNS(XH, "canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      return canvas;
+    } finally {
+      video.removeAttribute("src");
+      video.load();
+    }
+  }
+
+  async function picture(win, url) {
+    const image = win.document.createElementNS(XH, "img");
+    image.alt = "";
+    image.src = url;
+    await image.decode();
+    return image;
+  }
+
+  function previews(win, slots) {
+    const reads = new Set();
+    let stopped = false;
+    const show = async (slot) => {
+      const { size } = await IOUtils.stat(slot.path);
+      const stable = !slot.growing || size === slot.seen;
+      slot.seen = size;
+      if (!stable || size === slot.shown || size === 0 || size > previewLimit() || stopped) return;
+      const read = IOUtils.read(slot.path);
+      reads.add(read);
+      let bytes;
+      try { bytes = await read; } finally { reads.delete(read); }
+      if (stopped) return;
+      slot.shown = size;
+      const url = win.URL.createObjectURL(new win.Blob([bytes], { type: slot.type }));
+      try {
+        const content = await (slot.type.startsWith("video/") ? frame : picture)(win, url);
+        content.className = "zzdl-content";
+        slot.view.replaceChildren(content);
+      } catch {
+        note(`no preview for ${slot.name}`);
+      } finally {
+        win.URL.revokeObjectURL(url);
+      }
+    };
+    const update = async (slot) => {
+      if (slot.busy) return;
+      slot.busy = true;
+      try { await show(slot); }
+      catch (error) { if (error.name !== "NotFoundError") warnOnce("reading a file for its preview", error); }
+      finally { slot.busy = false; }
+    };
+    for (const slot of slots) update(slot);
+    const growing = slots.filter((slot) => slot.growing);
+    const timer = growing.length ? win.setInterval(() => growing.forEach(update), 300) : null;
+    return async () => {
+      stopped = true;
+      if (timer !== null) win.clearInterval(timer);
+      await Promise.allSettled(reads);
+    };
+  }
+
   function ask(win, target, folderPath, incoming = {}) {
     return new Promise((resolve) => {
       win[QUESTION]?.(KEEP);
@@ -117,9 +204,18 @@
       add(panel, "zzdl-where", folderPath).id = "zzdl-where";
       const compare = add(panel, "zzdl-compare");
       compare.id = "zzdl-details";
-      const card = (cls, heading, size, lines) => {
+      const ext = extension(target.leafName);
+      const type = PICTURES[ext] ?? VIDEOS[ext];
+      const slots = [];
+      const card = (cls, heading, size, lines, icon, path, growing) => {
         const box = add(compare, "zzdl-card " + cls);
         add(box, "zzdl-heading", heading);
+        const view = add(box, "zzdl-view");
+        const image = view.appendChild(doc.createElementNS(XH, "img"));
+        image.className = "zzdl-icon";
+        image.alt = "";
+        image.src = icon;
+        if (type && path) slots.push({ view, path, growing, type, name: target.leafName });
         add(box, "zzdl-size", size === null ? "Size unknown" : readable(size));
         if (size !== null && size >= 1024) add(box, "zzdl-fact", exactly(size));
         for (const line of lines) add(box, "zzdl-fact", line);
@@ -127,15 +223,18 @@
       const known = (bytes) => Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
       let oldSize = null, modified = 0;
       try { oldSize = known(target.fileSize); modified = target.lastModifiedTime; } catch (error) { warnOnce("reading the existing file", error); }
+      const typeIcon = `moz-icon://file.${ext || "unknown"}?size=64`;
+      let oldIcon = typeIcon;
+      if (target.path) try { oldIcon = `moz-icon:${Services.io.newFileURI(target).spec}?size=64`; } catch (error) { warnOnce("finding the icon of the existing file", error); }
       const newSize = known(incoming.bytes);
       card("zzdl-old", "Existing file", oldSize, modified > 0
         ? [`Modified ${new Date(modified).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`, age(modified)]
-        : []);
+        : [], oldIcon, target.path, false);
       card("zzdl-new", "New download", newSize, [
         ...incoming.compressed && newSize !== null ? ["compressed size sent by the server"] : [],
         "Downloading now",
         ...incoming.host ? [`from ${incoming.host}`] : [],
-      ]);
+      ], typeIcon, incoming.path, true);
       if (oldSize !== null && newSize !== null && !incoming.compressed) {
         add(panel, "zzdl-verdict", verdict(oldSize, newSize)).id = "zzdl-verdict";
         host.setAttribute("aria-describedby", "zzdl-name zzdl-where zzdl-details zzdl-verdict");
@@ -143,6 +242,7 @@
       const row = add(panel, "zzdl-buttons");
 
       let done = false, bail = null;
+      let release = () => Promise.resolve();
       const finish = (choice) => {
         if (done) return;
         done = true;
@@ -151,7 +251,7 @@
         try { host.close(); } catch {}
         try { host.remove(); } catch {}
         if (win[QUESTION] === finish) delete win[QUESTION];
-        resolve(choice);
+        release().then(() => resolve(choice));
       };
       host.addEventListener("cancel", (e) => {
         e.preventDefault();
@@ -175,6 +275,7 @@
       win[QUESTION] = finish;
       try { if (win.getComputedStyle(host).position !== "fixed") plainly(host, panel); } catch (error) { warnOnce("placing the panel", error); }
       try { host.showModal(); } catch { finish(KEEP); return; }
+      release = previews(win, slots);
       try { bail = win.setTimeout(() => finish(KEEP), 120000); } catch (error) { warnOnce("starting the prompt timeout", error); }
       try { keep.focus(); } catch {}
     });
@@ -214,10 +315,11 @@
     if (m !== REPLACE) {
       const win = browserWindow(context);
       if (!win?.document) return false;
-      let host = "", spec = "";
+      let host = "", spec = "", partial = "";
+      try { partial = launcher.targetFile.path; } catch (error) { warnOnce("finding the file being downloaded", error); }
       try { spec = launcher.source.spec; host = launcher.source.host; } catch (error) { if (error.name !== "NS_ERROR_FAILURE") warnOnce("reading the download address", error); }
       m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, {
-        bytes: launcher.contentLength, host, compressed: compressed.has(spec),
+        bytes: launcher.contentLength, host, compressed: compressed.has(spec), path: partial,
       });
     }
     note(`${target.leafName} is taken -> ${NAMES[m]}`);

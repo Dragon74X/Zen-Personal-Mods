@@ -10,7 +10,7 @@
   const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Peekflow] ${what} failed:`, error); } };
 
   const INSTANCE_KEY = "__zzpeekInstance";
-  try { window[INSTANCE_KEY]?.retire?.(); } catch {}
+  try { window[INSTANCE_KEY]?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { active: false, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -105,7 +105,7 @@
   };
   function dropSaved(tab) {
     const id = viewId(tab, false);
-    if (id) for (const ext of SAVED_EXTS) IOUtils.remove(PathUtils.join(viewDir(), id + ext), { ignoreAbsent: true }).catch(() => {});
+    if (id) for (const ext of SAVED_EXTS) IOUtils.remove(PathUtils.join(viewDir(), id + ext), { ignoreAbsent: true }).catch(error => warnOnce("removing a saved view", error));
   }
   const onClose = event => { views.delete(event.target); dropSaved(event.target); if (preview?.tab === event.target) endPreview(); };
   const hostOf = tab => { try { return tab.linkedBrowser.currentURI.host.toLowerCase(); } catch { return ""; } };
@@ -113,7 +113,7 @@
     if (topic === "browser:purge-session-history") {
       endPreview(); views.clear();
       for (const tab of gBrowser.tabs) shots.delete(tab);
-      if (!privateWindow) IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {});
+      if (!privateWindow) IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(error => warnOnce("removing the saved views", error));
     } else if (topic === "browser:purge-session-history-for-domain" && data) {
       const domain = String(data).toLowerCase().replace(/^\./, "");
       for (const tab of gBrowser.tabs) {
@@ -134,7 +134,7 @@
 
   const VIEW_LIMIT = 40, VIEW_BYTES = 48 * 1024 * 1024, VIEW_KEY = "zzpeekView", VIEW_EXTS = [".webp", ".jpg"];
   const SAVED_EXTS = [...VIEW_EXTS, ".json"];
-  const ACTOR = "ZzPeekPage", OLD_ACTORS = ["ZzPeekLinks"], ACTOR_VERSION = "1.8.1", LINK_MAX = 400, ITEM_MAX = 500;
+  const ACTOR = "ZzPeekPage", ACTOR_VERSION = "1.8.2", LINK_MAX = 400, ITEM_MAX = 500;
   const ITEM_KINDS = new Set(["control", "field", "slider", "media"]);
   const goodRect = r => Array.isArray(r) && r.length === 4 && r.every(v => typeof v === "number" && v >= 0 && v <= 1) && r[0] < r[2] && r[1] < r[3];
   const goodCursor = c => typeof c === "string" && /^[a-z-]{1,24}$/.test(c) ? c : "";
@@ -184,7 +184,7 @@
       }
       const res = Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
       if (!res.hasSubstitution("zz-peekflow")) res.setSubstitution("zz-peekflow", modUri);
-      for (const name of [ACTOR, ...OLD_ACTORS]) { try { ChromeUtils.unregisterWindowActor(name); } catch {} }
+      try { ChromeUtils.unregisterWindowActor(ACTOR); } catch {}
       ChromeUtils.registerWindowActor(ACTOR, {
         parent: { esModuleURI: `resource://zz-peekflow/page-parent.sys.mjs?v=${ACTOR_VERSION}` },
         child: { esModuleURI: `resource://zz-peekflow/page-child.sys.mjs?v=${ACTOR_VERSION}` },
@@ -198,7 +198,7 @@
     let others = false;
     try { others = [...Services.wm.getEnumerator("navigator:browser")].some(w => w !== window && !w.closed && w.Peekflow); } catch {}
     if (others) return;
-    for (const name of [ACTOR, ...OLD_ACTORS]) { try { ChromeUtils.unregisterWindowActor(name); } catch {} }
+    try { ChromeUtils.unregisterWindowActor(ACTOR); } catch {}
     const owner = shared();
     if (owner) delete owner.__zzpeekLinks;
   }
@@ -222,7 +222,7 @@
     !tab.hasAttribute("pending") && !tab.hasAttribute("discarded") && !tab.hasAttribute("zen-empty-tab");
   function viewId(tab, create) {
     let id = "";
-    try { id = SessionStore.getCustomTabValue(tab, VIEW_KEY) || ""; } catch {}
+    try { id = SessionStore.getCustomTabValue(tab, VIEW_KEY) || ""; } catch (error) { warnOnce("reading a tab's saved view id", error); }
     if (!/^[0-9a-f-]{36}$/.test(id)) id = "";
     if (!id && create) {
       id = Services.uuid.generateUUID().toString().slice(1, -1);
@@ -246,7 +246,7 @@
       for (const other of VIEW_EXTS) if (other !== ext) await IOUtils.remove(PathUtils.join(viewDir(), id + other), { ignoreAbsent: true });
       const linksPath = PathUtils.join(viewDir(), id + ".json");
       await IOUtils.writeJSON(linksPath, { url, origin, policy, links, items }, { tmpPath: linksPath + ".tmp" });
-    }).catch(() => {});
+    }).catch(error => warnOnce("saving a view", error));
   }
   function trimViews() {
     let bytes = 0;
@@ -330,7 +330,7 @@
     if (nativePrepare || typeof gBrowser.prepareDiscardBrowser !== "function") return;
     const native = nativePrepare = gBrowser.prepareDiscardBrowser;
     const wrapped = async function (tab, ...rest) {
-      const picture = retired ? null : Promise.race([beforeUnload(tab).catch(() => {}), new Promise(r => window.setTimeout?.(r, 800) ?? r())]);
+      const picture = retired ? null : Promise.race([beforeUnload(tab).catch(error => warnOnce("capturing a view before unload", error)), new Promise(r => window.setTimeout?.(r, 800) ?? r())]);
       const result = await native.call(this, tab, ...rest);
       await picture;
       if (result === false) { blocked.add(tab); views.delete(tab); shots.delete(tab); }
@@ -348,7 +348,7 @@
     if (!keepViews()) return;
     const ids = new Set();
     for (const w of Services.wm.getEnumerator("navigator:browser")) {
-      try { for (const t of w.gBrowser.tabs) { const id = SessionStore.getCustomTabValue(t, VIEW_KEY); if (id) ids.add(id); } } catch {}
+      try { for (const t of w.gBrowser.tabs) { const id = SessionStore.getCustomTabValue(t, VIEW_KEY); if (id) ids.add(id); } } catch (error) { warnOnce("reading saved view ids", error); }
     }
     let names = [];
     try { names = await IOUtils.getChildren(viewDir()); } catch { return; }
@@ -420,7 +420,7 @@
     stopResting();
     const mine = resting = { tab, timer: null };
     markList(tab);
-    const coming = (encoding.get(tab) || savedView(tab)).catch(() => null);
+    const coming = (encoding.get(tab) || savedView(tab)).catch(error => { warnOnce("loading a saved view", error); return null; });
     const settle = (view, rested) => {
       if (resting !== mine || retired) return;
       const unloaded = tab.hasAttribute("pending") || tab.hasAttribute("discarded");
@@ -609,7 +609,6 @@
   }
   const mediaOf = view => (view?.items || []).filter(item => item.kind === "media");
   const newReplay = () => ({ click: null, scroll: null, keys: [], media: [], origin: "", sent: false, early: false, exposed: false, done: false, onKey: null, keyTimer: null });
-  let lastReplay = null;
   function pageFor(tab, replay) {
     let global = null, origin = "";
     try { global = tab.linkedBrowser.browsingContext.currentWindowGlobal; origin = global?.documentPrincipal?.originNoSuffix || ""; } catch {}
@@ -628,7 +627,7 @@
     replay.early = true;
     if (click) replay.click = null;
     replay.media = [];
-    askPageTo(global, { media, click }).then(result => { lastReplay = result; }, e => { lastReplay = { error: String(e) }; });
+    askPageTo(global, { media, click }).catch(e => warnOnce("replaying early input", e));
   }
   function sendReplay(tab, replay) {
     replay.sent = true;
@@ -636,14 +635,13 @@
     const { media, click, scroll } = replay, keys = replay.keys.splice(0);
     if (!media.length && !click && !scroll && !keys.length) { releaseKeys(replay); return; }
     const global = pageFor(tab, replay);
-    if (!global) { lastReplay = { skipped: "another page" }; releaseKeys(replay); return; }
+    if (!global) { releaseKeys(replay); return; }
     const ask = data => askPageTo(global, data);
     ask({ media, click, scroll, keys, guard: replay.exposed === true && !replay.early }).then(result => {
-      lastReplay = result;
       const later = replay.keys.splice(0);
       releaseKeys(replay);
-      if (later.length && !result?.keysDropped) ask({ keys: later }).catch(() => {});
-    }, e => { lastReplay = { error: String(e) }; releaseKeys(replay); });
+      if (later.length && !result?.keysDropped) ask({ keys: later }).catch(e => warnOnce("replaying late keys", e));
+    }, e => { warnOnce("replaying input", e); releaseKeys(replay); });
   }
   function rescueBlank(tab) {
     let seenBusy = false, timer = null;
@@ -723,7 +721,6 @@
     for (const item of view.items || []) consider(item.rect, { item });
     return best;
   }
-  const linkAt = event => hitAt(pointAt(event))?.link || null;
   let overHref = "";
   function hovered(event) {
     if (!preview || preview.loading) return;
@@ -774,7 +771,7 @@
       const router = window.TabRouter;
       const selected = await (router?.selectOpenPage ?? router?.switchIfOpen)?.(link.href, userContextId, tab);
       if (selected) { if (preview === source) endPreview(); return; }
-    } catch {}
+    } catch (error) { warnOnce("switching to an open tab", error); }
     if (preview !== source || !tab.isConnected || tab.closing) return;
     let page = null;
     try { page = tab.linkedBrowser.currentURI; } catch {}
@@ -966,8 +963,8 @@
     if ((name === P + "keep-views" || name === P + "switch-preview") && !keepViews() && !privateWindow) {
       try {
         if (Services.wm.getMostRecentWindow("navigator:browser") === window)
-          IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {});
-      } catch {}
+          IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(error => warnOnce("removing the saved views", error));
+      } catch (error) { warnOnce("removing the saved views", error); }
     }
     syncFirefox(false);
     if (!picturesEnabled()) {
@@ -994,8 +991,8 @@
     for (const topic of ["browser:purge-session-history", "browser:purge-session-history-for-domain"]) { try { Services.obs.addObserver(purgeObserver, topic); } catch {} }
     hookUnload();
     registerPage();
-    window.Peekflow = { previewSwitch, previewing, endPreview, lastReplay: () => lastReplay };
-    if (clearedOnShutdown() && !privateWindow) { try { IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(() => {}); } catch {} }
+    window.Peekflow = { previewSwitch, previewing, endPreview };
+    if (clearedOnShutdown() && !privateWindow) { try { IOUtils.remove(viewDir(), { recursive: true, ignoreAbsent: true }).catch(error => warnOnce("removing the saved views", error)); } catch (error) { warnOnce("removing the saved views", error); } }
     pruneTimer = window.setTimeout?.(() => { if (!retired) pruneViews(); }, 60000) ?? null;
   }
   let pruneTimer = null;
@@ -1022,7 +1019,7 @@
   }
   instance.retire = cleanup;
   window.addEventListener("unload", cleanup, { once: true });
-  try { window.addUnloadListener?.(() => { cleanup(); if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-peekflow") === "release") syncFirefox(true); }); } catch {}
+  try { window.addUnloadListener?.(() => { cleanup(); if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-peekflow") === "release") syncFirefox(true); }); } catch (error) { warnOnce("registering the unload handler", error); }
 
   const startOnce = () => {
     stopWaiting();

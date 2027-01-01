@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zziconInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { generation: (previous?.generation | 0) + 1, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -32,7 +32,7 @@
     else root.style.setProperty(name, value);
   }
   const writeAll = () => {
-    try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch {}
+    try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch (error) { warnOnce("writing the settings", error); }
   };
 
   async function seedDefaults() {
@@ -143,7 +143,7 @@
     if (S.getBoolPref(PREFIX + "picker.sites", true)) {
       const sites = document.createElementNS(HTML, "div");
       sites.className = "zzicon-ws-grid";
-      for (const { src, host } of siteSources()) siteIcon(src).then(url => { if (eligible() && block.isConnected) sites.append(item(url, host || "Site")); }).catch(() => {});
+      for (const { src, host } of siteSources()) siteIcon(src).then(url => { if (eligible() && block.isConnected) sites.append(item(url, host || "Site")); }).catch(error => warnOnce("loading a site icon", error));
       block.append(heading("Sites open in this space"), sites);
     }
     block.append(heading("Zen"));
@@ -203,7 +203,7 @@
 
   const observer = { observe(_s, _t, data) { if (data?.startsWith(PREFIX)) write(data); } };
   writeAll();
-  seedDefaults().catch(() => {});
+  seedDefaults().catch(error => warnOnce("writing default settings", error));
   Services.prefs.addObserver(PREFIX, observer);
   const cleanup = () => {
     if (retired) return; retired = true;

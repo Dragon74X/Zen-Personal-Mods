@@ -159,7 +159,6 @@ export async function collectReport(W, { timedMedia = false } = {}) {
 
   async function state(w) {
     const d = w.document, P = Services.prefs, cs = (e, p) => e ? w.getComputedStyle(e, p) : null;
-    const wait = ms => new Promise(r => w.setTimeout(r, ms));
     const safeText = (name, value) => !/rule|alias|host|domain|site|ignore|path|list|name|title|folder|dir|cache|saved|snapshot/i.test(name) &&
       /^(?:-?\d+(?:\.\d+)?(?:px|%|ms|s|em|rem)?|#[a-f0-9]{3,8}|on|off|auto|round|squircle|square|circle|all|tabs|header|states|sidebar|overlays|colours|colors|effects|fonts|advanced|youtube)$/i.test(value);
     const prefs = (...roots) => Object.fromEntries(roots.flatMap(r => P.getChildList(r)).sort().flatMap(n => {
@@ -223,7 +222,7 @@ export async function collectReport(W, { timedMedia = false } = {}) {
       out.mediaTrace = { columns: "top height width transform opacity", frames, changes };
     }
 
-    const Z = w.gZenMediaController, ws = w.gZenWorkspaces?.activeWorkspace;
+    const Z = w.gZenMediaController;
     const tabs = [...d.querySelectorAll(".tabbrowser-tab:not(zen-library *)")];
     const cards = () => [...(bar?.querySelectorAll(".zen-media-card") ?? [])].map(c => ({ hidden: c.hidden, hiding: c.getAttribute("zen-hiding"), playing: c.classList.contains("playing"), h: Math.round(c.getBoundingClientRect().height) }));
     const ctl = t => { try { const c = t.linkedBrowser?.browsingContext?.mediaController; return c && { active: c.isActive, playing: c.isPlaying, audible: c.isAudible, state: c.playbackState, pip: c.isBeingUsedInPIPModeOrFullscreen }; } catch (e) { return strip(e); } };

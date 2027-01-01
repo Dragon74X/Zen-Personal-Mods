@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zzgroupInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = {
     generation: (previous?.generation | 0) + 1,
     startupFolded: previous?.startupFolded ?? !!previous,
@@ -78,7 +78,7 @@
   function savedURL(tab) {
     if (savedURLs.has(tab)) return savedURLs.get(tab);
     let url = "";
-    try { url = window.TabRouter?.tabURL?.(tab) || ""; } catch {}
+    try { url = window.TabRouter?.tabURL?.(tab) || ""; } catch (error) { warnOnce("reading a tab's address", error); }
     if (!/^https?:/i.test(url)) {
       try {
         const state = JSON.parse(SessionStore.getTabState(tab));
@@ -934,7 +934,7 @@
       (() => { try { return SessionStore.getCustomTabValue(tab, PAGE_OF) || ""; } catch { return ""; } })();
     function mark(tab, group) {
       tab.setAttribute("zzgf-page-of", group.id);
-      try { SessionStore.setCustomTabValue(tab, PAGE_OF, group.id); } catch {}
+      try { SessionStore.setCustomTabValue(tab, PAGE_OF, group.id); } catch (error) { warnOnce("storing a tab's page mark", error); }
       if (!tab.hasAttribute("zzgf-page-tab") && pageOf(group)) {
         tab.setAttribute("zzgf-page-tab", "");
         window.dispatchEvent(new CustomEvent("GroupflowPageTabs"));
@@ -942,7 +942,7 @@
     }
     function unmark(tab) {
       tab.removeAttribute("zzgf-page-of");
-      try { SessionStore.deleteCustomTabValue(tab, PAGE_OF); } catch {}
+      try { SessionStore.deleteCustomTabValue(tab, PAGE_OF); } catch (error) { warnOnce("clearing a tab's page mark", error); }
     }
     const folderTabs = group => group.tabs.filter(t => !t.closing && !t.hasAttribute("zen-empty-tab"));
     const members = group => folderTabs(group).filter(t => t.group === group);
@@ -1220,7 +1220,7 @@
     if (!matched && /^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 6e4;
     return total > 0 ? total : 864e5;
   }
-  const lockPlacement = scope => { try { window.TabRouter?.setPlacementLock?.(scope, true); } catch {} };
+  const lockPlacement = scope => { try { window.TabRouter?.setPlacementLock?.(scope, true); } catch (error) { warnOnce("locking the placement", error); } };
   function newSubfolder(tabs, parent) {
     tabs = tabs.filter(t => t?.isConnected && !t.closing && !t.pinned && !t.hasAttribute("zen-essential") && !t.hasAttribute("zzgf-page-tab") &&
       !t.splitview && !t.group?.hasAttribute("split-view-group"));
@@ -1256,7 +1256,7 @@
     const enabled = (limit = recentLimit()) => bool("idle-tabs", true) && limit !== -1;
     const flag = (tab, key) => { try { return SessionStore.getCustomTabValue(tab, key) === "1"; } catch { return false; } };
     const setFlag = (tab, key, on) => {
-      try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch {}
+      try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch (error) { warnOnce("storing a tab's mark", error); }
     };
     let retired = false, queued = false;
     const rows = new Map();
@@ -1490,7 +1490,7 @@
     const cancel = t => { clearTimeout(t); timers.delete(t); };
     const value = (tab, key) => { try { return SessionStore.getCustomTabValue(tab, key) || ""; } catch { return ""; } };
     const setValue = (tab, key, on) => {
-      try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch {}
+      try { if (on) SessionStore.setCustomTabValue(tab, key, "1"); else SessionStore.deleteCustomTabValue(tab, key); } catch (error) { warnOnce("storing a tab's mark", error); }
     };
     const others = () => [...Services.wm.getEnumerator("navigator:browser")].filter(w => w !== window && !w.closed && w.gBrowser);
     const twins = tab => !tab?.id ? [] : others().flatMap(w => { try { return w.gBrowser.tabs.filter(t => t.id === tab.id); } catch { return []; } });
@@ -1555,7 +1555,7 @@
     const elsewhere = () => {
       if (!loadedElsewhere) {
         loadedElsewhere = new Set();
-        for (const w of others()) { try { for (const t of w.gBrowser.tabs) if (t.id && loadedHere(t)) loadedElsewhere.add(t.id); } catch {} }
+        for (const w of others()) { try { for (const t of w.gBrowser.tabs) if (t.id && loadedHere(t)) loadedElsewhere.add(t.id); } catch (error) { warnOnce("reading tabs of another window", error); } }
         Promise.resolve().then(() => { loadedElsewhere = null; });
       }
       return loadedElsewhere;
@@ -2708,7 +2708,7 @@
         try { if (Services.prefs.getBoolPref("browser.tabs.groups.enabled", false)) Services.prefs.clearUserPref("browser.tabs.groups.enabled"); } catch {}
         try { Services.prefs.clearUserPref(PREFIX + "set-groups-enabled"); } catch {}
       });
-    } catch {}
+    } catch (error) { warnOnce("registering the unload handler", error); }
     instance.retire = cleanup;
 
     window.gZenStartup.promiseInitialized.then(() => {
@@ -2737,7 +2737,7 @@
     try {
       const res = await fetch(`chrome://sine/content/${MOD_ID}/preferences.json`);
       const json = await res.json();
-      declared = Array.isArray(json) ? json : (json.preferences ?? []);
+      declared = json;
     } catch { return false; }
 
     const S = Services.prefs;
@@ -2758,13 +2758,12 @@
     return wrote;
   }
 
-  try { injectPrefVars(); } catch {}
-  seedDefaults().then((wrote) => { if (wrote) injectPrefVars(); }).catch(() => {});
+  try { injectPrefVars(); } catch (error) { warnOnce("writing the settings", error); }
+  seedDefaults().then((wrote) => { if (wrote) injectPrefVars(); }).catch(error => warnOnce("writing default settings", error));
 
 
 
   let started = false;
-  let waitTimer = null;
   let obs = null;
 
   const stopWaiting = () => {
@@ -2772,7 +2771,6 @@
       try { Services.obs.removeObserver(obs, "browser-delayed-startup-finished"); } catch {}
       obs = null;
     }
-    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
   };
 
   const startOnce = () => {
@@ -2800,11 +2798,5 @@
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
     window.addEventListener("unload", stopWaiting, { once: true });
-
-    const deadline = Date.now() + 60000;
-    waitTimer = setInterval(() => {
-      if (windowReady()) startOnce();
-      else if (Date.now() > deadline) stopWaiting();
-    }, 500);
   }
 })();

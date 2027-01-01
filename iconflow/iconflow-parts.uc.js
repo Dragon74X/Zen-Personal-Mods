@@ -442,8 +442,10 @@
     return;
   }
 
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Iconflow] ${what} failed:`, error); } };
   const INSTANCE_KEY = "__zziconPartsInstance";
-  try { window[INSTANCE_KEY]?.retire?.(); } catch {}
+  try { window[INSTANCE_KEY]?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -618,5 +620,5 @@
     }).catch(console.error);
   };
   window.addEventListener("unload", () => instance.retire(), { once: true });
-  try { window.addUnloadListener?.(() => instance.retire()); } catch {}
+  try { window.addUnloadListener?.(() => instance.retire()); } catch (error) { warnOnce("registering the unload handler", error); }
 })();

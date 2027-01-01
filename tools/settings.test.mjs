@@ -38,13 +38,28 @@ for (const [mod, nav] of Object.entries(paged)) {
   });
 }
 
-test("stored settings keep their keys, types, defaults and options", async () => {
-  const { createHash } = await import("node:crypto");
-  const rows = (await Promise.all(mods.map(async mod => (await read(mod)).filter(p => p.property && !/\.ui\./.test(p.property))
-    .map(p => [mod, p.property, p.type, p.value ?? null, p.defaultValue ?? null, p.options?.map(o => o.value) ?? null]))))
-    .flat().sort((a, b) => a[1].localeCompare(b[1], "en"));
-  assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"), "eeb672d8e3f370265d84afc2b3716b726fb9105556791e40ac684b436d05fb95");
-});
+const stored = {
+  "download-prompt": "6f671980d3a799ecc41a556cba4205e15210af277112ab9b9a5af7b0ff97f02a",
+  "glassflow": "c9c81979624dd93364d16487529daf3a53e681abc24a47b8cc00ec84cede8b8d",
+  "glassflow-library": "c0bcd1e7f65c2ce9dd3f5568a04488f1878dfdc438f5211fcf751f6889ec875c",
+  "groupflow": "72970bc19a0b4d2e58dad10dfbc39fa1e5dc1b77981b8d71305cf4d6a1ace553",
+  "iconflow": "6de5b64f4850bbd13436e551cc736cbc10c86b90a5cf99890ea33326aefe82d1",
+  "mediaflow": "003914ace1ddf648753d23acc27f2aacde5eece96e9fa4b7d1fa904d55c8ddaa",
+  "peekflow": "b7c07165135264a20bb2ab81a82e1bae140b83abf3d559a89533f2310d470150",
+  "tab-router": "d69d50004904b5067d418ddd76b26a82afa0f2391d4c2f7a5a617e999cc85039",
+  "tab-unloader": "2cdf57b45372ae4b7c068d0eb2511cf85973bc293dec6f5cc6d6d35bc97ce0c2",
+  "zen-turbo": "6059363db933fffddb7cf1d94b417e3e1a0fab44c624c17a3e224dde3429ddd9",
+};
+
+for (const mod of mods) {
+  test(`${mod}: stored settings keep their keys, types, defaults and options`, async () => {
+    const { createHash } = await import("node:crypto");
+    const rows = (await read(mod)).filter(p => p.property && !/\.ui\./.test(p.property))
+      .map(p => [p.property, p.type, p.value ?? null, p.defaultValue ?? null, p.options?.map(o => o.value) ?? null])
+      .sort((a, b) => a[0].localeCompare(b[0], "en"));
+    assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"), stored[mod]);
+  });
+}
 
 test('opacity presentation preserves fraction, percentage and numeric-percent contracts', async () => {
   const { displaySettingValue: show, storedSettingValue: store } = await import('../download-prompt/sine-update-guard.sys.mjs');

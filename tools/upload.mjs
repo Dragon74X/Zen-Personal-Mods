@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isIPv6 } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, matchesGlob } from "node:path";
 import { crc32, deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from "node:zlib";
 
 const handin = process.env.HANDIN_DIR || "/mnt/project-files/handin";
@@ -343,12 +343,55 @@ const api = (method, path, data) => {
   return out.trim() ? JSON.parse(out) : {};
 };
 const sleep = seconds => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
-const checksGreen = (repo, sha) => {
+const pullRequestPaths = text => {
+  const block = text.match(/^on:\s*\n((?:[ \t]+.*\n|\s*\n)+)/m)?.[1];
+  if (!block) throw new Error("unknown form of the on: key");
+  const lines = block.split("\n").filter(line => line.trim());
+  const start = lines.indexOf("  pull_request:");
+  if (start < 0) {
+    if (/pull_request(?!_)/.test(block)) throw new Error("unknown form of the pull_request trigger");
+    return null;
+  }
+  let paths = null, inPaths = false;
+  for (const line of lines.slice(start + 1)) {
+    if (/^ {0,2}\S/.test(line)) break;
+    const item = inPaths && line.match(/^ {6}- (['"]?)([^'"!]+)\1$/);
+    if (item) paths.push(item[2]);
+    else if (line === "    paths:") [paths, inPaths] = [[], true];
+    else if (line === "    branches: [main]") inPaths = false;
+    else throw new Error(`unknown pull_request filter: ${line.trim()}`);
+  }
+  return paths ?? ["**"];
+};
+const expectedWorkflows = (repo, number, sha) => {
+  const files = [];
+  for (let page = 1; ; page++) {
+    const batch = api("GET", `repos/${repo}/pulls/${number}/files?per_page=100&page=${page}`);
+    files.push(...batch.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
+    if (batch.length < 100) break;
+  }
+  const disabled = new Set(api("GET", `repos/${repo}/actions/workflows?per_page=100`).workflows.filter(flow => flow.state !== "active").map(flow => flow.path));
+  git("fetch", "-q", "origin", "main");
+  const tree = git("merge-tree", "--write-tree", "origin/main", sha);
+  return git("ls-tree", "--name-only", tree, ".github/workflows/").split("\n").filter(path => /\.ya?ml$/.test(path) && !disabled.has(path)).filter(path => {
+    const paths = pullRequestPaths(`${git("cat-file", "blob", `${tree}:${path}`)}\n`);
+    return paths && (paths.includes("**") || files.some(file => paths.some(glob => matchesGlob(file, glob))));
+  });
+};
+const passed = item => ["success", "neutral", "skipped"].includes(item.conclusion);
+const checksGreen = (repo, number, sha) => {
+  const expected = expectedWorkflows(repo, number, sha);
+  let missing = expected;
   for (let i = 0; i < 90; i++) {
-    const runs = api("GET", `repos/${repo}/commits/${sha}/check-runs?per_page=100`).check_runs;
-    if (runs.length && runs.every(check => check.status === "completed")) return runs.every(check => ["success", "neutral", "skipped"].includes(check.conclusion));
+    const runs = api("GET", `repos/${repo}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100`).workflow_runs;
+    const checks = api("GET", `repos/${repo}/commits/${sha}/check-runs?per_page=100`).check_runs;
+    missing = expected.filter(path => !runs.some(flow => flow.path === path));
+    const all = [...runs, ...checks];
+    if (all.some(item => item.status === "completed" && !passed(item))) return false;
+    if (!missing.length && all.length && all.every(item => item.status === "completed")) return true;
     sleep(10);
   }
+  if (missing.length) console.log(`no run appeared for: ${missing.join(", ")}`);
   return false;
 };
 
@@ -367,7 +410,7 @@ const publish = item => {
     }
     result.pull = pull.html_url;
     if (note.state === "finished") {
-      if (!checksGreen(repo, tip)) throw new Error(`checks are not green on ${pull.html_url}; not merged`);
+      if (!checksGreen(repo, pull.number, tip)) throw new Error(`checks are not green on ${pull.html_url}; not merged`);
       result.merged = api("PUT", `repos/${repo}/pulls/${pull.number}/merge`, { merge_method: "merge", sha: tip }).merged;
       git("fetch", "-q", "origin", "main");
     }

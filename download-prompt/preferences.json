@@ -32,15 +32,55 @@
     "type": "dropdown",
     "value": "number",
     "property": "zzdl.preview.layout",
-    "label": "Where the preview sits on each card *Large shows it above the size, as wide as the card. Small shows it left of the size, and the window stays lower. Applies the next time the window opens.*",
+    "label": "Size of the preview on each card *Both sit left of the text. Small leaves more room for the text. Applies the next time the window opens.*",
     "defaultValue": 0,
     "options": [
       {
-        "label": "Large, above the size",
+        "label": "Large",
         "value": 0
       },
       {
-        "label": "Small, left of the size",
+        "label": "Small",
+        "value": 1
+      }
+    ],
+    "placeholder": false
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzdl.name.position",
+    "label": "Where the file name sits *The name stands on the right, above the buttons. This picks its height. Applies the next time the window opens.*",
+    "defaultValue": 0,
+    "options": [
+      {
+        "label": "Between the title and the folder",
+        "value": 0
+      },
+      {
+        "label": "Level with the title",
+        "value": 1
+      },
+      {
+        "label": "Just above Keep both",
+        "value": 2
+      }
+    ],
+    "placeholder": false
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzdl.look",
+    "label": "Borders and text *Brighter draws the two files and Keep both with clearer borders and brighter small text, and Replace it as an outline only. Fainter keeps everything softer. Applies the next time the window opens.*",
+    "defaultValue": 0,
+    "options": [
+      {
+        "label": "Brighter",
+        "value": 0
+      },
+      {
+        "label": "Fainter",
         "value": 1
       }
     ],

@@ -39,7 +39,7 @@ for (const [mod, nav] of Object.entries(paged)) {
 }
 
 const stored = {
-  "download-prompt": "a706fe7359fd9af2d3066dffe196eaa09013f9548d8f1973856d6dde96363068",
+  "download-prompt": "e34778f7ec637e424eae0e8ee038d6bfd896d25158ac1dad329ea039770c2104",
   "glassflow": "c9c81979624dd93364d16487529daf3a53e681abc24a47b8cc00ec84cede8b8d",
   "glassflow-library": "c0bcd1e7f65c2ce9dd3f5568a04488f1878dfdc438f5211fcf751f6889ec875c",
   "groupflow": "72970bc19a0b4d2e58dad10dfbc39fa1e5dc1b77981b8d71305cf4d6a1ace553",

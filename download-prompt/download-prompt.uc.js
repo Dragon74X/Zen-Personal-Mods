@@ -106,7 +106,7 @@
     return /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
   }
 
-  const ACTOR = "ZzDownloadPreview", ACTOR_VERSION = "1.5.3";
+  const ACTOR = "ZzDownloadPreview", ACTOR_VERSION = "1.7.0";
 
   function registerActor() {
     const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(Components.stack.filename)?.[1] || "zz-download-prompt";
@@ -143,6 +143,66 @@
     return browser;
   }
 
+  const ARCHIVES = ["cbz", "jar", "xpi", "zip"];
+  const LISTING_LIMIT = 8 * 1048576;
+
+  async function archiveList(path) {
+    const { size } = await IOUtils.stat(path);
+    const tail = await IOUtils.read(path, { offset: Math.max(0, size - 65557) });
+    const end = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+    let at = tail.length - 22;
+    while (at >= 0 && end.getUint32(at, true) !== 0x06054b50) at--;
+    if (at < 0) return null;
+    let length = end.getUint32(at + 12, true), start = end.getUint32(at + 16, true);
+    if (length === 0xffffffff || start === 0xffffffff || end.getUint16(at + 10, true) === 0xffff) {
+      if (at < 20 || end.getUint32(at - 20, true) !== 0x07064b50) return null;
+      const record = await IOUtils.read(path, { offset: Number(end.getBigUint64(at - 12, true)), maxBytes: 56 });
+      const wide = new DataView(record.buffer, record.byteOffset, record.byteLength);
+      if (record.length < 56 || wide.getUint32(0, true) !== 0x06064b50) return null;
+      length = Number(wide.getBigUint64(40, true));
+      start = Number(wide.getBigUint64(48, true));
+    }
+    if (length > LISTING_LIMIT) { note(`the file list of ${PathUtils.filename(path)} is too long to read`); return null; }
+    if (!length) return { count: 0, names: [] };
+    const list = await IOUtils.read(path, { offset: start, maxBytes: length });
+    const view = new DataView(list.buffer, list.byteOffset, list.byteLength);
+    const text = new TextDecoder();
+    const names = [];
+    let count = 0, i = 0;
+    for (; i + 46 <= list.length && view.getUint32(i, true) === 0x02014b50;
+      i += 46 + view.getUint16(i + 28, true) + view.getUint16(i + 30, true) + view.getUint16(i + 32, true)) {
+      const name = text.decode(list.subarray(i + 46, i + 46 + view.getUint16(i + 28, true)));
+      if (name.endsWith("/")) continue;
+      count++;
+      if (names.length < 2) names.push(name);
+    }
+    return i ? { count, names } : null;
+  }
+
+  const listed = ({ count, names }) => `${count.toLocaleString()} ${count === 1 ? "file" : "files"}` +
+    (names.length ? `: ${names.join(", ")}${count > names.length ? " \u2026" : ""}` : "");
+
+  async function siteOf(path) {
+    const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+    const db = await PlacesUtils.promiseDBConnection();
+    const rows = await db.executeCached(
+      "SELECT p.url FROM moz_annos a JOIN moz_anno_attributes n ON n.id = a.anno_attribute_id " +
+      "JOIN moz_places p ON p.id = a.place_id WHERE n.name = 'downloads/destinationFileURI' AND a.content = :uri " +
+      "ORDER BY a.lastModified DESC LIMIT 1", { uri: PathUtils.toFileURI(path) });
+    return rows.length ? new URL(rows[0].getResultByName("url")).hostname : "";
+  }
+
+  async function openExisting(file) {
+    const { DownloadIntegration } = ChromeUtils.importESModule("resource://gre/modules/DownloadIntegration.sys.mjs");
+    await DownloadIntegration.launchDownload(
+      { target: { path: file.path }, source: { url: Services.io.newFileURI(file).spec } }, { useSystemDefault: true });
+  }
+
+  function showExisting(file) {
+    const { DownloadsCommon } = ChromeUtils.importESModule("moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs");
+    DownloadsCommon.showDownloadedFile(file);
+  }
+
   function previews(win, slots) {
     const browsers = new Set();
     let stopped = false;
@@ -170,6 +230,10 @@
       }
       if (stopped) return;
       if (!drawn) { note(`no preview for ${slot.name}`); return; }
+      if (drawn.natural) {
+        slot.pixels.textContent = `${drawn.natural[0]} \u00d7 ${drawn.natural[1]} px`;
+        slot.pixels.hidden = false;
+      }
       const canvas = win.document.createElementNS(XH, "canvas");
       canvas.className = "zzdl-content";
       canvas.width = drawn.width;
@@ -201,36 +265,49 @@
       const doc = win.document;
       const host = doc.createElementNS(XH, "dialog");
       host.id = "zzdl-ask";
-      if (prefNum(P + "preview.layout", 0) === 1) host.className = "zzdl-beside";
+      const position = prefNum(P + "name.position", 0);
+      for (const [cls, on] of [
+        ["zzdl-beside", prefNum(P + "preview.layout", 0) === 1],
+        ["zzdl-faint", prefNum(P + "look", 0) === 1],
+        ["zzdl-name-title", position === 1],
+        ["zzdl-name-buttons", position === 2],
+      ]) if (on) host.classList.add(cls);
       host.setAttribute("aria-labelledby", "zzdl-title");
       host.setAttribute("aria-describedby", "zzdl-name zzdl-where zzdl-details");
-      const add = (parent, cls, text) => {
-        const e = parent.appendChild(doc.createElementNS(XH, "div"));
+      const add = (parent, cls, text, tag = "div") => {
+        const e = parent.appendChild(doc.createElementNS(XH, tag));
         e.className = cls;
         if (text !== undefined) e.textContent = text;
         return e;
       };
       const panel = add(host, "zzdl-panel");
-      add(panel, "zzdl-title", "That name is already taken").id = "zzdl-title";
-      add(panel, "zzdl-name", target.leafName).id = "zzdl-name";
-      add(panel, "zzdl-where", folderPath).id = "zzdl-where";
-      const compare = add(panel, "zzdl-compare");
+      const head = add(panel, "zzdl-head");
+      add(head, "zzdl-title", "That name is already taken").id = "zzdl-title";
+      add(head, "zzdl-name", target.leafName).id = "zzdl-name";
+      add(head, "zzdl-where", folderPath).id = "zzdl-where";
+      const body = add(panel, "zzdl-body");
+      const main = add(body, "zzdl-main");
+      const compare = add(main, "zzdl-compare");
       compare.id = "zzdl-details";
       const ext = extension(target.leafName);
       const type = PICTURES[ext] ?? VIDEOS[ext];
       const slots = [];
       const card = (cls, heading, size, lines, icon, path, growing) => {
         const box = add(compare, "zzdl-card " + cls);
-        add(box, "zzdl-heading", heading);
+        const top = add(box, "zzdl-heading");
+        add(top, "zzdl-badge", heading, "span");
         const view = add(box, "zzdl-view");
         const image = view.appendChild(doc.createElementNS(XH, "img"));
         image.className = "zzdl-icon";
         image.alt = "";
         image.src = icon;
-        if (type && path) slots.push({ view, path, growing, type, name: target.leafName });
         add(box, "zzdl-size", size === null ? "Size unknown" : readable(size));
         if (size !== null && size >= 1024) add(box, "zzdl-fact", exactly(size));
+        const pixels = add(box, "zzdl-fact zzdl-pixels");
+        pixels.hidden = true;
+        if (type && path) slots.push({ view, pixels, path, growing, type, name: target.leafName });
         for (const line of lines) add(box, "zzdl-fact", line);
+        return { box, top };
       };
       const known = (bytes) => Number.isFinite(bytes) && bytes >= 0 ? bytes : null;
       let oldSize = null, modified = 0;
@@ -239,19 +316,19 @@
       let oldIcon = typeIcon;
       if (target.path) try { oldIcon = `moz-icon:${Services.io.newFileURI(target).spec}?size=64`; } catch (error) { warnOnce("finding the icon of the existing file", error); }
       const newSize = known(incoming.bytes);
-      card("zzdl-old", "Existing file", oldSize, modified > 0
-        ? [`Modified ${new Date(modified).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`, age(modified)]
+      const existing = card("zzdl-old", "Existing file", oldSize, modified > 0
+        ? [`Modified ${new Date(modified).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} \u00b7 ${age(modified)}`]
         : [], oldIcon, target.path, false);
       card("zzdl-new", "New download", newSize, [
         ...incoming.compressed && newSize !== null ? ["compressed size sent by the server"] : [],
         "Downloading now",
-        ...incoming.host ? [`from ${incoming.host}`] : [],
+        ...incoming.host ? [incoming.host] : [],
       ], typeIcon, incoming.path, true);
       if (oldSize !== null && newSize !== null && !incoming.compressed) {
-        add(panel, "zzdl-verdict", verdict(oldSize, newSize)).id = "zzdl-verdict";
+        add(main, "zzdl-verdict", verdict(oldSize, newSize)).id = "zzdl-verdict";
         host.setAttribute("aria-describedby", "zzdl-name zzdl-where zzdl-details zzdl-verdict");
       }
-      const row = add(panel, "zzdl-buttons");
+      const row = add(body, "zzdl-buttons");
 
       let done = false, bail = null;
       let release = () => {};
@@ -271,17 +348,45 @@
         finish(CANCEL);
       });
       const onGone = () => finish(KEEP);
+      const wait = () => {
+        try { win.clearTimeout(bail); bail = win.setTimeout(() => finish(KEEP), 120000); }
+        catch (error) { warnOnce("starting the prompt timeout", error); }
+      };
 
       const button = (label, cls, choice) => {
-        const b = row.appendChild(doc.createElementNS(XH, "button"));
-        b.className = "zzdl-btn " + cls;
-        b.textContent = label;
+        const b = add(row, "zzdl-btn " + cls, label, "button");
         b.addEventListener("click", () => finish(choice));
         return b;
       };
-      button("Replace it", "zzdl-replace", REPLACE);
       const keep = button("Keep both", "zzdl-keep", KEEP);
       button("Cancel", "zzdl-cancel", CANCEL);
+      button("Replace it", "zzdl-replace", REPLACE);
+
+      if (target.path) {
+        const links = add(existing.top, "zzdl-links", undefined, "span");
+        for (const [label, name, act] of [
+          ["Open", "Open the existing file", openExisting],
+          ["Show in folder", "Show the existing file in its folder", showExisting],
+        ]) {
+          const link = add(links, "zzdl-link", label, "button");
+          link.setAttribute("aria-label", name);
+          link.addEventListener("click", async () => {
+            wait();
+            try { await act(target); } catch (error) { warnOnce(name.toLowerCase(), error); }
+          });
+        }
+        const line = (cls, what, value) => {
+          const e = add(existing.box, "zzdl-fact " + cls);
+          e.hidden = true;
+          value.then((text) => { if (text) { e.textContent = text; e.hidden = false; } })
+            .catch((error) => warnOnce(what, error));
+        };
+        line("zzdl-site", "finding where the existing file came from", siteOf(target.path));
+        if (ARCHIVES.includes(ext)) {
+          line("zzdl-list", "reading the file list of the existing file",
+            archiveList(target.path).then((found) => found && listed(found)));
+        }
+      }
 
       win.addEventListener("unload", onGone, { once: true });
       (doc.body ?? doc.documentElement).appendChild(host);
@@ -289,7 +394,7 @@
       try { if (win.getComputedStyle(host).position !== "fixed") plainly(host, panel); } catch (error) { warnOnce("placing the panel", error); }
       try { host.showModal(); } catch { finish(KEEP); return; }
       release = previews(win, slots);
-      try { bail = win.setTimeout(() => finish(KEEP), 120000); } catch (error) { warnOnce("starting the prompt timeout", error); }
+      wait();
       try { keep.focus(); } catch {}
     });
   }

@@ -29,6 +29,50 @@
     "placeholder": false
   },
   {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzdl.preview.layout",
+    "label": "Where the preview sits on each card *Large shows it above the size, as wide as the card. Small shows it left of the size, and the window stays lower. Applies the next time the window opens.*",
+    "defaultValue": 0,
+    "options": [
+      {
+        "label": "Large, above the size",
+        "value": 0
+      },
+      {
+        "label": "Small, left of the size",
+        "value": 1
+      }
+    ],
+    "placeholder": false
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
+    "property": "zzdl.preview.max-mb",
+    "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. To draw that, the whole file is read and copied in memory while the window is open, so very large files take memory and time. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
+    "defaultValue": 200,
+    "options": [
+      {
+        "label": "Off",
+        "value": 0
+      },
+      {
+        "label": "50 MB",
+        "value": 50
+      },
+      {
+        "label": "200 MB",
+        "value": 200
+      },
+      {
+        "label": "500 MB",
+        "value": 500
+      }
+    ],
+    "placeholder": false
+  },
+  {
     "type": "separator",
     "label": "Only when downloads go straight to a folder *With 'Always ask you where to save files' turned on in Zen's own settings, every download opens the system save dialog, that dialog asks about replacing on its own, and this mod stays out of the way.*",
     "size": "13px",

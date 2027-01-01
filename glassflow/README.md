@@ -10,6 +10,10 @@ Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows 
 - `sine.allow-unsafe-js` set to `true` in `about:config`.
 - Scripts: `glassflow.uc.js` (preference variables at startup) and `glassflow-edges.uc.js` (rim pointer direction).
 
+## Settings search
+
+A search box above the installed mods on the settings page searches the settings of every enabled mod, including rows hidden by a page filter or by Show advanced settings. Clicking a result opens that mod's settings at the row. The box is part of Glassflow and is absent while Glassflow is off.
+
 ## Settings pages
 
 The "Show settings for" dropdown selects one page: Colour and glass, Tabs, Sidebar, Overlays, dialogs and status, Blur and transparency, Window buttons, Corners, fonts and motion, Other mods, Troubleshooting, or Everything. Hidden settings keep their values.

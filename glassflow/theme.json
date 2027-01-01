@@ -3,8 +3,8 @@
   "name": "Glassflow",
   "description": "Per-state glass theming for tabs, sidebar and window buttons. Colourless glass, independent gradients.",
   "author": "Dragon74X",
-  "version": "3.79.2",
-  "updatedAt": "2027-01-01T00:35:00Z",
+  "version": "3.80.0",
+  "updatedAt": "2027-01-01T04:50:00Z",
   "homepage": "https://github.com/Dragon74X/Zen-Personal-Mods/tree/main/glassflow",
   "readme": "https://raw.githubusercontent.com/Dragon74X/Zen-Personal-Mods/main/glassflow/README.md",
   "style": {
@@ -31,6 +31,13 @@
     "glassflow.uc.js": {
       "name": "Glassflow",
       "description": "Writes preference variables at startup, so configured values apply on launch rather than after a mod reload.",
+      "include": [
+        "chrome://browser/content/browser.xhtml"
+      ]
+    },
+    "glassflow-search.uc.js": {
+      "name": "Glassflow settings search",
+      "description": "One search box above all mods on the settings page.",
       "include": [
         "chrome://browser/content/browser.xhtml"
       ]

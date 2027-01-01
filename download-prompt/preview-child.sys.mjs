@@ -46,7 +46,7 @@ export class ZzDownloadPreviewChild extends JSWindowActorChild {
           decoder.close();
         }
       }
-      return { width: canvas.width, height: canvas.height, pixels: context.getImageData(0, 0, canvas.width, canvas.height).data };
+      return { natural: blob.type === "image/svg+xml" ? null : [w, h], width: canvas.width, height: canvas.height, pixels: context.getImageData(0, 0, canvas.width, canvas.height).data };
     } catch {
       return null;
     } finally {

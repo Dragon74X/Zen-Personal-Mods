@@ -27,9 +27,10 @@
   --zzdl-a: color-mix(in srgb, var(--zzdl-acc) var(--zzglass-sidebar-blur-tint, 10%), var(--zzdl-base));
 
   box-sizing: border-box;
-  min-width: 320px;
-  max-width: min(500px, 72vw);
-  padding: 18px 20px 14px;
+  --zzdl-lit: color-mix(in srgb, var(--zzdl-acc) 65%, light-dark(var(--zzdl-acc), white));
+  --zzdl-ink: color-mix(in srgb, var(--zzdl-acc) 45%, light-dark(black, white));
+  width: min(560px, 96vw);
+  padding: 12px 14px;
   border-radius: var(--zzglass-sidebar-blur-radius-corner, var(--zzg-round, 12px));
   border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.12));
   --zzg-edge-owner: plain;
@@ -46,67 +47,141 @@
   animation: zzdl-rise 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
+#zzdl-ask .zzdl-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+  column-gap: 10px;
+  align-items: center;
+}
+
 #zzdl-ask .zzdl-title {
+  grid-area: 1 / 1;
   font-size: 1.05em;
   font-weight: 600;
 }
 
-#zzdl-ask .zzdl-name {
-  margin-top: 10px;
-  padding: 7px 10px;
-  border-radius: calc(var(--zzg-round, 10px) * 0.7);
-  border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.10));
-  --zzg-edge-owner: plain;
-  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-left, 100%), transparent);
-  background-color: color-mix(in srgb, var(--zzdl-acc) 16%, transparent);
-  overflow-wrap: anywhere;
-}
-
 #zzdl-ask .zzdl-where {
-  margin-top: 7px;
+  grid-area: 2 / 1;
+  margin-top: 3px;
   font-size: 0.85em;
   opacity: 0.65;
   overflow-wrap: anywhere;
 }
 
+#zzdl-ask .zzdl-name {
+  grid-area: 1 / 2 / span 2;
+  justify-self: center;
+  max-width: 250px;
+  padding: 3px 8px;
+  border-radius: calc(var(--zzg-round, 10px) * 0.7);
+  border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.10));
+  --zzg-edge-owner: plain;
+  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.10)) var(--zzg-follow-left, 100%), transparent);
+  background-color: color-mix(in srgb, var(--zzdl-acc) 16%, transparent);
+  font-size: 1.06em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#zzdl-ask.zzdl-name-title .zzdl-name { grid-area: 1 / 2; }
+
+#zzdl-ask.zzdl-name-buttons .zzdl-name { grid-area: 2 / 2; }
+
+#zzdl-ask .zzdl-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  column-gap: 10px;
+  margin-top: 8px;
+}
+
 #zzdl-ask .zzdl-compare {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
 }
 
 #zzdl-ask .zzdl-card {
-  padding: 9px 11px;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 9px;
+  align-content: start;
+  padding: 4px 8px;
   border-radius: calc(var(--zzg-round, 10px) * 0.7);
-  border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.12));
-  --zzg-edge-owner: plain;
-  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-left, 100%), transparent);
+  border: 1px solid;
+  border-color: color-mix(in srgb, currentColor 24%, transparent);
+  background-color: color-mix(in srgb, currentColor 4%, transparent);
   overflow-wrap: anywhere;
 }
 
 #zzdl-ask .zzdl-new {
-  background-color: color-mix(in srgb, var(--zzdl-acc) 14%, transparent);
+  border-color: color-mix(in srgb, var(--zzdl-lit) 80%, transparent);
+  background-color: color-mix(in srgb, var(--zzdl-acc) 22%, transparent);
 }
 
+#zzdl-ask .zzdl-card > * { grid-column: 2; }
+
 #zzdl-ask .zzdl-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
   font-size: 0.75em;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  opacity: 0.65;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+#zzdl-ask .zzdl-new .zzdl-heading { color: var(--zzdl-ink); }
+
+#zzdl-ask .zzdl-badge {
+  margin-inline-start: -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#zzdl-ask .zzdl-new .zzdl-badge { background-color: color-mix(in srgb, var(--zzdl-acc) 30%, transparent); }
+
+#zzdl-ask .zzdl-links {
+  display: flex;
+  gap: 10px;
+  margin-inline-start: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#zzdl-ask .zzdl-link {
+  appearance: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.05em;
+  font-weight: 400;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 #zzdl-ask .zzdl-view {
+  grid-row: 1 / span 9;
+  align-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 112px;
-  margin-top: 6px;
+  height: 72px;
 }
 
+#zzdl-ask .zzdl-card > .zzdl-view { grid-column: 1; }
+
 #zzdl-ask .zzdl-content {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
@@ -115,96 +190,126 @@
   height: 48px;
 }
 
-#zzdl-ask.zzdl-beside .zzdl-card {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  column-gap: 10px;
-  align-content: start;
-}
+#zzdl-ask.zzdl-beside .zzdl-card { grid-template-columns: 42px minmax(0, 1fr); }
 
-#zzdl-ask.zzdl-beside .zzdl-card > * { grid-column: 2; }
-
-#zzdl-ask.zzdl-beside .zzdl-heading { grid-column: 1 / -1; }
-
-#zzdl-ask.zzdl-beside .zzdl-view {
-  grid-column: 1;
-  grid-row: 2 / span 5;
-  height: 64px;
-}
+#zzdl-ask.zzdl-beside .zzdl-view { height: 36px; }
 
 #zzdl-ask.zzdl-beside .zzdl-icon {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
 }
 
 #zzdl-ask .zzdl-size {
-  margin-top: 4px;
-  font-size: 1.35em;
+  font-size: 1.15em;
   font-weight: 600;
+  line-height: 1.2;
 }
 
 #zzdl-ask .zzdl-fact {
-  margin-top: 2px;
   font-size: 0.82em;
-  opacity: 0.65;
+  opacity: 0.8;
+}
+
+#zzdl-ask .zzdl-list {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 #zzdl-ask .zzdl-verdict {
-  margin-top: 10px;
+  margin-top: 6px;
   font-weight: 600;
-  color: color-mix(in srgb, var(--zzdl-acc) 45%, light-dark(black, white));
+  color: var(--zzdl-ink);
 }
 
 #zzdl-ask .zzdl-buttons {
   display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 16px;
+  flex-direction: column;
+  gap: 5px;
 }
 
 #zzdl-ask .zzdl-btn {
+  --zzdl-fill: 14%;
   appearance: none;
+  min-width: 0;
+  margin: 0;
   font: inherit;
   color: inherit;
   cursor: pointer;
-  padding: 7px 14px;
+  padding: 3px 12px;
   border-radius: var(--zzg-round, 10px);
   border: 1px solid var(--zzg-rim-all, rgb(255 255 255 / 0.14));
   --zzg-edge-owner: plain;
   border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-left, 100%), transparent);
-  background-color: color-mix(in srgb, var(--zzdl-acc) 14%, transparent);
+  background-color: color-mix(in srgb, var(--zzdl-acc) var(--zzdl-fill), transparent);
   background-image: var(--zzg-sheen, none);
   transition: background-color 120ms ease-out, transform 90ms ease-out;
 }
 
-#zzdl-ask .zzdl-btn:hover {
-  background-color: color-mix(in srgb, var(--zzdl-acc) 32%, transparent);
+#zzdl-ask .zzdl-btn:hover { --zzdl-fill: 32%; }
+
+#zzdl-ask .zzdl-btn:active { transform: translateY(1px); }
+
+#zzdl-ask .zzdl-keep {
+  --zzdl-fill: 42%;
+  flex: 2 1 0;
+  border-color: color-mix(in srgb, var(--zzdl-lit) 80%, transparent);
+  font-weight: 600;
 }
 
-#zzdl-ask .zzdl-btn:active {
-  transform: translateY(1px);
-}
-
-#zzdl-ask .zzdl-btn:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--zzdl-acc) 65%, white);
-  outline-offset: 2px;
-}
-
-#zzdl-ask .zzdl-replace {
-  background-color: color-mix(in srgb, var(--zzdl-acc) 42%, transparent);
-}
-
-#zzdl-ask .zzdl-replace:hover {
-  background-color: color-mix(in srgb, var(--zzdl-acc) 58%, transparent);
-}
+#zzdl-ask .zzdl-keep:hover { --zzdl-fill: 58%; }
 
 #zzdl-ask .zzdl-cancel {
+  --zzdl-fill: 8%;
+  flex: 1 1 0;
   opacity: 0.7;
 }
 
 #zzdl-ask .zzdl-cancel:hover {
+  --zzdl-fill: 32%;
   opacity: 1;
 }
+
+#zzdl-ask .zzdl-replace {
+  --zzdl-fill: 0%;
+  flex: 1.4 1 0;
+  margin-top: 10px;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+#zzdl-ask .zzdl-replace:hover { --zzdl-fill: 32%; }
+
+#zzdl-ask .zzdl-btn:focus-visible, #zzdl-ask .zzdl-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--zzdl-acc) 65%, white);
+  outline-offset: 2px;
+}
+
+#zzdl-ask .zzdl-btn:focus-visible { border-color: transparent; }
+
+#zzdl-ask.zzdl-faint .zzdl-card { border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.12)) var(--zzg-follow-left, 100%), transparent); }
+
+#zzdl-ask.zzdl-faint .zzdl-new {
+  border-color: color-mix(in srgb, var(--zzdl-lit) 50%, transparent);
+  background-color: color-mix(in srgb, var(--zzdl-acc) 14%, transparent);
+}
+
+#zzdl-ask.zzdl-faint .zzdl-fact { opacity: 0.65; }
+
+#zzdl-ask.zzdl-faint .zzdl-name { font-size: 1em; }
+
+#zzdl-ask.zzdl-faint .zzdl-keep {
+  --zzdl-fill: 28%;
+  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-left, 100%), transparent);
+}
+
+#zzdl-ask.zzdl-faint .zzdl-replace {
+  --zzdl-fill: 14%;
+  border-color: color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-top, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-right, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-bottom, 100%), transparent) color-mix(in srgb, var(--zzg-rim-all, rgb(255 255 255 / 0.14)) var(--zzg-follow-left, 100%), transparent);
+}
+
+#zzdl-ask.zzdl-faint .zzdl-keep:hover, #zzdl-ask.zzdl-faint .zzdl-replace:hover { --zzdl-fill: 58%; }
+
+#zzdl-ask.zzdl-faint .zzdl-btn:focus-visible { border-color: transparent; }
 
 @keyframes zzdl-fade { from { opacity: 0; } }
 @keyframes zzdl-rise { from { opacity: 0; transform: translateY(6px) scale(0.985); } }

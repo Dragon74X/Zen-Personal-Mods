@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zzglassInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { generation: (previous?.generation | 0) + 1, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -873,13 +873,13 @@
       window.addUnloadListener?.(() => {
         cleanup();
         if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-glassflow") === "release") {
-          try { syncOtherMods(true); } catch {}
-          try { syncSubmenuDelay(true); } catch {}
+          try { syncOtherMods(true); } catch (error) { warnOnce("restoring other mods' settings", error); }
+          try { syncSubmenuDelay(true); } catch (error) { warnOnce("restoring the submenu delay", error); }
           const style = document.documentElement.style;
           for (const name of [...style].filter(n => n.startsWith("--zzglass-"))) style.removeProperty(name);
         }
       });
-    } catch {}
+    } catch (error) { warnOnce("registering the unload handler", error); }
     instance.retire = cleanup;
   }
 
@@ -993,12 +993,11 @@
     return wrote > 0;
   }
 
-  try { injectPrefVars(); } catch {}
-  seedDefaults().then((wrote) => { if (wrote) injectPrefVars(); }).catch(() => {});
+  try { injectPrefVars(); } catch (error) { warnOnce("writing the settings", error); }
+  seedDefaults().then((wrote) => { if (wrote) injectPrefVars(); }).catch(error => warnOnce("writing default settings", error));
 
 
   let started = false;
-  let waitTimer = null;
   let obs = null;
 
   const stopWaiting = () => {
@@ -1006,7 +1005,6 @@
       try { Services.obs.removeObserver(obs, "browser-delayed-startup-finished"); } catch {}
       obs = null;
     }
-    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
   };
 
   const startOnce = () => {
@@ -1033,11 +1031,5 @@
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
     window.addEventListener("unload", stopWaiting, { once: true });
-
-    const deadline = Date.now() + 60000;
-    waitTimer = setInterval(() => {
-      if (windowReady()) startOnce();
-      else if (Date.now() > deadline) stopWaiting();
-    }, 500);
   }
 })();

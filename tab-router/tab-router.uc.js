@@ -3594,7 +3594,7 @@
     try {
       const res = await fetch(`chrome://sine/content/${MOD_ID}/preferences.json`);
       const json = await res.json();
-      declared = Array.isArray(json) ? json : (json.preferences ?? []);
+      declared = json;
     } catch { return false; }
 
     const S = Services.prefs;
@@ -3612,7 +3612,6 @@
   }
 
   let started = false;
-  let waitTimer = null;
   let obs = null;
 
   const stopWaiting = () => {
@@ -3620,7 +3619,6 @@
       try { Services.obs.removeObserver(obs, "browser-delayed-startup-finished"); } catch {}
       obs = null;
     }
-    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
   };
 
   seedDefaults().catch(() => {});
@@ -3657,11 +3655,5 @@
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
     window.addEventListener("unload", stopWaiting, { once: true });
-
-    const deadline = Date.now() + 60000;
-    waitTimer = setInterval(() => {
-      if (windowReady()) startOnce();
-      else if (Date.now() > deadline) stopWaiting();
-    }, 500);
   }
 })();

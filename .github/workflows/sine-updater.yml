@@ -19,12 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - zen: "1.24b"
-            sha256: "2d55965f1952f2e5489dfaf954d613ebbf6361c5ca2bcad95ab8d3c0a481d6a4"
-          - zen: "1.26b"
-            sha256: "e56c9805ceacc0758cc9640b12ec93f8adfc75db82c7c8f918af773677418846"
-          - zen: "1.27.1b"
-            sha256: "fd6c2a5143868c7600bd6903f1d08c79932c03cb0fad624472586c1d7f0db37e"
+          - zen: "1.28b"
+            sha256: "5f29eb21ebc749bda9d576b6dc0145c1218dab2ce83c2410ac7c06fff45c2f17"
     runs-on: windows-latest
     timeout-minutes: 10
     env:

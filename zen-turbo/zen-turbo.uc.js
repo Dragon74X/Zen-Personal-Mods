@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zzturboInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { generation: (previous?.generation | 0) + 1, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -192,7 +192,7 @@
       if (hit) stats.hits++; else stats.cold++;
       if (hit) bumpOrigin(uri.prePath, "hits");
       note(`${hit ? "HIT" : "cold"} ${uri.prePath}`);
-    } catch {}
+    } catch (error) { warnOnce("recording a page load", error); }
   }
   const isPrivate = () => {
     try {
@@ -483,7 +483,7 @@
     try { window.addUnloadListener?.(() => {
       cleanup();
       if (!window.__zzSineWindowClosing && window.__zzSineUnloadReasons?.get("zz-zen-turbo") === "release") syncPacks(true);
-    }); } catch {}
+    }); } catch (error) { warnOnce("registering the unload handler", error); }
     instance.retire = cleanup;
   }
 
@@ -494,7 +494,7 @@
     try {
       const res = await fetch(`chrome://sine/content/${MOD_ID}/preferences.json`);
       const json = await res.json();
-      declared = Array.isArray(json) ? json : (json.preferences ?? []);
+      declared = json;
     } catch { return false; }
 
     const S = Services.prefs.getDefaultBranch("");
@@ -511,7 +511,6 @@
   }
 
   let started = false;
-  let waitTimer = null;
   let obs = null;
 
   const stopWaiting = () => {
@@ -519,7 +518,6 @@
       try { Services.obs.removeObserver(obs, "browser-delayed-startup-finished"); } catch {}
       obs = null;
     }
-    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
   };
 
   const defaultsReady = seedDefaults();
@@ -550,11 +548,5 @@
     };
     Services.obs.addObserver(obs, "browser-delayed-startup-finished");
     window.addEventListener("unload", stopWaiting, { once: true });
-
-    const deadline = Date.now() + 60000;
-    waitTimer = setInterval(() => {
-      if (windowReady()) startOnce();
-      else if (Date.now() > deadline) stopWaiting();
-    }, 500);
   }
 })();

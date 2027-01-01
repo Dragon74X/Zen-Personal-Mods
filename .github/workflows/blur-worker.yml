@@ -1,0 +1,26 @@
+name: Blur and corner probe workers
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/native-blur*'
+      - 'tools/corner-probe*'
+      - '.github/workflows/blur-worker.yml'
+permissions:
+  contents: read
+jobs:
+  blur-worker:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise embedded worker with Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/native-blur-worker.test.ps1
+      - name: Exercise real file handoff with reader-held Windows files
+        run: node --test tools/native-blur-ipc.test.mjs
+      - name: Corner probe worker photographs its own window (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tools/corner-probe-worker.test.ps1

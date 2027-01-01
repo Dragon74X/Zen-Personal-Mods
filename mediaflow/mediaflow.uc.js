@@ -12,7 +12,7 @@
   const watching = observer => { undo.push(() => observer.disconnect()); return observer; };
 
   const LOG_PREFIX = "[Mediaflow]";
-  const ACTOR_VERSION = "2.11.1";
+  const ACTOR_VERSION = "2.11.2";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -20,6 +20,8 @@
   const log = (...a) => console.log(LOG_PREFIX, ...a);
   const warn = (...a) => console.warn(LOG_PREFIX, ...a);
   const err = (...a) => console.error(LOG_PREFIX, ...a);
+  const warned = new Set();
+  const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); warn(`${what} failed:`, error); } };
   const safe = (fn) => {
     try {
       return fn();
@@ -751,7 +753,7 @@
     const frames = top ? [top] : [];
     while (frames.length) {
       const bc = frames.shift();
-      const percent = await safe(() => bc.currentWindowGlobal?.getActor("ZzMediaflow").sendQuery("ZenPiP:Volume", { delta }))?.catch(() => null);
+      const percent = await safe(() => bc.currentWindowGlobal?.getActor("ZzMediaflow").sendQuery("ZenPiP:Volume", { delta }))?.catch(error => { warnOnce("changing the preview volume", error); return null; });
       if (typeof percent === "number") { showVolume(percent); return percent; }
       safe(() => frames.push(...bc.children));
     }

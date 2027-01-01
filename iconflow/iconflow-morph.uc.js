@@ -5,6 +5,8 @@
 // ==/UserScript==
 (() => {
 'use strict';
+const warned = new Set();
+const warnOnce = (what, error) => { if (!warned.has(what)) { warned.add(what); console.warn(`[Iconflow] ${what} failed:`, error); } };
 const KEY='__zziconMorphInstance';window[KEY]?.retire();
 const S=Services.prefs,abort=new AbortController(),records=new Map(),pendingHosts=new Map(),images=new Map(),roots=new Set(),dirty=new Set();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),forced=matchMedia('(forced-colors: active)');
@@ -216,7 +218,7 @@ async function contextBookmarks(){
   const uri=id==='context_bookmarkTab'?window.TabContextMenu?.contextTab?.linkedBrowser?.currentURI:
    id==='context-bookmarklink'?window.gContextMenu?.linkURI:gBrowser.selectedBrowser?.currentURI;
   if(!uri)continue;const url=uri.spec,token={};host.zziconBookmarkRequest=token;
-  const saved=await PlacesUtils.bookmarks.fetch({url}).catch(()=>null);
+  const saved=await PlacesUtils.bookmarks.fetch({url}).catch(error => { warnOnce("looking up a bookmark", error); return null; });
   if(!retired&&host.isConnected&&host.zziconBookmarkRequest===token){host.zziconBookmarked=!!saved;const r=records.get(host);if(r)mark(r);}
  }
 }

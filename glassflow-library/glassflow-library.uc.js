@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zzlibInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { generation: (previous?.generation | 0) + 1, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -31,7 +31,7 @@
     else root.style.setProperty(name, value);
   }
   const writeAll = () => {
-    try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch {}
+    try { for (const leaf of Services.prefs.getBranch(PREFIX).getChildList("")) write(PREFIX + leaf); } catch (error) { warnOnce("writing the settings", error); }
   };
 
   async function seedDefaults() {
@@ -106,7 +106,7 @@
     });
     unpatch = () => Object.defineProperty(proto, "openProgress", original);
     replace();
-  }).catch(() => {});
+  }).catch(error => warnOnce("patching the library view", error));
   function replace() {
     const lib = Library() && libraryNode();
     if (lib) lib.openProgress = lib.openProgress;
@@ -402,7 +402,7 @@
   const observer = { observe(_s, _t, data) { if (data?.startsWith(PREFIX)) { write(data); try { onSetting(data); } catch (e) { console.error(e); } } } };
   const sideObserver = { observe() { replace(); } };
   writeAll();
-  seedDefaults().catch(() => {});
+  seedDefaults().catch(error => warnOnce("writing default settings", error));
   syncButton();
   Services.prefs.addObserver(PREFIX, observer);
   Services.prefs.addObserver("zen.tabs.vertical.right-side", sideObserver);

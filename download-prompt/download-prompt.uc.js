@@ -11,7 +11,7 @@
 
   const INSTANCE_KEY = "__zzdlInstance";
   const previous = window[INSTANCE_KEY];
-  try { previous?.retire?.(); } catch {}
+  try { previous?.retire?.(); } catch (error) { warnOnce("retiring the old copy", error); }
   const instance = { generation: (previous?.generation | 0) + 1, retire: () => {} };
   window[INSTANCE_KEY] = instance;
 
@@ -173,9 +173,9 @@
       win.addEventListener("unload", onGone, { once: true });
       (doc.body ?? doc.documentElement).appendChild(host);
       win[QUESTION] = finish;
-      try { if (win.getComputedStyle(host).position !== "fixed") plainly(host, panel); } catch {}
+      try { if (win.getComputedStyle(host).position !== "fixed") plainly(host, panel); } catch (error) { warnOnce("placing the panel", error); }
       try { host.showModal(); } catch { finish(KEEP); return; }
-      try { bail = win.setTimeout(() => finish(KEEP), 120000); } catch {}
+      try { bail = win.setTimeout(() => finish(KEEP), 120000); } catch (error) { warnOnce("starting the prompt timeout", error); }
       try { keep.focus(); } catch {}
     });
   }
@@ -317,7 +317,7 @@
       retired = true;
       window.removeEventListener("unload", cleanup);
       try { window[QUESTION]?.(KEEP); } catch {}
-      try { uninstall(); } catch {}
+      try { uninstall(); } catch (error) { warnOnce("uninstalling", error); }
       for (const topic of TOPICS) try { Services.obs.removeObserver(encodings, topic); } catch {}
       try { if (window.DownloadPrompt?.install === install) delete window.DownloadPrompt; } catch {}
     };

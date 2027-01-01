@@ -661,7 +661,8 @@ def check_library_hover(m, root, arc):
         m.script("Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService)"
                  ".loadAndRegisterSheet(Services.io.newURI(" + json.dumps(sheet.resolve().as_uri()) + "),1);return true;")
     for mod in mods:
-        m.script((root / mod / (mod + ".uc.js")).read_text() + "\nreturn true;")
+        url = f"chrome://sine/content/zz-{mod}/{mod}.uc.js"
+        m.script("Services.scriptloader.loadSubScript(" + json.dumps(url) + ",window);return true;")
     m.script("""return (async()=>{
       gZenCompactModeManager.preference=true;
       const {Downloads}=ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');

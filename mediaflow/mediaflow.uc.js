@@ -12,7 +12,7 @@
   const watching = observer => { undo.push(() => observer.disconnect()); return observer; };
 
   const LOG_PREFIX = "[Mediaflow]";
-  const ACTOR_VERSION = "2.11.2";
+  const ACTOR_VERSION = "2.12.0";
   const CAPTIONS_PREF = "zzmedia.preview.captions";
   const CAPTIONS_WHEN_PIP_HIDDEN_PREF =
     "zzmedia.preview.captions-when-hidden";
@@ -216,6 +216,25 @@
       font-size: 7px;
     }
     .zzmf-pip-forward::after { transform: scaleX(-1); }
+    .zzmf-volume {
+      position: absolute;
+      z-index: 5;
+      display: flex;
+      justify-content: center;
+      width: 26px;
+      height: 72px;
+      padding: 6px 0;
+      box-sizing: border-box;
+      pointer-events: auto;
+      border-radius: 8px;
+      background: rgb(20 20 24 / 0.86);
+      box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+    }
+    .zzmf-volume input { writing-mode: vertical-lr; direction: rtl; width: 16px; height: 100%; margin: 0; accent-color: white; cursor: pointer; }
+    @media (prefers-reduced-transparency: reduce), (forced-colors), (prefers-contrast) {
+      .zzmf-volume { background: Canvas; border: 1px solid CanvasText; }
+      .zzmf-volume input { accent-color: Highlight; }
+    }
     .zzmf-pip-mute { bottom: 3px; right: 4px; --zzmf-icon: url("chrome://browser/skin/zen-icons/media-unmute.svg"); }
     #zen-sidebar-pip-container[zzmf-muted] .zzmf-pip-mute { --zzmf-icon: url("chrome://browser/skin/zen-icons/media-mute.svg"); }
     .zzmf-pip-time { position: absolute; left: 8px; bottom: 11px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
@@ -749,16 +768,79 @@
     label.removeAttribute("data-l10n-id");
     label.textContent = `Volume ${percent}%`;
   }
-  async function changeVolume(top, delta) {
+  async function requestVolume(top, data) {
     const frames = top ? [top] : [];
     while (frames.length) {
       const bc = frames.shift();
-      const percent = await safe(() => bc.currentWindowGlobal?.getActor("ZzMediaflow").sendQuery("ZenPiP:Volume", { delta }))?.catch(error => { warnOnce("changing the preview volume", error); return null; });
-      if (typeof percent === "number") { showVolume(percent); return percent; }
+      const percent = await safe(() => bc.currentWindowGlobal?.getActor("ZzMediaflow").sendQuery("ZenPiP:Volume", data))?.catch(error => { warnOnce("changing the preview volume", error); return null; });
+      if (typeof percent === "number") return percent;
       safe(() => frames.push(...bc.children));
     }
     return null;
   }
+  async function changeVolume(top, delta) {
+    const percent = await requestVolume(top, { delta });
+    if (percent === null) return;
+    showVolume(percent);
+    if (volumeBox.isConnected && volumeTop === top) volumeRange.value = String(percent);
+  }
+  const volumeBox = document.createElement("div");
+  volumeBox.className = "zzmf-volume";
+  const volumeRange = document.createElement("input");
+  volumeRange.type = "range";
+  volumeRange.min = "5";
+  volumeRange.max = "100";
+  volumeRange.step = "1";
+  volumeRange.setAttribute("aria-label", "Volume");
+  volumeBox.appendChild(volumeRange);
+  let volumeTop = null, volumeButton = null, volumeTimer = 0;
+  function closeVolume() {
+    clearTimeout(volumeTimer);
+    volumeBox.remove();
+    volumeTop = volumeButton = null;
+  }
+  function keepVolume() { clearTimeout(volumeTimer); }
+  function leaveVolume() {
+    clearTimeout(volumeTimer);
+    volumeTimer = setTimeout(() => {
+      if (volumeRange.matches(":active") || volumeBox.matches(":hover") || volumeRange.matches(":focus-visible") || volumeButton?.matches(":hover")) return;
+      closeVolume();
+    }, 250);
+  }
+  async function openVolume(button, host, top) {
+    keepVolume();
+    if (!top || volumeButton === button) return;
+    volumeButton = button;
+    const percent = await requestVolume(top, {});
+    if (volumeButton !== button) return;
+    if (percent === null) { volumeButton = null; return; }
+    volumeTop = top;
+    volumeRange.value = String(percent);
+    volumeBox.style.left = volumeBox.style.top = "0px";
+    host.appendChild(volumeBox);
+    const at = button.getBoundingClientRect(), box = volumeBox.getBoundingClientRect();
+    volumeBox.style.left = `${at.x + (at.width - box.width) / 2 - box.x}px`;
+    volumeBox.style.top = `${at.y - box.height - box.y}px`;
+  }
+  on(volumeRange, "input", () => { requestVolume(volumeTop, { value: volumeRange.valueAsNumber / 100 }); });
+  for (const type of ["pointerdown", "mousedown", "click"]) on(volumeBox, type, event => event.stopPropagation());
+  on(volumeBox, "mouseenter", keepVolume);
+  on(volumeBox, "mouseleave", leaveVolume);
+  on(volumeRange, "pointerup", leaveVolume);
+  on(volumeRange, "blur", leaveVolume);
+  const cardMute = event => {
+    const front = window.gZenMediaController?.frontCard;
+    const button = event.target.closest?.(".zen-media-mute-button");
+    return button && front?.element.contains(button) ? { button, front } : null;
+  };
+  for (const type of ["mouseover", "focusin"]) on(musicPlayerUI, type, event => {
+    const hit = cardMute(event);
+    if (hit) openVolume(hit.button, hit.front.element, safe(() => hit.front.browser.browsingContext));
+  });
+  for (const type of ["mouseout", "focusout"]) on(musicPlayerUI, type, event => {
+    if (cardMute(event)) leaveVolume();
+  });
+  undo.push(closeVolume);
   let wheelTravel = 0;
   function volumeWheel(event, top) {
     if (!top || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || !event.deltaY) return;
@@ -883,6 +965,8 @@
 
   on(musicPlayerUI, "mouseenter", bump);
   on(musicPlayerUI, "mouseleave", bump);
+  for (const type of ["mouseenter", "focus"]) on(mute, type, () => openVolume(mute, controls, sourceBC?.top));
+  for (const type of ["mouseleave", "blur"]) on(mute, type, leaveVolume);
   for (const ev of [
     "transitionrun",
     "transitionend",

@@ -867,7 +867,7 @@ export class ZzMediaflowChild extends JSWindowActorChild {
       return;
     }
     if (msg.name === "ZenPiP:Volume") {
-      return this._volumeBy(msg.data?.delta);
+      return this._volume(msg.data);
     }
     if (msg.name === "ZenPiP:Control") {
       this._control(msg.data?.action, msg.data?.value);
@@ -882,12 +882,14 @@ export class ZzMediaflowChild extends JSWindowActorChild {
     }
   }
 
-  _volumeBy(delta) {
+  _volume({ delta, value } = {}) {
     const media = this._video
       ? [this._video]
       : [...(this.contentWindow?.document?.querySelectorAll("video, audio") || [])].filter(m => !m.paused && !m.muted);
-    if (!media.length || !Number.isFinite(delta)) return null;
-    const next = Math.round(Math.max(0.05, Math.min(1, media[0].volume + delta)) * 100) / 100;
+    if (!media.length) return null;
+    const wanted = value ?? media[0].volume + delta;
+    if (!Number.isFinite(wanted)) return Math.round(media[0].volume * 100);
+    const next = Math.round(Math.max(0.05, Math.min(1, wanted)) * 100) / 100;
     for (const element of media) element.volume = next;
     return Math.round(next * 100);
   }

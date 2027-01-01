@@ -9,6 +9,7 @@ Fine-tuning rows are hidden until **Show advanced settings** is on. Hidden rows 
 - Shows a live preview above the music bar while a video plays in another tab, with optional captions.
 - Optional controls on the preview: play and pause, skip back and forward, a draggable timeline, mute, Picture-in-Picture and hide. Pausing from them keeps the preview up.
 - The mouse wheel over the preview or the music bar changes the volume in steps of 5% (Scroll to change volume, default on).
+- Pointing at the mute button on the preview or on the front card of the music bar opens a volume slider (5% to 100%).
 - The preview can grow on hover and can switch to the tab the video plays in when clicked.
 - The music bar can always show its title and progress rows, or hide the title row, progress bar, playback buttons and floating music notes.
 - Colour and glass behind the player are set in Glassflow.

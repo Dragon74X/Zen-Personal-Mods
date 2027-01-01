@@ -356,47 +356,130 @@
     return true;
   }
 
+  function takenName(directTarget, cancelable) {
+    let suggested = "";
+    try { suggested = cancelable.QueryInterface(Ci.nsIHelperAppLauncher).suggestedFileName; }
+    catch (error) { if (error.result !== Cr.NS_ERROR_NO_INTERFACE) warnOnce("reading the suggested name", error); }
+    const file = directTarget.QueryInterface(Ci.nsIFileURL).file;
+    if (!suggested || file.leafName === suggested) return null;
+    const original = file.parent.clone();
+    original.append(suggested);
+    return original.exists() && original.isFile() ? original : null;
+  }
+
+  function opened(transfer, [source, , directTarget, , mimeInfo, , tempFile, cancelable, , , , , , , browsingContextId]) {
+    const m = mode();
+    if (m === KEEP || !(mimeInfo instanceof Ci.nsIMIMEInfo) || mimeInfo.preferredAction === Ci.nsIMIMEInfo.saveToDisk) return;
+    const original = takenName(directTarget, cancelable);
+    if (!original) return;
+    const win = BrowsingContext.get(browsingContextId)?.topChromeWindow ?? Services.wm.getMostRecentWindow("navigator:browser");
+    let choice = Promise.resolve(m);
+    if (m === ASK) {
+      if (!win?.document || win[QUESTION]) return;
+      let host = "";
+      try { host = source.host; } catch (error) { if (error.name !== "NS_ERROR_FAILURE") warnOnce("reading the download address", error); }
+      choice = ask(win, original, original.parent.path, {
+        bytes: cancelable.QueryInterface(Ci.nsIHelperAppLauncher).contentLength, host,
+        compressed: compressed.has(source.spec), path: tempFile?.path,
+      });
+    }
+    transfer._promiseDownload.then((download) => {
+      const launch = download.launch;
+      download.launch = async function (...options) {
+        delete this.launch;
+        const answer = await choice;
+        note(`${original.leafName} is taken -> ${NAMES[answer]}`);
+        if (answer === REPLACE) {
+          try {
+            await IOUtils.move(this.target.path, original.path);
+            this.target.path = original.path;
+            await this.refresh();
+          } catch (error) {
+            warnOnce("replacing the file", error);
+            warnKept(win, original.path, this.target.path);
+          }
+        } else if (answer === CANCEL) {
+          const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+          await (await Downloads.getList(Downloads.ALL)).remove(this);
+          await IOUtils.remove(this.target.path);
+          return undefined;
+        }
+        return launch.apply(this, options);
+      };
+      choice.then(async (answer) => {
+        if (answer !== CANCEL || download.stopped) return;
+        await download.finalize(true);
+        const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+        await (await Downloads.getList(Downloads.ALL)).remove(download);
+        await IOUtils.remove(download.target.path);
+      }).catch((error) => warnOnce("cancelling the download", error));
+    }).catch((error) => warnOnce("following the download", error));
+  }
+
+  const HOOKS = [
+    {
+      module: MODULE,
+      name: "nsUnknownContentTypeDialog",
+      method: "promptForSaveToFileAsync",
+      wrap: (orig) => async function (launcher, context, name, ext, forcePrompt) {
+        let handled = false;
+        try { handled = await preflight(this, launcher, context, name, ext, forcePrompt); }
+        catch (e) { note(`failed while deciding: ${e}`); }
+        if (handled) return undefined;
+        try {
+          return orig.apply(this, arguments);
+        } catch (e) {
+          console.error("[DownloadPrompt] the browser's own save handler threw:", e);
+          try { launcher?.saveDestinationAvailable(null); } catch (error) { warnOnce("cancelling the failed download", error); }
+          return undefined;
+        }
+      },
+    },
+    {
+      module: "resource://gre/modules/DownloadLegacy.sys.mjs",
+      name: "DownloadLegacyTransfer",
+      method: "_nsITransferInitInternal",
+      wrap: (orig) => function (...args) {
+        const result = orig.apply(this, args);
+        try { opened(this, args); } catch (e) { note(`failed on a file the browser opens itself: ${e}`); }
+        return result;
+      },
+    },
+  ];
+
   const mine = new Set();
 
-  function target() {
+  function target(hook = HOOKS[0]) {
     let proto = null;
-    try { proto = ChromeUtils.importESModule(MODULE)?.nsUnknownContentTypeDialog?.prototype; }
-    catch (e) { note(`could not read ${MODULE}: ${e}`); }
-    if (typeof proto?.promptForSaveToFileAsync === "function") return proto;
-    note("no hook: this browser's download code is not shaped the way the mod expects");
+    try { proto = ChromeUtils.importESModule(hook.module)?.[hook.name]?.prototype; }
+    catch (e) { note(`could not read ${hook.module}: ${e}`); }
+    if (typeof proto?.[hook.method] === "function") return proto;
+    note(`no hook: ${hook.name} is not shaped the way the mod expects`);
     return null;
   }
 
   function install() {
-    const proto = target();
-    if (!proto) return "no hook";
-    if (proto[MARK]) return "already installed";
-    const orig = proto.promptForSaveToFileAsync;
-    const fn = async function (launcher, context, name, ext, forcePrompt) {
-      let handled = false;
-      try { handled = await preflight(this, launcher, context, name, ext, forcePrompt); }
-      catch (e) { note(`failed while deciding: ${e}`); }
-      if (handled) return undefined;
-      try {
-        return orig.apply(this, arguments);
-      } catch (e) {
-        console.error("[DownloadPrompt] the browser's own save handler threw:", e);
-        try { launcher?.saveDestinationAvailable(null); } catch (error) { warnOnce("cancelling the failed download", error); }
-        return undefined;
-      }
-    };
-    Object.defineProperty(proto, MARK, { value: { fn, orig }, configurable: true });
-    proto.promptForSaveToFileAsync = fn;
-    mine.add(fn);
-    note("install: patched");
-    return "installed";
+    let result = "already installed";
+    for (const hook of HOOKS) {
+      const proto = target(hook);
+      if (!proto) return "no hook";
+      if (proto[MARK]) continue;
+      const orig = proto[hook.method], fn = hook.wrap(orig);
+      Object.defineProperty(proto, MARK, { value: { fn, orig }, configurable: true });
+      proto[hook.method] = fn;
+      mine.add(fn);
+      note(`install: patched ${hook.method}`);
+      result = "installed";
+    }
+    return result;
   }
 
   function uninstall() {
     let removed = false;
-    const proto = target(), held = proto?.[MARK];
-    if (held && mine.has(held.fn) && proto.promptForSaveToFileAsync === held.fn) {
-      proto.promptForSaveToFileAsync = held.orig;
+    for (const hook of HOOKS) {
+      const proto = target(hook), held = proto?.[MARK];
+      if (!held || !mine.has(held.fn) || proto[hook.method] !== held.fn) continue;
+      proto[hook.method] = held.orig;
       delete proto[MARK];
       removed = true;
     }

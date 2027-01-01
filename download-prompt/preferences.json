@@ -78,7 +78,7 @@
   },
   {
     "type": "separator",
-    "label": "Only when downloads go straight to a folder *With 'Always ask you where to save files' turned on in Zen's own settings, every download opens the system save dialog, that dialog asks about replacing on its own, and this mod stays out of the way.*",
+    "label": "Only when downloads go straight to a folder *With 'Always ask you where to save files' turned on in Zen's own settings, saved downloads open the system save dialog, that dialog asks about replacing on its own, and this mod stays out of the way. Files that Zen opens itself or hands to an app show no save dialog, so the mod asks for them either way.*",
     "size": "13px",
     "margin": "18px 0 4px 0",
     "id": "zzdl.ui.section.only-when-downloads-go-straight-to-a-folder-with-always-ask-you-where-"

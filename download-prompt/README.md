@@ -20,7 +20,7 @@ Asks what to do when a download's file name already exists in the downloads fold
 - Where the preview sits on each card
   - Large, above the size (default), or small, left of the size
 - Largest file to show a preview of
-  - Off, 50 MB, 200 MB (default), 500 MB
+  - Off, 50 MB, 200 MB, 500 MB, no limit (default)
 
 ## Console helpers
 

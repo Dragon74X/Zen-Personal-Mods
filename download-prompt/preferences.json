@@ -50,8 +50,8 @@
     "type": "dropdown",
     "value": "number",
     "property": "zzdl.preview.max-mb",
-    "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. To draw that, the whole file is read and copied in memory while the window is open, so very large files take memory and time. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
-    "defaultValue": 200,
+    "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. A video is read only as far as one frame needs, a picture is read whole in a separate process. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
+    "defaultValue": 1000000,
     "options": [
       {
         "label": "Off",
@@ -68,6 +68,10 @@
       {
         "label": "500 MB",
         "value": 500
+      },
+      {
+        "label": "No limit",
+        "value": 1000000
       }
     ],
     "placeholder": false

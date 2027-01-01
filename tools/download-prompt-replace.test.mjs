@@ -4,26 +4,29 @@ import { load } from "./harness.mjs";
 
 const file = path => ({ path, leafName: path.split("/").pop(), parent: { path: "/dl" } });
 
+class Channel {}
+
 async function finish({ cut }) {
   const moves = [], notices = [];
   const globals = {
-    window: {}, Ci: {}, PathUtils: { filename: path => path.split("/").pop(), toFileURI: path => `file://${path}` },
+    window: {}, Ci: { nsIHttpChannel: Channel, nsIWebProgressListener: {} }, PathUtils: { filename: path => path.split("/").pop(), toFileURI: path => `file://${path}` },
     IOUtils: { move: async (from, to) => moves.push([from, to]) },
-    ChromeUtils: { importESModule: () => ({ PlacesUtils: { history: { update: async () => {} } } }) },
+    ChromeUtils: { importESModule: () => ({ PlacesUtils: { history: { update: async () => {}, fetch: async () => ({ annotations: new Map([["downloads/destinationFileURI", "file:///dl/a(1)"]]) }) } } }) },
   };
-  const { opened, replacing, incomplete } = await load("download-prompt", "opened, replacing, incomplete", globals);
+  const { opened, replacing } = await load("download-prompt", "opened, replacing", globals);
   const box = { PRIORITY_WARNING_HIGH: 8, appendNotification: async (id, options) => notices.push(options.label) };
-  replacing.set("https://example.test/a", { original: file("/dl/a"), win: { gNotificationBox: box } });
+  const launcher = {};
+  replacing.set(launcher, { original: file("/dl/a"), win: { gNotificationBox: box } });
   let finished = 0;
   const download = {
-    source: { url: "https://example.test/a" }, target: { path: "/dl/a(1)" }, refresh: async () => {}, _notifyChange() {},
+    saver: {}, source: { url: "https://example.test/a" }, target: { path: "/dl/a(1)" }, refresh: async () => {}, _notifyChange() {},
     _succeed: async () => { finished++; },
   };
-  const transfer = { _promiseDownload: Promise.resolve(download) };
-  opened(transfer, [{ spec: "https://example.test/a" }, , { QueryInterface: () => ({ file: file("/dl/a(1)") }) }]);
+  const transfer = { _promiseDownload: Promise.resolve(download), onStateChange() {} };
+  opened(transfer, [{ spec: "https://example.test/a" }, , { QueryInterface: () => ({ file: file("/dl/a(1)") }) }, , , , , launcher]);
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(moves, []);
-  if (cut) incomplete.add("https://example.test/a");
+  transfer.onStateChange(null, Object.assign(new Channel(), { contentLength: 10, encodedBodySize: cut ? 5 : 10 }), 0, 0);
   await download._succeed();
   return { moves, notices, finished, path: download.target.path };
 }
@@ -35,4 +38,12 @@ test("the old file is replaced only when the download has finished", async () =>
 test("a cut-off download leaves the old file and says so", async () => {
   const result = await finish({ cut: true });
   assert.deepEqual([result.moves, result.finished, result.path, result.notices.length], [[], 1, "/dl/a(1)", 1]);
+});
+
+test("a replace answer stays with its own download", async () => {
+  const { opened, replacing } = await load("download-prompt", "opened, replacing", { window: {}, Ci: { nsIMIMEInfo: Channel }, Services: { prefs: { getIntPref: () => 2 } } });
+  replacing.set({}, { original: file("/dl/a") });
+  const transfer = {};
+  opened(transfer, [{ spec: "https://example.test/a" }, , {}, , {}, , , {}]);
+  assert.equal(transfer.onStateChange, undefined);
 });

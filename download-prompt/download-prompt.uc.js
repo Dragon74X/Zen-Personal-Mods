@@ -60,34 +60,21 @@
       "background:Field;color:FieldText;box-shadow:0 18px 56px rgba(0,0,0,0.5)";
   }
 
-  const TOPICS = ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response", "http-on-stop-request"];
+  const TOPICS = ["http-on-examine-response", "http-on-examine-cached-response", "http-on-examine-merged-response"];
   const compressed = new Set();
-  const incomplete = new Set();
-  function remember(set, spec, found) {
-    set.delete(spec);
-    if (!found) return;
-    set.add(spec);
-    if (set.size > 200) set.delete(set.values().next().value);
-  }
-  function cutShort(download) {
-    return incomplete.has(download.source.url);
-  }
   const encodings = {
-    observe(channel, topic) {
-      if (topic === "http-on-stop-request") {
-        const http = channel.QueryInterface(Ci.nsIHttpChannel);
-        let length = -1;
-        try { length = http.contentLength; } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download size", error); }
-        remember(incomplete, http.URI.spec, length > 0 && http.encodedBodySize < length);
-        return;
-      }
+    observe(channel) {
       let spec, encoding = "";
       try {
         channel.QueryInterface(Ci.nsIHttpChannel);
         spec = channel.URI.spec;
         encoding = channel.getResponseHeader("Content-Encoding");
       } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download response", error); }
-      if (spec) remember(compressed, spec, encoding && encoding.trim().toLowerCase() !== "identity");
+      if (!spec) return;
+      compressed.delete(spec);
+      if (!encoding || encoding.trim().toLowerCase() === "identity") return;
+      compressed.add(spec);
+      if (compressed.size > 200) compressed.delete(compressed.values().next().value);
     },
   };
 
@@ -319,7 +306,13 @@
 
   const INCOMPLETE = "was not replaced because the new download is incomplete";
 
-  const replacing = new Map();
+  const replacing = new WeakMap();
+
+  function cutShort(channel) {
+    let length = -1;
+    try { length = channel.contentLength; } catch (error) { if (error.name !== "NS_ERROR_NOT_AVAILABLE") warnOnce("reading the download size", error); }
+    return length > 0 && channel.encodedBodySize < length;
+  }
 
   async function preflight(dialog, launcher, context, name, ext, forcePrompt) {
     if (forcePrompt || !name || !launcher) return false;
@@ -343,12 +336,25 @@
       let host = "", spec = "", partial = "";
       try { partial = launcher.targetFile.path; } catch (error) { warnOnce("finding the file being downloaded", error); }
       try { spec = launcher.source.spec; host = launcher.source.host; } catch (error) { if (error.name !== "NS_ERROR_FAILURE") warnOnce("reading the download address", error); }
-      m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, {
-        bytes: launcher.contentLength, host, compressed: compressed.has(spec), path: partial,
-      });
+      let failed = false;
+      const end = {
+        observe(channel) {
+          channel.QueryInterface(Ci.nsIHttpChannel);
+          if (channel.URI.spec === spec && !Components.isSuccessCode(channel.status)) failed = true;
+        },
+      };
+      Services.obs.addObserver(end, "http-on-stop-request");
+      try {
+        m = win[QUESTION] ? KEEP : await ask(win, target, dir.path, {
+          bytes: launcher.contentLength, host, compressed: compressed.has(spec), path: partial,
+        });
+      } finally {
+        Services.obs.removeObserver(end, "http-on-stop-request");
+      }
+      if (failed) m = CANCEL;
     }
     note(`${target.leafName} is taken -> ${NAMES[m]}`);
-    if (m === REPLACE) replacing.set(launcher.source.spec, { original: target, win: browserWindow(context) });
+    if (m === REPLACE) replacing.set(launcher, { original: target, win: browserWindow(context) });
     if (m !== CANCEL) return false;
     launcher.saveDestinationAvailable(null);
     return true;
@@ -365,22 +371,28 @@
     return original.exists() && original.isFile() ? original : null;
   }
 
-  async function rememberPlace(download) {
+  async function rememberPlace(download, numbered) {
     if (download.source.isPrivate) return;
+    const url = download.source.originalUrl || download.source.url;
+    const key = "downloads/destinationFileURI";
     try {
       const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
-      await PlacesUtils.history.update({
-        url: download.source.originalUrl || download.source.url,
-        annotations: new Map([["downloads/destinationFileURI", PathUtils.toFileURI(download.target.path)]]),
-      });
+      for (let tries = 0; tries < 50; tries++) {
+        const page = await PlacesUtils.history.fetch(url, { includeAnnotations: true });
+        if (page?.annotations.get(key) === PathUtils.toFileURI(numbered)) {
+          await PlacesUtils.history.update({ url, annotations: new Map([[key, PathUtils.toFileURI(download.target.path)]]) });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     } catch (error) {
       warnOnce("updating the download history", error);
     }
   }
 
   function opened(transfer, [source, , directTarget, , mimeInfo, , tempFile, cancelable, , , , , , , browsingContextId]) {
-    const asked = replacing.get(source.spec);
-    replacing.delete(source.spec);
+    const asked = replacing.get(cancelable);
+    replacing.delete(cancelable);
     let m, original, win;
     if (asked) {
       ({ original, win } = asked);
@@ -409,6 +421,15 @@
       await (await Downloads.getList(Downloads.ALL)).remove(download);
       await IOUtils.remove(download.target.path);
     };
+    let channel = null;
+    const progress = transfer.onStateChange;
+    transfer.onStateChange = function (webProgress, request, flags, status) {
+      if (request instanceof Ci.nsIHttpChannel) channel = request;
+      return progress.apply(this, arguments);
+    };
+    const incomplete = (download) => download.saver.copySaver
+      ? download.hasProgress && download.target.size !== download.totalBytes
+      : channel !== null && cutShort(channel);
     transfer._promiseDownload.then((download) => {
       const succeed = download._succeed;
       if (typeof succeed !== "function") throw new Error("Download._succeed is missing");
@@ -416,15 +437,16 @@
         const answer = await choice;
         note(`${original.leafName} is taken -> ${NAMES[answer]}`);
         if (answer === CANCEL) return discard(this);
-        if (answer === REPLACE && cutShort(this)) {
+        if (answer === REPLACE && incomplete(this)) {
           warnKept(win, original.path, this.target.path, INCOMPLETE);
         } else if (answer === REPLACE) {
           try {
-            await IOUtils.move(this.target.path, original.path);
+            const numbered = this.target.path;
+            await IOUtils.move(numbered, original.path);
             this.target.path = original.path;
             await this.refresh();
             this._notifyChange();
-            await rememberPlace(this);
+            rememberPlace(this, numbered);
           } catch (error) {
             warnOnce("replacing the file", error);
             warnKept(win, original.path, this.target.path);

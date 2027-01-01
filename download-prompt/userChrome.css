@@ -115,6 +115,28 @@
   height: 48px;
 }
 
+#zzdl-ask.zzdl-beside .zzdl-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 10px;
+  align-content: start;
+}
+
+#zzdl-ask.zzdl-beside .zzdl-card > * { grid-column: 2; }
+
+#zzdl-ask.zzdl-beside .zzdl-heading { grid-column: 1 / -1; }
+
+#zzdl-ask.zzdl-beside .zzdl-view {
+  grid-column: 1;
+  grid-row: 2 / span 5;
+  height: 64px;
+}
+
+#zzdl-ask.zzdl-beside .zzdl-icon {
+  width: 40px;
+  height: 40px;
+}
+
 #zzdl-ask .zzdl-size {
   margin-top: 4px;
   font-size: 1.35em;

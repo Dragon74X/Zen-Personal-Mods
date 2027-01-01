@@ -31,6 +31,24 @@
   {
     "type": "dropdown",
     "value": "number",
+    "property": "zzdl.preview.layout",
+    "label": "Where the preview sits on each card *Large shows it above the size, as wide as the card. Small shows it left of the size, and the window stays lower. Applies the next time the window opens.*",
+    "defaultValue": 0,
+    "options": [
+      {
+        "label": "Large, above the size",
+        "value": 0
+      },
+      {
+        "label": "Small, left of the size",
+        "value": 1
+      }
+    ],
+    "placeholder": false
+  },
+  {
+    "type": "dropdown",
+    "value": "number",
     "property": "zzdl.preview.max-mb",
     "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. To draw that, the whole file is read and copied in memory while the window is open, so very large files take memory and time. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
     "defaultValue": 200,

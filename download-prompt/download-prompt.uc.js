@@ -205,6 +205,7 @@
       const doc = win.document;
       const host = doc.createElementNS(XH, "dialog");
       host.id = "zzdl-ask";
+      if (prefNum(P + "preview.layout", 0) === 1) host.className = "zzdl-beside";
       host.setAttribute("aria-labelledby", "zzdl-title");
       host.setAttribute("aria-describedby", "zzdl-name zzdl-where zzdl-details");
       const add = (parent, cls, text) => {

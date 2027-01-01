@@ -106,7 +106,7 @@
     return /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
   }
 
-  const ACTOR = "ZzDownloadPreview", ACTOR_VERSION = "1.5.0";
+  const ACTOR = "ZzDownloadPreview", ACTOR_VERSION = "1.5.3";
 
   function registerActor() {
     const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(Components.stack.filename)?.[1] || "zz-download-prompt";
@@ -294,7 +294,17 @@
     });
   }
 
-  async function keepOnFailure(Downloads, path) {
+  function warnKept(win, path, kept) {
+    const box = win.gNotificationBox;
+    const name = PathUtils.filename(path);
+    note(`${name} could not be replaced -> saved as ${PathUtils.filename(kept)}`);
+    box.appendNotification("zzdl-kept", {
+      label: `"${name}" could not be replaced. The new download was saved as "${PathUtils.filename(kept)}". The old file is unchanged.`,
+      priority: box.PRIORITY_WARNING_HIGH,
+    }, []).catch((error) => warnOnce("showing that the file was not replaced", error));
+  }
+
+  async function keepOnFailure(Downloads, path, win) {
     const list = await Downloads.getList(Downloads.ALL);
     let armed = false;
     const view = {
@@ -303,6 +313,9 @@
         list.removeView(view);
         const saver = download.saver, remove = saver.removeData;
         saver.removeData = function (finalTarget) { return remove.call(this, finalTarget && download.succeeded); };
+        download.whenSucceeded().then(() => {
+          if (download.target.path !== path) warnKept(win, path, download.target.path);
+        }).catch((error) => warnOnce("checking the replaced file", error));
       },
     };
     await list.addView(view);
@@ -338,7 +351,7 @@
     note(`${target.leafName} is taken -> ${NAMES[m]}`);
     if (m === KEEP) return false;
 
-    if (m === REPLACE) await keepOnFailure(Downloads, target.path);
+    if (m === REPLACE) await keepOnFailure(Downloads, target.path, browserWindow(context));
     launcher.saveDestinationAvailable(m === REPLACE ? target : null);
     return true;
   }

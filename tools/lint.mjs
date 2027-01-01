@@ -65,6 +65,16 @@ if (base) {
     if (before.version === after.version) fail(`${mod}/theme.json`, "version not bumped");
     if (!(Date.parse(after.updatedAt) > Date.parse(before.updatedAt))) fail(`${mod}/theme.json`, "updatedAt must be later than the base release");
   }
+  for (const script of files.filter(f => f.endsWith(".uc.js"))) {
+    const mod = script.split("/")[0];
+    if (!changed.some(f => f.startsWith(`${mod}/`) && f.endsWith(".sys.mjs") && !f.endsWith("sine-update-guard.sys.mjs"))) continue;
+    for (const [, name] of read(script).matchAll(/\?v=\$\{(\w+)\}/g)) {
+      const value = source => new RegExp(`\\b${name} = "([^"]*)"`).exec(source)?.[1];
+      let before;
+      try { before = value(git("show", `${base}:${script}`)); } catch { continue; }
+      if (before !== undefined && before === value(read(script))) fail(script, `${name} must change when an actor file changes`);
+    }
+  }
 }
 
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }

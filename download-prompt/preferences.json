@@ -32,7 +32,7 @@
     "type": "dropdown",
     "value": "number",
     "property": "zzdl.preview.max-mb",
-    "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. To draw that, the file is read into memory while the window is open, so very large files cost memory for a moment. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
+    "label": "Largest file to show a preview of *Pictures and videos show what is in them on the two cards. To draw that, the whole file is read and copied in memory while the window is open, so very large files take memory and time. A file above this size shows its file-type icon instead. Off shows the icon for every file.*",
     "defaultValue": 200,
     "options": [
       {

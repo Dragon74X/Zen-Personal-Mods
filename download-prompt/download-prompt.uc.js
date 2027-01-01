@@ -106,44 +106,46 @@
     return /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? "";
   }
 
-  async function frame(win, url) {
-    const video = win.document.createElementNS(XH, "video");
-    const next = (event) => new Promise((resolve, reject) => {
-      video.addEventListener(event, resolve, { once: true });
-      video.addEventListener("error", () => reject(video.error), { once: true });
-    });
-    video.muted = true;
-    video.preload = "auto";
-    const loaded = next("loadeddata");
-    video.src = url;
+  const ACTOR = "ZzDownloadPreview", ACTOR_VERSION = "1.5.0";
+
+  function registerActor() {
+    const id = /^chrome:\/\/sine\/content\/([^/]+)\//.exec(Components.stack.filename)?.[1] || "zz-download-prompt";
+    let folder;
     try {
-      await loaded;
-      if (video.duration > 0 && Number.isFinite(video.duration)) {
-        const sought = next("seeked");
-        video.currentTime = Math.min(video.duration / 10, 10);
-        await sought;
-      }
-      const canvas = win.document.createElementNS(XH, "canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
-      return canvas;
-    } finally {
-      video.removeAttribute("src");
-      video.load();
+      folder = Cc["@mozilla.org/chrome/chrome-registry;1"].getService(Ci.nsIChromeRegistry)
+        .convertChromeURL(Services.io.newURI(`chrome://sine/content/${id}/`));
+    } catch {
+      const directory = Services.dirsvc.get("ProfD", Ci.nsIFile);
+      for (const part of ["chrome", "sine-mods", id]) directory.append(part);
+      folder = Services.io.newFileURI(directory);
+    }
+    const resources = Services.io.getProtocolHandler("resource").QueryInterface(Ci.nsIResProtocolHandler);
+    if (!resources.hasSubstitution("zz-download-prompt")) resources.setSubstitution("zz-download-prompt", folder);
+    try {
+      ChromeUtils.registerWindowActor(ACTOR, {
+        child: { esModuleURI: `resource://zz-download-prompt/preview-child.sys.mjs?v=${ACTOR_VERSION}` },
+        matches: ["about:blank"],
+        remoteTypes: ["web"],
+        safeForUntrustedWebProcess: true,
+      });
+    } catch (error) {
+      if (error.name !== "NotSupportedError") throw error;
     }
   }
 
-  async function picture(win, url) {
-    const image = win.document.createElementNS(XH, "img");
-    image.alt = "";
-    image.src = url;
-    await image.decode();
-    return image;
+  function sandbox(win) {
+    const browser = win.document.createXULElement("browser");
+    for (const [name, value] of [["type", "content"], ["remote", "true"], ["remoteType", "web"], ["disableglobalhistory", "true"]])
+      browser.setAttribute(name, value);
+    browser.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+    win.document.documentElement.appendChild(browser);
+    browser.docShellIsActive = true;
+    return browser;
   }
 
   function previews(win, slots) {
     const reads = new Set();
+    const browsers = new Set();
     let stopped = false;
     const show = async (slot) => {
       const { size } = await IOUtils.stat(slot.path);
@@ -156,22 +158,34 @@
       try { bytes = await read; } finally { reads.delete(read); }
       if (stopped) return;
       slot.shown = size;
-      const url = win.URL.createObjectURL(new win.Blob([bytes], { type: slot.type }));
+      const browser = sandbox(win);
+      browsers.add(browser);
+      const scale = win.devicePixelRatio;
+      let drawn;
       try {
-        const content = await (slot.type.startsWith("video/") ? frame : picture)(win, url);
-        content.className = "zzdl-content";
-        slot.view.replaceChildren(content);
-      } catch {
-        note(`no preview for ${slot.name}`);
+        drawn = await browser.browsingContext.currentWindowGlobal.getActor(ACTOR).sendQuery("draw", {
+          blob: new win.Blob([bytes], { type: slot.type }),
+          width: Math.round(slot.view.clientWidth * scale),
+          height: Math.round(slot.view.clientHeight * scale),
+        });
       } finally {
-        win.URL.revokeObjectURL(url);
+        browsers.delete(browser);
+        browser.remove();
       }
+      if (stopped) return;
+      if (!drawn) { note(`no preview for ${slot.name}`); return; }
+      const canvas = win.document.createElementNS(XH, "canvas");
+      canvas.className = "zzdl-content";
+      canvas.width = drawn.width;
+      canvas.height = drawn.height;
+      canvas.getContext("2d").putImageData(new win.ImageData(new win.Uint8ClampedArray(drawn.pixels), drawn.width, drawn.height), 0, 0);
+      slot.view.replaceChildren(canvas);
     };
     const update = async (slot) => {
       if (slot.busy) return;
       slot.busy = true;
       try { await show(slot); }
-      catch (error) { if (error.name !== "NotFoundError") warnOnce("reading a file for its preview", error); }
+      catch (error) { if (!stopped && error.name !== "NotFoundError") warnOnce("drawing a preview", error); }
       finally { slot.busy = false; }
     };
     for (const slot of slots) update(slot);
@@ -180,6 +194,7 @@
     return async () => {
       stopped = true;
       if (timer !== null) win.clearInterval(timer);
+      for (const browser of browsers) browser.remove();
       await Promise.allSettled(reads);
     };
   }
@@ -388,6 +403,7 @@
 
   function start() {
     install();
+    try { registerActor(); } catch (error) { warnOnce("preparing the previews", error); }
     for (const topic of TOPICS) Services.obs.addObserver(encodings, topic);
 
     window.DownloadPrompt = {
